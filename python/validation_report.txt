@@ -1,0 +1,49 @@
+[PASS] prefault steady state [defaults] V err 6.0e-07, I err 1.4e-06
+[PASS] post-fault 50 Hz vs phasor [defaults] V 1.6e-06, I 3.1e-06, IN_par 7.8e-07 (|If1|=5723 A, |IN_par|=454 A)
+[PASS] no growth after 1 s [defaults] ratio 1.0000
+[PASS] prefault steady state [fault_type=BC, fault_resistance=5] V err 6.0e-07, I err 1.4e-06
+[PASS] post-fault 50 Hz vs phasor [fault_type=BC, fault_resistance=5] V 1.1e-06, I 2.4e-06, IN_par 1.3e-15 (|If1|=432 A, |IN_par|=0 A)
+[PASS] no growth after 1 s [fault_type=BC, fault_resistance=5] ratio 1.0000
+[PASS] prefault steady state [fault_type=ABCG, inception_angle_deg=90] V err 6.6e-07, I err 1.3e-06
+[PASS] post-fault 50 Hz vs phasor [fault_type=ABCG, inception_angle_deg=90] V 5.9e-06, I 2.5e-06, IN_par 4.7e-16 (|If1|=6614 A, |IN_par|=0 A)
+[PASS] no growth after 1 s [fault_type=ABCG, inception_angle_deg=90] ratio 1.0000
+[PASS] prefault steady state [fault_type=CAG, fault_resistance=20, scenario=parallel_out_grounded] V err 5.3e-07, I err 1.9e-06
+[PASS] post-fault 50 Hz vs phasor [fault_type=CAG, fault_resistance=20, scenario=parallel_out_grounded] V 1.4e-06, I 1.7e-06, IN_par 4.8e-07 (|If1|=3918 A, |IN_par|=338 A)
+[PASS] no growth after 1 s [fault_type=CAG, fault_resistance=20, scenario=parallel_out_grounded] ratio 1.0000
+[PASS] prefault steady state [fault_type=AG, fault_resistance=50, scenario=parallel_out_open, source_mva=1000] V err 9.6e-07, I err 2.1e-06
+[PASS] post-fault 50 Hz vs phasor [fault_type=AG, fault_resistance=50, scenario=parallel_out_open, source_mva=1000] V 3.2e-07, I 4.8e-07, IN_par 3.3e-15 (|If1|=1212 A, |IN_par|=0 A)
+[PASS] no growth after 1 s [fault_type=AG, fault_resistance=50, scenario=parallel_out_open, source_mva=1000] ratio 1.0000
+[PASS] prefault steady state [fault_type=AG, fault_location_km=10, source_mva=20000] V err 2.0e-07, I err 1.3e-06
+[PASS] post-fault 50 Hz vs phasor [fault_type=AG, fault_location_km=10, source_mva=20000] V 2.5e-06, I 4.4e-06, IN_par 3.4e-07 (|If1|=20401 A, |IN_par|=1002 A)
+[PASS] no growth after 1 s [fault_type=AG, fault_location_km=10, source_mva=20000] ratio 1.0000
+[PASS] prefault steady state [fault_type=AB, fault_location_km=0] V err 3.1e-07, I err 5.2e-07
+[PASS] post-fault 50 Hz vs phasor [fault_type=AB, fault_location_km=0] V 3.7e-08, I 4.4e-07, IN_par 2.3e-13 (|If1|=2178 A, |IN_par|=0 A)
+[PASS] no growth after 1 s [fault_type=AB, fault_location_km=0] ratio 1.0000
+[PASS] prefault steady state [fault_type=BG, fault_location_km=100, scenario=parallel_out_grounded] V err 2.8e-07, I err 7.9e-07
+[PASS] post-fault 50 Hz vs phasor [fault_type=BG, fault_location_km=100, scenario=parallel_out_grounded] V 3.9e-07, I 7.7e-07, IN_par 5.1e-07 (|If1|=844 A, |IN_par|=2203 A)
+[PASS] no growth after 1 s [fault_type=BG, fault_location_km=100, scenario=parallel_out_grounded] ratio 1.0000
+[PASS] lumped-loss Bergeron vs exact distributed line at 50 Hz (100 km) max rel. dev 1.61e-04
+[PASS] TW first arrival at local end, d=20 km (2 MHz) sim 71.0 us, expected d/v1 = 71.2 us (v1=280993 km/s)
+       residual current first change 71.0 us; ground mode d/v = 71.2 us, inter-circuit d/v = 71.2 us
+[PASS] TW first arrival at local end, d=50 km (2 MHz) sim 177.5 us, expected d/v1 = 177.9 us (v1=280993 km/s)
+       residual current first change 177.5 us; ground mode d/v = 177.9 us, inter-circuit d/v = 177.9 us
+[PASS] TW first arrival at local end, d=80 km (2 MHz) sim 284.5 us, expected d/v1 = 284.7 us (v1=280993 km/s)
+       residual current first change 284.5 us; ground mode d/v = 284.7 us, inter-circuit d/v = 284.7 us
+[PASS] COMTRADE ascii rev2013 cfg_dat @ 200 kHz read-back max rel err 6.7e-06, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE ascii rev2013 cfg_dat @ 2000 kHz read-back max rel err 8.3e-06, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE ascii rev1999 cfg_dat @ 200 kHz read-back max rel err 6.7e-06, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE ascii rev1999 cfg_dat @ 2000 kHz read-back max rel err 8.3e-06, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE ascii rev2013 cff @ 200 kHz read-back max rel err 6.7e-06, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE ascii rev2013 cff @ 2000 kHz read-back max rel err 8.3e-06, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE binary rev2013 cfg_dat @ 200 kHz read-back max rel err 2.0e-05, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE binary rev2013 cfg_dat @ 2000 kHz read-back max rel err 2.5e-05, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE binary rev1999 cfg_dat @ 200 kHz read-back max rel err 2.0e-05, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE binary rev1999 cfg_dat @ 2000 kHz read-back max rel err 2.5e-05, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE binary rev2013 cff @ 200 kHz read-back max rel err 2.0e-05, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE binary rev2013 cff @ 2000 kHz read-back max rel err 2.5e-05, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE binary32 rev2013 cfg_dat @ 200 kHz read-back max rel err 4.8e-08, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE binary32 rev2013 cfg_dat @ 2000 kHz read-back max rel err 9.0e-08, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] COMTRADE float32 rev2013 cff @ 200 kHz read-back max rel err 4.7e-08, time err 7.4e-09s, samples 40000, trigger 0.060000s
+[PASS] COMTRADE float32 rev2013 cff @ 2000 kHz read-back max rel err 9.0e-08, time err 7.5e-09s, samples 400000, trigger 0.060000s
+
+ALL PASS

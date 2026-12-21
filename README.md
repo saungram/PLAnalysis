@@ -7,29 +7,32 @@ travelling-wave line model. It exports **COMTRADE** records sampled at up to **2
 many cases swept over fault type, switching angle, operating scenario, fault resistance, source strength and
 fault location.
 
-It runs entirely in your browser, with nothing to install and nothing uploaded. It also works offline from a
-downloaded copy of `index.html`. The same model is available as a Python command-line tool for scripted
-batch runs.
+It runs entirely on your device and nothing is uploaded. It **installs as an offline app** on Windows, macOS,
+Linux, Android, iPhone and iPad, and also works from a downloaded copy of `index.html`. The same model is
+available as a Python command-line tool for scripted batch runs.
 
 ![Network and steady-state view (dark theme)](docs/screenshot-dark.png)
 
 ## Features
 
-* **Network view**: a live single-line diagram with every parameter, the prefault power flow, the fault, the
-  breakers and CTs, and the recorders. It also shows prefault and sustained-fault phasor diagrams and a V/I
-  table (VA–VC, IA–IC, IN, INp, fault current) for either end, plus modal speeds, surge impedances and travel times.
+* **Network view**: a live single-line diagram with every parameter, including source Z1 and Z0, the prefault
+  power flow, the fault, the breakers and CTs, and the recorders. It also shows prefault and sustained-fault
+  phasor diagrams and a V/I table (VA–VC, IA–IC, IN, INp, fault current) for the local end, the remote end,
+  or both side by side, plus modal speeds, surge impedances and travel times.
 * **Sweeps**: fault type (AG … ABCG), switching angle, scenario (parallel line in service, out of service and
   earthed, out of service and isolated), Rf, source MVA, fault location, and any other parameter through JSON.
   Run every combination or one condition at a time.
-* **Waveform preview**: V, I, IN and INp at the local or remote end, with zoom down to single samples for
-  travelling-wave work.
+* **Waveform preview**: V, I, IN and INp at the local end, the remote end, or both side by side on shared
+  scales, with zoom down to single samples for travelling-wave work.
 * **COMTRADE export**: IEEE C37.111-**2013** (default) or 1999, in ASCII (default), binary16, binary32 or
-  float32, as a `.cfg`/`.dat` pair or a single `.cff` file. Every export includes `index.csv` and `settings.json`.
+  float32, as a single `.cff` file (default) or a `.cfg`/`.dat` pair, for both line ends by default. Every
+  export includes `index.csv` and `settings.json`.
 * **Channels**: VA, VB, VC, IA, IB, IC of the faulted circuit, and a 7th residual channel, either **INp**
   (parallel line, the default) or **IN** (faulted line).
-* Dark theme by default, with a light theme. Cases run in parallel on all CPU cores in Web Workers.
+* Dark theme by default, with a light theme, and a layout that works on phones. Cases run in parallel on all
+  CPU cores in Web Workers.
 
-![Waveforms](docs/screenshot-waveforms.png)
+![Waveforms at both ends](docs/screenshot-waveforms.png)
 
 ## Default system
 
@@ -41,20 +44,33 @@ batch runs.
 | Line | 100 km; Z1 = 0.015 + j0.25, Z0 = 0.20 + j0.75, Z0M = 0.10 + j0.50 Ω/km |
 | Line shunt | B1 = 5, B0 = 3, B0M = 2 µS/km; G1 = 0.1, G0 = 0.1, G0M = 0 µS/km |
 | Fault | AG, 0 Ω, 30 km (30 %) from the local end, 60° switching angle, parallel line in service |
-| Record | 200 ms, 30 % prefault, 200 kHz, COMTRADE 2013 ASCII, channels 3V + 3I + INp |
+| Record | Both ends, 200 ms, 30 % prefault, 200 kHz, COMTRADE 2013 ASCII single `.cff`, channels 3V + 3I + INp |
 
 The shunt conductance default of 0.1 µS/km matches the PSCAD/EMTDC default (1×10⁻⁷ S/km). Published
 EMTP defaults and measurements range from about 10⁻¹² to 10⁻⁷ S/km. With these defaults all line modes
 travel at about 281,000 km/s.
 
+## Installing for offline use
+
+| Device | How |
+|---|---|
+| Windows, macOS, Linux (Edge or Chrome) | Open the live app and press **Install** in the header, or the install icon in the address bar. |
+| Android (Chrome) | Press **Install**, or menu ⋮ → *Install app* / *Add to Home screen*. |
+| iPhone, iPad (Safari) | Share → *Add to Home Screen*. |
+
+The app then opens in its own window and works with no internet connection ("Offline ready" shows in the
+header). A service worker (`sw.js`) stores the page and icons on the device. When a new version is published,
+it downloads in the background the next time you are online, and the app offers a reload.
+
 ## Using the web app
 
-1. Open https://saungram.github.io/PLAnalysis/ in Edge or Chrome.
-2. Set the system, sources, line, base case and recording in the left panel.
-3. Check the **Network & steady state** tab.
+1. Open https://saungram.github.io/PLAnalysis/ (or the installed app).
+2. Set the system, sources, line, base case and recording in the left panel (the **Parameters** tab on a phone).
+3. Check the **Network** tab.
 4. Under **Sweep & export**, tick the conditions to sweep. Lists accept `0, 30, 60` or `start:step:end`.
 5. Preview any case in **Waveforms**.
-6. Choose an output folder, or download a ZIP, and press **Run sweep and export**.
+6. Choose an output folder, or download a ZIP, and press **Run and export**. Phones and Firefox always
+   download a ZIP.
 
 The **?** button in the header opens the built-in help.
 
@@ -63,7 +79,8 @@ The **?** button in the header opens the built-in help.
 Chrome and Edge on Windows do not let web pages create files ending in `.cfg` inside a folder
 ([Chromium issue 380857453](https://issues.chromium.org/issues/380857453)). When exporting to a folder, the
 app first tries upper-case `.CFG`/`.DAT` names. If those are also blocked, it downloads the files as a ZIP
-instead. The **Single .cff file** layout (COMTRADE 2013) always writes straight into the folder.
+instead. The default **Single .cff file** layout (COMTRADE 2013) is not affected and always writes straight
+into the folder.
 
 ## Python command-line tool
 
@@ -114,13 +131,16 @@ You can also pass the `settings.json` the web app writes to `--config`.
 
 ```
 index.html            the app (built single file, served by GitHub Pages)
+sw.js                 offline service worker (built)
+manifest.webmanifest  install metadata; icons/ holds the app icons
 src/engine.js         simulation engine and COMTRADE writer (browser, Web Worker, Node)
 src/app.js            user interface
 src/template.html     page layout and styles
-src/build.py          python src/build.py  ->  regenerates index.html
+src/sw.template.js    service worker source
+src/build.py          python src/build.py  ->  regenerates index.html and sw.js
 python/               command-line tool, validation, example sweep configs
 docs/                 screenshots
 CHANGELOG.md          release notes
 ```
 
-After editing anything in `src/`, run `python src/build.py` and commit the regenerated `index.html`.
+After editing anything in `src/`, run `python src/build.py` and commit the regenerated `index.html` and `sw.js`.

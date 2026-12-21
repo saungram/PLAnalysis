@@ -71,7 +71,7 @@ except Exception:  # pragma: no cover
 
     HAVE_NUMBA = False
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 # --------------------------------------------------------------------------
 # Default parameters (all sweepable by name)
@@ -118,13 +118,13 @@ DEFAULTS: dict = {
     "prefault_pct": 30.0,
     "sampling_rate_hz": 200000.0,
     "oversample": 1,                      # internal step = 1/(fs*oversample)
-    "ends": "local",                      # local | remote | local,remote
+    "ends": "local,remote",               # local | remote | local,remote
     "in_channel": "INp",                  # INp = parallel-line IN, IN = faulted-line IN
     "vt_primary": 400000.0, "vt_secondary": 110.0,
     "ct_primary": 2000.0, "ct_secondary": 1.0,
     "comtrade_format": "ascii",           # ascii | binary | binary32 | float32
     "comtrade_rev": 2013,                 # 2013 (latest) | 1999 (ascii/binary only)
-    "comtrade_layout": "cfg_dat",         # cfg_dat = .cfg + .dat pair | cff = single .cff file
+    "comtrade_layout": "cff",              # cfg_dat = .cfg + .dat pair | cff = single .cff file
     "negative_mode_r": "clamp",           # clamp | error  (when R0M > R0)
     "station_name": "DCLINE_SIM",
 }

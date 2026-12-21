@@ -1,7 +1,7 @@
 "use strict";
 const E = DCLineEngine;
 const $ = (id) => document.getElementById(id);
-$("ver").textContent = "engine v" + E.ENGINE_VERSION;
+$("ver").textContent = "v" + E.ENGINE_VERSION;
 
 // ------------------------------------------------------------------ theme
 function setTheme(t) {
@@ -9,6 +9,7 @@ function setTheme(t) {
   try { localStorage.setItem("dcl-theme", t); } catch (e) { /* file:// without storage */ }
   $("themeBtn").innerHTML = t === "dark" ? ICON_SUN : ICON_MOON;
   $("themeBtn").title = t === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = t === "dark" ? "#16171a" : "#ecebe7";
   draw(); renderNetwork();
 }
 const ICON_SUN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
@@ -22,24 +23,28 @@ const cssv = (n) => getComputedStyle(document.documentElement).getPropertyValue(
 // ------------------------------------------------------------------ tabs
 $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
   $("tabs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
+  const isP = b.dataset.t === "params";
+  document.body.classList.toggle("show-params", isP);
+  if (!isP) document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
   if (b.dataset.t === "wave") draw();
 });
+// leaving the phone layout while "Parameters" is the active tab: go back to Network
+matchMedia("(min-width:901px)").addEventListener("change", (e) => { if (e.matches && document.body.classList.contains("show-params")) $("tabs").querySelector('[data-t="net"]').click(); });
 
 // ------------------------------------------------------------------ parameter panel
 const fsTxt = (f) => (f >= 1e6 ? f / 1e6 + " MHz" : f / 1e3 + " kHz");
 const PANEL = [
   ["System", false, [
     ["voltage_kv", "Voltage", "kV"], ["frequency_hz", "Frequency", "Hz"],
-    ["phase_sequence", "Phase sequence", "", ["ABC", "ACB"]]], (p) => `${p.voltage_kv} kV · ${p.frequency_hz} Hz · ${p.phase_sequence}`],
+    ["phase_sequence", "Phase sequence", "", ["ABC", "ACB"]]], (p) => `${p.voltage_kv} kV, ${p.frequency_hz} Hz`],
   ["Local source", false, [
     ["local_v_pu", "Voltage", "pu"], ["local_angle_deg", "Angle", "°"],
     ["local_mva", "Short-circuit power", "MVA"], ["local_z0_z1", "Z0/Z1", ""],
-    ["local_xr", "X/R", ""]], (p) => `${p.local_v_pu}∠${p.local_angle_deg}° · ${p.local_mva} MVA`],
+    ["local_xr", "X/R", ""]], (p) => `${p.local_mva} MVA, X/R ${p.local_xr}`],
   ["Remote source", false, [
     ["remote_v_pu", "Voltage", "pu"], ["remote_angle_deg", "Angle", "°"],
     ["remote_mva", "Short-circuit power", "MVA"], ["remote_z0_z1", "Z0/Z1", ""],
-    ["remote_xr", "X/R", ""]], (p) => `${p.remote_v_pu}∠${p.remote_angle_deg}° · ${p.remote_mva} MVA`],
+    ["remote_xr", "X/R", ""]], (p) => `${p.remote_mva} MVA, X/R ${p.remote_xr}`],
   ["Line", false, [
     ["line_length_km", "Length", "km"], null,
     ["r1_ohm_km", "R1", "Ω/km"], ["x1_ohm_km", "X1", "Ω/km"],
@@ -48,27 +53,27 @@ const PANEL = [
     ["b1_us_km", "B1 (C1)", "µS/km"], ["b0_us_km", "B0 (C0)", "µS/km"],
     ["b0m_us_km", "B0M (inter-circuit)", "µS/km"], null,
     ["g1_us_km", "G1 (leakage)", "µS/km"], ["g0_us_km", "G0 (leakage)", "µS/km"],
-    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km · B0M ${p.b0m_us_km} µS/km`],
+    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km`],
   ["Base case", true, [
     ["fault_type", "Fault type", "", E.FAULT_TYPES],
     ["fault_resistance", "Fault resistance", "Ω"],
-    ["fault_location_km", "Fault location from local end", "km", "loc"],
+    ["fault_location_km", "Fault location (from local end)", "km", "loc"],
     ["inception_angle_deg", "Switching angle", "°"],
     ["angle_reference", "Angle reference", "", [["faulted_phase", "Faulted phase at fault point"], ["bus_A", "Phase A at local bus"]]],
-    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)]], (p) => `${p.fault_type} · ${p.fault_resistance} Ω · ${p.inception_angle_deg}°`],
+    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)]], (p) => `${p.fault_type}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°`],
   ["Recording", true, [
-    ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "% of record"],
+    ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "%"],
     ["sampling_rate_hz", "Sampling rate", "Hz", "fs"], ["oversample", "Internal oversampling", "×"],
     ["ends", "Record at", "", "ends"],
     ["in_channel", "Residual current channel (7th channel)", "", [["INp", "INp: residual current of the parallel line"], ["IN", "IN: residual current of the faulted line"]]],
     ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
     ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
-    ["comtrade_layout", "File layout", "", [["cfg_dat", ".cfg + .dat pair"], ["cff", "Single .cff file (2013)"]]],
+    ["comtrade_layout", "File layout", "", [["cff", "Single .cff file (2013)"], ["cfg_dat", ".cfg + .dat pair"]]],
     ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
     ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
-    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)} · ${p.comtrade_format.toUpperCase()} ${p.comtrade_rev} · ${p.in_channel}`],
+    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
 ];
-const FULL = new Set(["scenario", "angle_reference", "fault_location_km", "ends", "in_channel"]);
+const FULL = new Set(["scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
@@ -76,15 +81,15 @@ function buildPanel() {
   const root = $("params"); root.innerHTML = "";
   PANEL.forEach(([title, open, fields], gi) => {
     const d = document.createElement("details");
-    d.className = "card"; d.open = open;
-    d.innerHTML = `<summary>${chev}${title}<span class="sumv" id="sum_${gi}"></span></summary><div class="body"><div class="grid"></div></div>`;
+    d.className = "grp"; d.open = open;
+    d.innerHTML = `<summary>${chev}<span class="t">${title}</span><span class="sumv" id="sum_${gi}"></span></summary><div class="body"><div class="grid"></div></div>`;
     const g = d.querySelector(".grid");
     for (const f of fields) {
       if (!f) { g.appendChild(document.createElement("div")); continue; }
       const [key, label, unit, opts] = f;
       const lab = document.createElement("label");
       lab.className = "f" + (FULL.has(key) ? " full" : "");
-      lab.innerHTML = `<span>${label}${unit ? ` <span class="u">[${unit}]</span>` : ""}</span>`;
+      lab.innerHTML = `<span>${label}</span>`;
       let el;
       if (opts === "fs" || opts === "loc") {
         el = document.createElement("input"); el.type = "number"; el.step = "any";
@@ -97,11 +102,16 @@ function buildPanel() {
         el = document.createElement("select");
         for (const o of opts) { const op = document.createElement("option"); if (Array.isArray(o)) { op.value = o[0]; op.textContent = o[1]; } else { op.value = op.textContent = o; } el.appendChild(op); }
         el.addEventListener("change", onChange);
-      } else if (key === "station_name") { el = document.createElement("input"); el.type = "text"; }
+      } else if (key === "station_name") { el = document.createElement("input"); el.type = "text"; el.spellcheck = false; }
       else { el = document.createElement("input"); el.type = "number"; el.step = "any"; }
       el.id = "p_" + key; el.dataset.key = key;
       if (el.tagName !== "DIV") el.addEventListener("input", onChange);
-      lab.appendChild(el);
+      if (el.tagName === "DIV") lab.appendChild(el);
+      else {
+        const w = document.createElement("div"); w.className = "in"; w.appendChild(el);
+        if (unit) { const u = document.createElement("em"); u.textContent = unit; w.appendChild(u); }
+        lab.appendChild(w);
+      }
       if (opts === "loc") { const h = document.createElement("span"); h.className = "hint2"; h.id = "locPct"; lab.appendChild(h); }
       g.appendChild(lab);
     }
@@ -111,8 +121,8 @@ function buildPanel() {
   for (const f of FS_OPTIONS) { const o = document.createElement("option"); o.value = f; o.label = fsTxt(f); dl.appendChild(o); }
   root.appendChild(dl);
   const btns = document.createElement("div");
-  btns.className = "row"; btns.style.marginBottom = "14px";
-  btns.innerHTML = `<button id="btnDefaults">Reset defaults</button><button id="btnLoad">Load settings…</button><button id="btnSave">Save settings</button><input type="file" id="fileLoad" accept=".json" style="display:none">`;
+  btns.className = "side-actions";
+  btns.innerHTML = `<button id="btnLoad" title="Load a settings.json file">Load</button><button id="btnSave" title="Save the parameters and sweep as settings.json">Save</button><button id="btnDefaults" style="margin-left:auto">Reset defaults</button><input type="file" id="fileLoad" accept=".json,application/json" style="display:none">`;
   root.appendChild(btns);
   $("btnDefaults").onclick = () => applySettings({ base: {}, sweep: {} });
   $("btnSave").onclick = () => downloadBlob(new Blob([JSON.stringify(collectSettings(), null, 2)], { type: "application/json" }), "settings.json");
@@ -144,7 +154,7 @@ function readPanel() {
     else if (el.tagName === "SELECT" || el.type === "text") base[key] = el.value;
     else {
       const x = Number(el.value); const bad = el.value === "" || !isFinite(x);
-      el.classList.toggle("bad", bad); if (bad) errs.push(`${key} is not a number`);
+      el.parentElement.classList.toggle("bad", bad); if (bad) errs.push(`${key} is not a number`);
       base[key] = x;
     }
   }
@@ -188,7 +198,7 @@ function buildSweepTable() {
       }
       cell.appendChild(c);
     } else {
-      const i = document.createElement("input"); i.type = "text"; i.id = "sw_" + s.key; i.addEventListener("input", onChange); cell.appendChild(i);
+      const i = document.createElement("input"); i.type = "text"; i.className = "plain"; i.spellcheck = false; i.id = "sw_" + s.key; i.addEventListener("input", onChange); cell.appendChild(i);
     }
     $("sw_on_" + s.key).addEventListener("change", onChange);
   }
@@ -285,8 +295,14 @@ function onChange() {
   }
   const est = secPerMsample ? samples / 1e6 * secPerMsample / Math.max(1, nWorkers()) : null;
   $("stat").innerHTML = [["Cases", cases.length.toLocaleString()], ["Output size", "≈ " + fmtBytes(bytes)], ["Time step", dtus],
-    ["Estimated run time", est === null ? "<span class='small muted'>run a preview first</span>" : est < 90 ? Math.ceil(est) + " s" : (est / 60).toFixed(1) + " min"]]
-    .map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+    ["Estimated run time", est === null ? "<span class='small muted' style='font-weight:400'>simulate one case first</span>" : est < 90 ? Math.ceil(est) + " s" : (est / 60).toFixed(1) + " min"]]
+    .map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  if (BASEP) {
+    const lay = BASEP.comtrade_layout === "cff";
+    $("fmtSub").textContent = `C37.111-${BASEP.comtrade_rev}, ${BASEP.comtrade_format.toUpperCase()}, ${lay ? "single .cff" : ".cfg + .dat"}, ${BASEP.ends.split(",").length === 2 ? "both ends" : BASEP.ends + " end"}`;
+    $("exportNote").innerHTML = `Each case gives ${lay ? "one <code>.cff</code> file" : "a <code>.cfg</code>/<code>.dat</code> pair"} per recorded end, named like <code>C00001_AG_60deg_Rf0_PIS_5000MVA_30km_L${lay ? ".cff" : ".cfg"}</code> (<code>_L</code> local, <code>_R</code> remote).
+      Channels: VA VB VC, IA IB IC and ${BASEP.in_channel === "IN" ? "<b>IN</b> (faulted line)" : "<b>INp</b> (parallel line)"}. <code>index.csv</code> lists every case and <code>settings.json</code> also works with the Python tool.`;
+  }
   const sel = $("caseSel"); const prev = sel.value; sel.innerHTML = "";
   cases.slice(0, 2000).forEach((c, i) => { const o = document.createElement("option"); o.value = i; o.textContent = E.caseName(i + 1, E.resolveParams(c)); sel.appendChild(o); });
   if (cases.length > 2000) { const o = document.createElement("option"); o.disabled = true; o.textContent = `… ${cases.length - 2000} more`; sel.appendChild(o); }
@@ -301,78 +317,84 @@ const fx = (x, d) => Number(x).toFixed(d);
 const g3 = (x) => String(Number(Number(x).toPrecision(3)));
 
 // ------------------------------------------------------------------ single-line diagram
-let SS = null, ssEnd = "local";
+let SS = null, ssEnd = "both";
 $("ssEndSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { ssEnd = b.dataset.e; $("ssEndSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderPhasors(); });
-const earth = (x, y, st) => `<path class="earth" ${st ? `style="${st}"` : ""} d="M${x} ${y}v8M${x - 10} ${y + 8}h20M${x - 6} ${y + 12}h12M${x - 2} ${y + 16}h4"/>`;
+const earth = (x, y, st) => `<path class="earth" ${st ? `style="${st}"` : ""} d="M${x} ${y}v6M${x - 9} ${y + 6}h18M${x - 5.5} ${y + 10}h11M${x - 2} ${y + 14}h4"/>`;
+const cplx = (r, x, u) => `${g3(r)} ${x < 0 ? "−" : "+"} j${g3(Math.abs(x))}${u ? " " + u : ""}`;
+function sourceZ(p, side) {
+  const z = (p.voltage_kv ** 2) / p[side + "_mva"], a = p[side + "_xr"] > 0 ? Math.atan(p[side + "_xr"]) : Math.PI / 2, k = p[side + "_z0_z1"];
+  return { z1: [z * Math.cos(a), z * Math.sin(a)], z0: [z * Math.cos(a) * k, z * Math.sin(a) * k] };
+}
 function renderNetwork() {
   if (!BASEP) return;
   const p = BASEP;
   try { SS = E.steadyState(p); } catch (e) { SS = null; $("sld").innerHTML = `<text x="20" y="40" class="flt">${e.message}</text>`; return; }
-  const L1y = 140, L2y = 240, xb1 = 230, xb2 = 770, xa = 270, xz = 730;
+  const L1y = 96, L2y = 176, xb1 = 236, xb2 = 764, xa = 274, xz = 726;
   const scen = p.scenario, inSvc = scen === "parallel_in_service";
   const d = p.fault_location_km, Ll = p.line_length_km;
-  const xf = xa + 20 + (xz - xa - 40) * Math.min(1, Math.max(0, d / Ll));
-  const zs = (mva, xr) => { const z = (p.voltage_kv ** 2) / mva, a = Math.atan(xr); return `${g3(z * Math.cos(a))}+j${g3(z * Math.sin(a))} Ω`; };
+  const xf = xa + 24 + (xz - xa - 48) * Math.min(1, Math.max(0, d / Ll));
   const pq = (e) => { let P = 0, Q = 0; for (let i = 0; i < 3; i++) { P += e.V[i][0] * e.I[i][0] + e.V[i][1] * e.I[i][1]; Q += e.V[i][1] * e.I[i][0] - e.V[i][0] * e.I[i][1]; } return [P / 1e6, Q / 1e6]; };
   const [P1, Q1] = pq(SS.pre.local);
   const ends = String(p.ends).split(",");
   const useIN = p.in_channel === "IN";
-  const cb = (x, y, closed) => `<rect class="cb ${closed ? "closed" : "open"}" x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2"/>`;
-  const ct = (x, y) => `<circle class="ct" cx="${x - 4}" cy="${y}" r="7"/><circle class="ct" cx="${x + 4}" cy="${y}" r="7"/>`;
-  let s = `<text class="ttl" x="500" y="20" text-anchor="middle">${p.voltage_kv} kV · ${p.frequency_hz} Hz · ${p.phase_sequence}</text>`;
-  // sources
-  for (const [side, cx, bx] of [["local", 70, xb1], ["remote", 930, xb2]]) {
-    const dir = side === "local" ? 1 : -1, ys = 190;
-    s += `<line class="w" x1="${cx + 26 * dir}" y1="${ys}" x2="${bx}" y2="${ys}"/>`;
-    const zx = (cx + 26 * dir + bx) / 2;
-    s += `<rect class="zbox" x="${zx - 22}" y="${ys - 9}" width="44" height="18" rx="3"/><text class="lbl" x="${zx}" y="${ys + 4}" text-anchor="middle" style="font-size:10.5px">Zs</text>`;
-    s += `<circle class="src" cx="${cx}" cy="${ys}" r="26"/><path d="M${cx - 12} ${ys} q6 -12 12 0 t12 0" fill="none" stroke-width="2" style="stroke:var(--ink2)"/>`;
-    s += `<line class="w" x1="${cx}" y1="${ys + 26}" x2="${cx}" y2="${ys + 36}"/>${earth(cx, ys + 36)}`;
+  const cb = (x, y, closed) => `<rect class="cb ${closed ? "closed" : "open"}" x="${x - 6}" y="${y - 6}" width="12" height="12" rx="1.5"/>`;
+  const ct = (x, y) => `<circle class="ct" cx="${x - 3.5}" cy="${y}" r="6"/><circle class="ct" cx="${x + 3.5}" cy="${y}" r="6"/>`;
+  let s = "";
+  // sources: EMF behind Zs, no earth symbol; values listed underneath
+  const ys = (L1y + L2y) / 2;
+  for (const [side, cx, bx] of [["local", 52, xb1], ["remote", 948, xb2]]) {
+    const dir = side === "local" ? 1 : -1, Z = sourceZ(p, side);
+    s += `<line class="w" x1="${cx + 20 * dir}" y1="${ys}" x2="${bx}" y2="${ys}"/>`;
+    const zx = (cx + 20 * dir + bx) / 2;
+    s += `<rect class="zbox" x="${zx - 20}" y="${ys - 8}" width="40" height="16" rx="2"/><text class="lbl" x="${zx}" y="${ys + 4}" text-anchor="middle" style="font-size:10px">Zs</text>`;
+    s += `<circle class="src" cx="${cx}" cy="${ys}" r="20"/><path d="M${cx - 10} ${ys} q5 -10 10 0 t10 0" fill="none" stroke-width="1.8" style="stroke:var(--ink2)"/>`;
     const ta = side === "local" ? "start" : "end", tx = side === "local" ? 14 : 986;
-    s += `<text class="ttl" x="${tx}" y="104" text-anchor="${ta}">${side === "local" ? "Local source" : "Remote source"}</text>`;
-    s += `<text class="val" x="${tx}" y="122" text-anchor="${ta}">${fx(p[side + "_v_pu"], 2)} pu ∠${p[side + "_angle_deg"]}°</text>`;
-    s += `<text class="lbl" x="${tx}" y="138" text-anchor="${ta}">${p[side + "_mva"]} MVA · X/R ${p[side + "_xr"]}</text>`;
-    s += `<text class="lbl" x="${tx}" y="268" text-anchor="${ta}">Z0/Z1 ${p[side + "_z0_z1"]}</text>`;
-    s += `<text class="lbl" x="${tx}" y="284" text-anchor="${ta}">Zs1 ${zs(p[side + "_mva"], p[side + "_xr"])}</text>`;
+    s += `<text class="ttl" x="${tx}" y="${L1y - 26}" text-anchor="${ta}">${side === "local" ? "Local source" : "Remote source"}</text>`;
+    s += `<text class="val" x="${tx}" y="${L1y - 10}" text-anchor="${ta}">${fx(p[side + "_v_pu"], 2)} pu ∠ ${p[side + "_angle_deg"]}°</text>`;
+    const y0 = ys + 40;
+    s += `<text class="lbl" x="${tx}" y="${y0}" text-anchor="${ta}">${p[side + "_mva"]} MVA, X/R ${p[side + "_xr"]}</text>`;
+    s += `<text class="val mono" x="${tx}" y="${y0 + 17}" text-anchor="${ta}">Z1 ${cplx(Z.z1[0], Z.z1[1], "Ω")}</text>`;
+    s += `<text class="val mono" x="${tx}" y="${y0 + 33}" text-anchor="${ta}">Z0 ${cplx(Z.z0[0], Z.z0[1], "Ω")}</text>`;
   }
   // buses
-  s += `<line class="bus" x1="${xb1}" y1="110" x2="${xb1}" y2="270"/><line class="bus" x1="${xb2}" y1="110" x2="${xb2}" y2="270"/>`;
-  s += `<text class="lbl" x="${xb1}" y="292" text-anchor="middle">Local bus</text><text class="lbl" x="${xb2}" y="292" text-anchor="middle">Remote bus</text>`;
+  s += `<line class="bus" x1="${xb1}" y1="${L1y - 22}" x2="${xb1}" y2="${L2y + 22}"/><line class="bus" x1="${xb2}" y1="${L1y - 22}" x2="${xb2}" y2="${L2y + 22}"/>`;
+  s += `<text class="lbl" x="${xb1}" y="${L2y + 38}" text-anchor="middle">Local bus</text><text class="lbl" x="${xb2}" y="${L2y + 38}" text-anchor="middle">Remote bus</text>`;
   // L1 (faulted)
-  s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 18, L1y, true) + cb(xb2 - 18, L1y, true) + ct(xa - 2, L1y) + ct(xz + 2, L1y);
-  s += `<text class="val" x="${xf > 500 ? 300 : 700}" y="${L1y - 10}" text-anchor="${xf > 500 ? "start" : "end"}">L1 · faulted circuit · P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar →</text>`;
+  s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 17, L1y, true) + cb(xb2 - 17, L1y, true) + ct(xa - 4, L1y) + ct(xz + 4, L1y);
+  const l1x = xf > 500 ? xa + 40 : xz - 40;
+  s += `<text class="val" x="${l1x}" y="${L1y - 8}" text-anchor="${xf > 500 ? "start" : "end"}">L1 faulted circuit   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar</text>`;
   // L2 (parallel)
   const l2cls = inSvc ? "w" : scen === "parallel_out_open" ? "w dim dash" : "w dim";
   s += `<line class="w" x1="${xb1}" y1="${L2y}" x2="${xb1 + 11}" y2="${L2y}"/><line class="w" x1="${xb2 - 11}" y1="${L2y}" x2="${xb2}" y2="${L2y}"/>`;
-  s += `<line class="${l2cls}" x1="${xb1 + 25}" y1="${L2y}" x2="${xb2 - 25}" y2="${L2y}"/>` + cb(xb1 + 18, L2y, inSvc) + cb(xb2 - 18, L2y, inSvc) + ct(xa - 2, L2y) + ct(xz + 2, L2y);
-  if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 10}"/>${earth(xa + 22, L2y + 10)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 10}"/>${earth(xz - 22, L2y + 10)}`;
-  s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 22}" text-anchor="middle">L2 · parallel circuit · ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
+  s += `<line class="${l2cls}" x1="${xb1 + 23}" y1="${L2y}" x2="${xb2 - 23}" y2="${L2y}"/>` + cb(xb1 + 17, L2y, inSvc) + cb(xb2 - 17, L2y, inSvc) + ct(xa - 4, L2y) + ct(xz + 4, L2y);
+  if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
+  s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 parallel circuit, ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
   // mutual coupling
-  const xm = xf < 500 ? 590 : 310, ym = (L1y + L2y) / 2;
-  s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 14} ${ym} ${xm - 14} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 8} ${L1y + 8} C ${xm + 22} ${ym} ${xm + 22} ${ym} ${xm + 8} ${L2y - 8}"/>`;
-  s += `<text class="coupt" x="${xm + 26}" y="${L2y - 32}">Z0M ${p.r0m_ohm_km}+j${p.x0m_ohm_km} Ω/km</text><text class="coupt" x="${xm + 26}" y="${L2y - 17}">B0M ${p.b0m_us_km} µS/km</text>`;
+  const xm = xf < 500 ? 600 : 330, ym = (L1y + L2y) / 2;
+  s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 12} ${ym} ${xm - 12} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 7} ${L1y + 8} C ${xm + 19} ${ym} ${xm + 19} ${ym} ${xm + 7} ${L2y - 8}"/>`;
+  s += `<text class="coupt" x="${xm + 24}" y="${ym - 3}">Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km, "Ω/km")}</text><text class="coupt" x="${xm + 24}" y="${ym + 12}">B0M ${p.b0m_us_km} µS/km</text>`;
   // fault
-  s += `<path class="bolt" d="M${xf + 4} ${L1y + 2} l-12 22 h9 l-7 20 l17 -26 h-9 l8 -16 z"/>`;
-  if (p.fault_type.endsWith("G")) s += `<line class="w" x1="${xf - 2}" y1="${L1y + 42}" x2="${xf - 2}" y2="${L1y + 48}" style="stroke:var(--fault)"/>${earth(xf - 2, L1y + 48, "stroke:var(--fault)")}`;
-  const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 18 : xf + 18;
+  s += `<path class="bolt" d="M${xf + 3} ${L1y + 2} l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/>`;
+  if (p.fault_type.endsWith("G")) s += `<line class="w" x1="${xf - 2}" y1="${L1y + 35}" x2="${xf - 2}" y2="${L1y + 38}" style="stroke:var(--fault)"/>${earth(xf - 2, L1y + 38, "stroke:var(--fault)")}`;
+  const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 16 : xf + 16;
   const ifmax = Math.max(...SS.post.IF.map(cabs));
-  s += `<text class="flt" x="${fxo}" y="${L1y + 24}" text-anchor="${fa}">${p.fault_type} · Rf ${p.fault_resistance} Ω · ${p.inception_angle_deg}°</text>`;
-  s += `<text class="lbl" x="${fxo}" y="${L1y + 40}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %) · If ${fx(ifmax / 1e3, 2)} kA</text>`;
+  s += `<text class="flt" x="${fxo}" y="${L1y + 20}" text-anchor="${fa}">${p.fault_type}, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°</text>`;
+  s += `<text class="lbl" x="${fxo}" y="${L1y + 35}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %), If ${fx(ifmax / 1e3, 2)} kA</text>`;
   // recorders
   const fsT = fsTxt(p.sampling_rate_hz);
-  for (const [end, x] of [["local", xa - 2], ["remote", xz + 2]]) {
+  for (const [end, x] of [["local", xa - 4], ["remote", xz + 4]]) {
     if (!ends.includes(end)) continue;
     const dir = end === "local" ? 1 : -1;
-    s += `<path class="sig" d="M${x} ${L1y - 7} V68"/>`;
-    s += `<path class="sig" d="M${x + 11 * dir} ${L2y} h${16 * dir} V${L1y + 14} H${x + 27 * dir} V${L1y - 26} H${x + 10 * dir} V68" style="${useIN ? "opacity:.25" : ""}"/>`;
-    s += `<rect class="relay" x="${x - 66}" y="30" width="132" height="38" rx="8"/><text class="acc" x="${x}" y="46" text-anchor="middle">Recorder ${end === "local" ? "L" : "R"}</text>`;
-    s += `<text class="lbl" x="${x}" y="61" text-anchor="middle" style="font-size:10.5px">3V + 3I + ${useIN ? "IN" : "INp"} · ${fsT}</text>`;
+    s += `<path class="sig" d="M${x} ${L1y - 6} V36"/>`;
+    s += `<path class="sig" d="M${x + 9.5 * dir} ${L2y} h${14 * dir} V${L1y + 12} H${x + 23.5 * dir} V${L1y - 20} H${x + 8 * dir} V36" style="${useIN ? "opacity:.25" : ""}"/>`;
+    s += `<rect class="relay" x="${x - 62}" y="4" width="124" height="32" rx="4"/><text class="acc" x="${x}" y="18" text-anchor="middle">Recorder ${end === "local" ? "L" : "R"}</text>`;
+    s += `<text class="lbl" x="${x}" y="31" text-anchor="middle" style="font-size:10px">3V + 3I + ${useIN ? "IN" : "INp"}, ${fsT}</text>`;
   }
   // line data
-  s += `<rect class="pill" x="230" y="318" width="540" height="50" rx="10"/>`;
-  s += `<text class="val" x="500" y="338" text-anchor="middle">${Ll} km · Z1 ${p.r1_ohm_km}+j${p.x1_ohm_km} · Z0 ${p.r0_ohm_km}+j${p.x0_ohm_km} Ω/km</text>`;
-  s += `<text class="lbl" x="500" y="356" text-anchor="middle">B1 ${p.b1_us_km} µS/km · B0 ${p.b0_us_km} µS/km · record ${p.duration_ms} ms, ${p.prefault_pct} % prefault, ${fsT}</text>`;
+  s += `<text class="val" x="500" y="${L2y + 58}" text-anchor="middle">${Ll} km   Z1 ${cplx(p.r1_ohm_km, p.x1_ohm_km)}   Z0 ${cplx(p.r0_ohm_km, p.x0_ohm_km)} Ω/km   B1 ${p.b1_us_km}   B0 ${p.b0_us_km} µS/km</text>`;
+  s += `<text class="lbl" x="500" y="${L2y + 74}" text-anchor="middle">G1 ${p.g1_us_km}   G0 ${p.g0_us_km}   G0M ${p.g0m_us_km} µS/km</text>`;
   $("sld").innerHTML = s;
+  $("sldSub").textContent = `${p.voltage_kv} kV, ${p.frequency_hz} Hz, ${p.phase_sequence}. Updates as you edit.`;
   renderPhasors();
 }
 
@@ -380,50 +402,59 @@ function renderNetwork() {
 function phasorSVG(items, title, unit, scaleTxt) {
   const R = 74, c = 100;
   const mx = Math.max(1e-12, ...items.map((it) => cabs(it.v)));
-  let s = `<svg viewBox="0 0 200 200"><circle class="ring" cx="${c}" cy="${c}" r="${R}"/><circle class="ring" cx="${c}" cy="${c}" r="${R / 2}"/>`;
-  s += `<line class="ax" x1="${c - R - 6}" y1="${c}" x2="${c + R + 6}" y2="${c}"/><line class="ax" x1="${c}" y1="${c - R - 6}" x2="${c}" y2="${c + R + 6}"/>`;
+  let s = `<svg viewBox="0 0 200 196"><circle class="ring" cx="${c}" cy="${c - 2}" r="${R}"/><circle class="ring" cx="${c}" cy="${c - 2}" r="${R / 2}"/>`;
+  const cy = c - 2;
+  s += `<line class="ax" x1="${c - R - 6}" y1="${cy}" x2="${c + R + 6}" y2="${cy}"/><line class="ax" x1="${c}" y1="${cy - R - 6}" x2="${c}" y2="${cy + R + 6}"/>`;
   const placed = [];
   for (const it of items) {
     const m = cabs(it.v) / mx * R, a = Math.atan2(it.v[1], it.v[0]);
     if (m < 1) continue;
-    const x = c + m * Math.cos(a), y = c - m * Math.sin(a), col = cssv(it.col);
-    const ah = Math.min(9, m * 0.35), aw = 0.42;
-    s += `<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="2.2" ${it.dash ? 'stroke-dasharray="4 3"' : ""}/>`;
+    const x = c + m * Math.cos(a), y = cy - m * Math.sin(a), col = cssv(it.col);
+    const ah = Math.min(8, m * 0.35), aw = 0.4;
+    s += `<line x1="${c}" y1="${cy}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="2" ${it.dash ? 'stroke-dasharray="4 3"' : ""}/>`;
     s += `<path d="M${x} ${y} L${x - ah * Math.cos(a - aw)} ${y + ah * Math.sin(a - aw)} L${x - ah * Math.cos(a + aw)} ${y + ah * Math.sin(a + aw)} Z" fill="${col}"/>`;
-    let rr = m + 12, lx = c + rr * Math.cos(a), ly = c - rr * Math.sin(a);
-    for (let k = 0; k < 6 && placed.some(([px, py]) => Math.hypot(px - lx, py - ly) < 14); k++) { rr += 13; lx = c + rr * Math.cos(a); ly = c - rr * Math.sin(a); }
-    if (lx < 8 || lx > 192 || ly < 10 || ly > 196) { rr = m * 0.55; lx = c + rr * Math.cos(a) + 9 * Math.sin(a); ly = c - rr * Math.sin(a) + 9 * Math.cos(a); }
+    let rr = m + 11, lx = c + rr * Math.cos(a), ly = cy - rr * Math.sin(a);
+    for (let k = 0; k < 6 && placed.some(([px, py]) => Math.hypot(px - lx, py - ly) < 14); k++) { rr += 13; lx = c + rr * Math.cos(a); ly = cy - rr * Math.sin(a); }
+    if (lx < 8 || lx > 192 || ly < 10 || ly > 192) { rr = m * 0.55; lx = c + rr * Math.cos(a) + 9 * Math.sin(a); ly = cy - rr * Math.sin(a) + 9 * Math.cos(a); }
     placed.push([lx, ly]);
-    s += `<text x="${lx}" y="${ly + 3}" text-anchor="middle" style="fill:${col};font-weight:650">${it.n}</text>`;
+    s += `<text x="${lx}" y="${ly + 3}" text-anchor="middle" style="fill:${col};font-weight:600">${it.n}</text>`;
   }
   s += `</svg>`;
-  return `<div class="ph"><div class="t">${title}<span style="float:right;font-weight:400;color:var(--faint)">max ${scaleTxt(mx)} ${unit}</span></div>${s}</div>`;
+  return `<div class="ph"><div class="t">${title}<span>${scaleTxt(mx)} ${unit}</span></div>${s}</div>`;
 }
 function renderPhasors() {
   if (!SS) return;
-  const pre = SS.pre[ssEnd], post = SS.post[ssEnd];
   const V = (e) => [{ n: "A", v: e.V[0], col: "--pa" }, { n: "B", v: e.V[1], col: "--pb" }, { n: "C", v: e.V[2], col: "--pc" }];
   const I = (e) => [{ n: "A", v: e.I[0], col: "--pa" }, { n: "B", v: e.I[1], col: "--pb" }, { n: "C", v: e.I[2], col: "--pc" }, { n: "IN", v: e.IN, col: "--pn2", dash: 1 }, { n: "INp", v: e.INp, col: "--pn", dash: 1 }];
   const kv = (x) => fx(x / 1e3, 1), ka = (x) => fx(x / 1e3, 2);
-  const endT = ssEnd === "local" ? "local end" : "remote end";
-  $("phWrap").innerHTML = phasorSVG(V(pre), `Prefault voltages · ${endT}`, "kV", kv) + phasorSVG(I(pre), `Prefault currents · ${endT}`, "kA", ka) +
-    phasorSVG(V(post), `Fault voltages · ${endT}`, "kV", kv) + phasorSVG(I(post), `Fault currents · ${endT}`, "kA", ka);
-  const row = (name, col, a, b, u, d) => `<tr><td><span class="dot" style="background:var(${col})"></span><span class="q">${name}</span></td><td>${fx(cabs(a) * u, d)}</td><td>${fx(cang(a), 1)}°</td><td>${fx(cabs(b) * u, d)}</td><td>${fx(cang(b), 1)}°</td></tr>`;
+  const endsShown = ssEnd === "both" ? ["local", "remote"] : [ssEnd];
+  const NAME = { local: "Local end", remote: "Remote end" };
+  $("phWrap").innerHTML = endsShown.map((e) => {
+    const pre = SS.pre[e], post = SS.post[e];
+    return `<div class="ph-end">${endsShown.length > 1 ? `<div class="lab">${NAME[e]}</div>` : ""}<div class="ph-wrap">` +
+      phasorSVG(V(pre), "Prefault V", "kV", kv) + phasorSVG(I(pre), "Prefault I", "kA", ka) +
+      phasorSVG(V(post), "Fault V", "kV", kv) + phasorSVG(I(post), "Fault I", "kA", ka) + `</div></div>`;
+  }).join("");
+  const nC = 1 + 4 * endsShown.length;
+  const cells = (a, b, u, d) => `<td class="sep">${fx(cabs(a) * u, d)}</td><td>${fx(cang(a), 1)}°</td><td>${fx(cabs(b) * u, d)}</td><td>${fx(cang(b), 1)}°</td>`;
+  const lab = (name, col) => `<td><span class="dot" style="background:var(${col})"></span><span class="q">${name}</span></td>`;
+  const row = (name, col, get, u, d) => `<tr>${lab(name, col)}${endsShown.map((e) => cells(get(SS.pre[e]), get(SS.post[e]), u, d)).join("")}</tr>`;
   const exp = BASEP.in_channel;
-  let t = `<tr><th></th><th>Prefault</th><th>∠</th><th>Fault</th><th>∠</th></tr>`;
-  t += `<tr class="grp"><td colspan="5">Bus voltages, ${endT} [kV]</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], pre.V[i], post.V[i], 1e-3, 2); });
-  t += `<tr class="grp"><td colspan="5">Currents into the line, ${endT} [A]</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], pre.I[i], post.I[i], 1, 0); });
-  t += row(`IN, faulted line${exp === "IN" ? " ★" : ""}`, "--pn2", pre.IN, post.IN, 1, 0) + row(`INp, parallel line${exp === "INp" ? " ★" : ""}`, "--pn", pre.INp, post.INp, 1, 0);
-  t += `<tr class="grp"><td colspan="5">Fault current at the fault point [A]</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += row("If" + ph, ["--pa", "--pb", "--pc"][i], SS.pre.IF[i], SS.post.IF[i], 1, 0); });
-  t += `<tr class="grp"><td colspan="5">★ = residual channel that is exported</td></tr>`;
+  let t = endsShown.length > 1 ? `<tr><th></th>${endsShown.map((e) => `<th class="end sep" colspan="4">${NAME[e]}</th>`).join("")}</tr>` : "";
+  t += `<tr><th></th>${endsShown.map(() => `<th class="sep">Prefault</th><th>∠</th><th>Fault</th><th>∠</th>`).join("")}</tr>`;
+  t += `<tr class="grp"><td colspan="${nC}">Bus voltage [kV]</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.V[i], 1e-3, 2); });
+  t += `<tr class="grp"><td colspan="${nC}">Current into the line [A]</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.I[i], 1, 0); });
+  t += row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, 1, 0) + row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, 1, 0);
+  t += `<tr class="grp"><td colspan="${nC}">Fault current at the fault point [A]</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += `<tr>${lab("If" + ph, ["--pa", "--pb", "--pc"][i])}<td class="sep">0</td><td>–</td><td>${fx(cabs(SS.post.IF[i]), 0)}</td><td>${cabs(SS.post.IF[i]) > 1e-6 ? fx(cang(SS.post.IF[i]), 1) + "°" : "–"}</td>${endsShown.length > 1 ? `<td class="sep" colspan="4"></td>` : ""}</tr>`; });
+  t += `<tr class="grp"><td colspan="${nC}">IN = faulted line residual, INp = parallel line residual. * = exported as the 7th channel.</td></tr>`;
   $("viTable").innerHTML = t;
   let m = `<tr><th>Line mode</th><th>Speed [km/s]</th><th>Zc [Ω]</th><th>R [Ω/km]</th><th>G [µS/km]</th></tr>`;
   for (const md of SS.modes) m += `<tr><td>${md.name}</td><td>${Math.round(md.v_kms).toLocaleString()}</td><td>${fx(md.Zc, 0)}</td><td>${fx(md.r, 3)}</td><td>${fx(md.g * 1e6, 3)}</td></tr>`;
   const tt = (km) => `${fx(km / SS.modes[2].v_kms * 1e6, 1)} µs`;
-  m += `<tr class="grp"><td colspan="5">Aerial travel time: to fault ${tt(BASEP.fault_location_km)}, whole line ${tt(BASEP.line_length_km)}</td></tr>`;
+  m += `<tr class="grp"><td colspan="5">Aerial travel time: ${tt(BASEP.fault_location_km)} to the fault, ${tt(BASEP.line_length_km)} for the whole line</td></tr>`;
   $("modeTable").innerHTML = m;
   const warns = [];
   if (SS.modes.some((md) => md.v_kms > 299792.458)) warns.push("At least one line mode travels faster than light (299,792 km/s), so check B1, B0 and B0M.");
@@ -487,8 +518,16 @@ function downloadBlob(blob, name) {
 }
 
 // ------------------------------------------------------------------ waveform preview
-let PV = null, view = null, endSel = "local", pvWorker = null;
-$("endSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { endSel = b.dataset.e; $("endSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); });
+let PV = null, view = null, endSel = "both", pvWorker = null;
+const CANVASES = [...document.querySelectorAll("#plots canvas")];
+function applyEndSel() {
+  $("plots").classList.toggle("both", endSel === "both");
+  $("col-local").style.display = endSel === "remote" ? "none" : "";
+  $("col-remote").style.display = endSel === "local" ? "none" : "";
+  document.querySelectorAll("#plots .lab").forEach((l) => { l.style.display = endSel === "both" ? "" : "none"; });
+}
+$("endSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { endSel = b.dataset.e; $("endSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); applyEndSel(); draw(); });
+applyEndSel();
 $("btnPreview").onclick = () => {
   const i = Number($("caseSel").value || 0); const ov = CASES[i]; if (!ov) return;
   if (pvWorker) pvWorker.terminate();
@@ -499,7 +538,7 @@ $("btnPreview").onclick = () => {
     if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
     else if (m.type === "preview") {
       PV = m; secPerMsample = m.secs / m.msamples;
-      $("prevInfo").textContent = `${E.caseName(i + 1, m.p)} · ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)} · ${m.secs.toFixed(2)} s`;
+      $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
       if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
       $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw();
     } else if (m.type === "error") { $("prevInfo").textContent = "Error: " + m.message; $("btnPreview").disabled = false; }
@@ -521,51 +560,59 @@ function niceTicks(a, b, n) {
   const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-12 * span; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
   return out;
 }
-function plotSpecs() {
-  const d = PV.data[endSel], useIN = PV.p.in_channel === "IN";
+function plotSpec(end, k) {
+  const d = PV.data[end], useIN = PV.p.in_channel === "IN";
   return [
-    { title: `Voltages · ${endSel} bus`, unit: "kV", series: [[d.V[0], "--pa"], [d.V[1], "--pb"], [d.V[2], "--pc"]] },
-    { title: `Currents · faulted circuit, ${endSel} end`, unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
-    { title: `Residual currents · exported: ${useIN ? "IN" : "INp"}`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.8 : 1], [d.INp, "--pn", useIN ? 1 : 1.8]] },
-  ];
+    { title: "Bus voltage", unit: "kV", series: [[d.V[0], "--pa"], [d.V[1], "--pb"], [d.V[2], "--pc"]] },
+    { title: "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
+    { title: `Residual current (${useIN ? "IN" : "INp"} exported)`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.7 : 1], [d.INp, "--pn", useIN ? 1 : 1.7]] },
+  ][k];
 }
 function legendHTML() {
   const useIN = PV ? PV.p.in_channel === "IN" : BASEP && BASEP.in_channel === "IN";
   return `<span><i style="background:var(--pa)"></i>A</span><span><i style="background:var(--pb)"></i>B</span><span><i style="background:var(--pc)"></i>C</span>` +
     `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>`;
 }
-const PAD = { l: 54, r: 12, t: 22, b: 22 };
+const PAD = { l: 50, r: 10, t: 22, b: 20 };
 function draw() {
   $("legend").innerHTML = legendHTML();
   const font = "11px " + cssv("--font");
-  for (let k = 0; k < 3; k++) {
-    const cv = $("cv" + k); if (!cv.clientWidth) continue;
+  // shared y-range per plot row so both ends are directly comparable
+  const ranges = [null, null, null];
+  if (PV) {
+    const fs = PV.fs, i0 = Math.max(0, Math.floor(view.t0 * fs)), i1 = Math.min(PV.N - 1, Math.ceil(view.t1 * fs));
+    const endsOn = endSel === "both" ? ["local", "remote"] : [endSel];
+    for (let k = 0; k < 3; k++) {
+      let ymin = Infinity, ymax = -Infinity;
+      for (const e of endsOn) for (const [a] of plotSpec(e, k).series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
+      ymin *= 1e-3; ymax *= 1e-3; if (!(ymax > ymin)) { ymin -= 1; ymax += 1; }
+      const padY = (ymax - ymin) * 0.07; ranges[k] = [ymin - padY, ymax + padY, i0, i1];
+    }
+  }
+  for (const cv of CANVASES) {
+    if (!cv.clientWidth) continue;
+    const k = Number(cv.dataset.k), end = cv.dataset.e;
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.font = font;
-    if (!PV) { g.fillStyle = cssv("--faint"); if (k === 0) g.fillText("Choose a case and press “Simulate and plot”.", PAD.l, 44); continue; }
-    const spec = plotSpecs()[k], fs = PV.fs, N = PV.N;
-    const i0 = Math.max(0, Math.floor(view.t0 * fs)), i1 = Math.min(N - 1, Math.ceil(view.t1 * fs));
+    if (!PV) { g.fillStyle = cssv("--faint"); if (k === 0) g.fillText("Choose a case and press Simulate.", PAD.l, 44); continue; }
+    const spec = plotSpec(end, k), fs = PV.fs;
+    const [ymin, ymax, i0, i1] = ranges[k];
     const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
-    let ymin = Infinity, ymax = -Infinity;
-    for (const [a] of spec.series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
-    ymin *= 1e-3; ymax *= 1e-3;
-    if (!(ymax > ymin)) { ymin -= 1; ymax += 1; }
-    const padY = (ymax - ymin) * 0.07; ymin -= padY; ymax += padY;
     const X = (t) => PAD.l + (t - view.t0) / (view.t1 - view.t0) * pw;
     const Y = (v) => PAD.t + (1 - (v - ymin) / (ymax - ymin)) * ph;
-    g.strokeStyle = cssv("--grid"); g.lineWidth = 1; g.fillStyle = cssv("--muted");
-    for (const tv of niceTicks(view.t0 * 1e3, view.t1 * 1e3, 10)) {
-      const x = X(tv / 1e3); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, PAD.t + ph); g.stroke();
-      const s = String(Number(tv.toPrecision(7))), tw = g.measureText(s).width; if (x + tw / 2 <= W - 2) g.fillText(s, x - tw / 2, H - 6);
+    g.strokeStyle = cssv("--grid"); g.lineWidth = 1; g.fillStyle = cssv("--faint");
+    for (const tv of niceTicks(view.t0 * 1e3, view.t1 * 1e3, Math.max(4, Math.floor(pw / 70)))) {
+      const x = Math.round(X(tv / 1e3)) + 0.5; g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, PAD.t + ph); g.stroke();
+      const s = String(Number(tv.toPrecision(7))), tw = g.measureText(s).width; if (x + tw / 2 <= W - 2) g.fillText(s, x - tw / 2, H - 5);
     }
-    for (const yv of niceTicks(ymin, ymax, 5)) { const y = Y(yv); g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(PAD.l + pw, y); g.stroke(); g.fillText(String(Number(yv.toPrecision(4))), 6, y + 4); }
-    g.fillStyle = cssv("--ink2"); g.font = "600 " + font; g.fillText(`${spec.title}  [${spec.unit}]`, PAD.l, 14); g.font = font;
-    g.fillStyle = cssv("--faint"); g.fillText("time [ms]", W - 62, 14);
-    if (PV.tf >= view.t0 && PV.tf <= view.t1) { g.strokeStyle = cssv("--fault"); g.globalAlpha = 0.6; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(PV.tf), PAD.t); g.lineTo(X(PV.tf), PAD.t + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    for (const yv of niceTicks(ymin, ymax, 5)) { const y = Math.round(Y(yv)) + 0.5; g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(PAD.l + pw, y); g.stroke(); const s = String(Number(yv.toPrecision(4))); g.fillText(s, PAD.l - 6 - g.measureText(s).width, y + 4); }
+    g.fillStyle = cssv("--ink2"); g.font = "600 " + font; g.fillText(spec.title, PAD.l, 14);
+    g.font = font; g.fillStyle = cssv("--faint"); const ut = `${spec.unit}  ·  ms`; g.fillText(ut, W - PAD.r - g.measureText(ut).width, 14);
+    if (PV.tf >= view.t0 && PV.tf <= view.t1) { g.strokeStyle = cssv("--fault"); g.globalAlpha = 0.55; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(PV.tf), PAD.t); g.lineTo(X(PV.tf), PAD.t + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     g.save(); g.beginPath(); g.rect(PAD.l, PAD.t, pw, ph); g.clip();
     for (const [a, c, lw] of spec.series) {
-      g.strokeStyle = cssv(c); g.lineWidth = lw || 1.2; g.beginPath();
+      g.strokeStyle = cssv(c); g.lineWidth = lw || 1.2; g.lineJoin = "round"; g.beginPath();
       const n = i1 - i0 + 1;
       if (n <= pw * 2) { for (let i = i0; i <= i1; i++) { const x = X(i / fs), y = Y(a[i] * 1e-3); if (i === i0) g.moveTo(x, y); else g.lineTo(x, y); } }
       else {
@@ -578,26 +625,30 @@ function draw() {
       }
       g.stroke();
     }
-    g.restore(); g.strokeStyle = cssv("--line"); g.strokeRect(PAD.l + 0.5, PAD.t + 0.5, pw, ph);
+    g.restore(); g.strokeStyle = cssv("--line"); g.strokeRect(PAD.l + 0.5, PAD.t + 0.5, pw - 1, ph - 1);
   }
 }
 window.addEventListener("resize", () => draw());
 (function () {
   let drag = null;
-  const tAt = (cv, ev) => { const r = cv.getBoundingClientRect(); const pw = r.width - PAD.l - PAD.r; return view.t0 + Math.min(1, Math.max(0, (ev.clientX - r.left - PAD.l) / pw)) * (view.t1 - view.t0); };
-  for (let k = 0; k < 3; k++) {
-    const cv = $("cv" + k);
-    cv.addEventListener("mousedown", (ev) => { if (PV) drag = { cv, t: tAt(cv, ev), x: ev.clientX }; });
-    cv.addEventListener("mousemove", (ev) => {
+  const tAt = (cv, x) => { const r = cv.getBoundingClientRect(); const pw = r.width - PAD.l - PAD.r; return view.t0 + Math.min(1, Math.max(0, (x - r.left - PAD.l) / pw)) * (view.t1 - view.t0); };
+  const readout = (cv, x) => {
+    const t = tAt(cv, x), i = Math.min(PV.N - 1, Math.max(0, Math.round(t * PV.fs))), f = (v) => (v * 1e-3).toFixed(2);
+    const line = (e) => { const d = PV.data[e]; return `${e === "local" ? "L" : "R"}  V ${f(d.V[0][i])} ${f(d.V[1][i])} ${f(d.V[2][i])} kV   I ${f(d.I[0][i])} ${f(d.I[1][i])} ${f(d.I[2][i])} kA   IN ${f(d.IN1[i])}  INp ${f(d.INp[i])} kA`; };
+    const ends = endSel === "both" ? ["local", "remote"] : [endSel];
+    $("readout").textContent = `t ${(t * 1e3).toFixed(4)} ms (${((t - PV.tf) * 1e6).toFixed(1)} µs after fault)\n` + ends.map(line).join("\n");
+  };
+  for (const cv of CANVASES) {
+    cv.addEventListener("pointerdown", (ev) => { if (PV && ev.pointerType === "mouse") drag = { cv, t: tAt(cv, ev.clientX), x: ev.clientX }; else if (PV) readout(cv, ev.clientX); });
+    cv.addEventListener("pointermove", (ev) => {
       if (!PV) return;
-      const t = tAt(cv, ev), i = Math.min(PV.N - 1, Math.max(0, Math.round(t * PV.fs))), d = PV.data[endSel], f = (x) => (x * 1e-3).toFixed(2);
-      $("readout").textContent = `t ${(t * 1e3).toFixed(4)} ms (${((t - PV.tf) * 1e6).toFixed(1)} µs after fault) | V ${f(d.V[0][i])} ${f(d.V[1][i])} ${f(d.V[2][i])} kV | I ${f(d.I[0][i])} ${f(d.I[1][i])} ${f(d.I[2][i])} kA | IN ${f(d.IN1[i])} INp ${f(d.INp[i])} kA`;
+      readout(cv, ev.clientX);
       if (drag) { draw(); const g = drag.cv.getContext("2d"), r = drag.cv.getBoundingClientRect(), x0 = drag.x - r.left, x1 = ev.clientX - r.left; g.fillStyle = cssv("--accent-soft"); g.fillRect(Math.min(x0, x1), PAD.t, Math.abs(x1 - x0), r.height - PAD.t - PAD.b); }
     });
     cv.addEventListener("dblclick", () => { if (PV) { view = { N: PV.N, t0: 0, t1: PV.N / PV.fs }; draw(); } });
   }
-  window.addEventListener("mouseup", (ev) => {
-    if (!drag) return; const t1 = tAt(drag.cv, ev), t0 = drag.t, dx = Math.abs(ev.clientX - drag.x); drag = null;
+  window.addEventListener("pointerup", (ev) => {
+    if (!drag) return; const t1 = tAt(drag.cv, ev.clientX), t0 = drag.t, dx = Math.abs(ev.clientX - drag.x); drag = null;
     if (dx > 4) { view = { N: PV.N, t0: Math.min(t0, t1), t1: Math.max(t0, t1) }; if (view.t1 - view.t0 < 3 / PV.fs) view.t1 = view.t0 + 3 / PV.fs; }
     draw();
   });
@@ -606,9 +657,9 @@ window.addEventListener("resize", () => draw());
 // ------------------------------------------------------------------ export
 let dirHandle = null, running = false, cancelFlag = false, pool = [], cancelResolve = null;
 const canPickDir = typeof window.showDirectoryPicker === "function";
-if (!canPickDir) { $("btnFolder").disabled = true; $("folderName").textContent = "(folder export needs Edge or Chrome; a ZIP will be downloaded)"; $("useZip").checked = true; $("useZip").disabled = true; }
+if (!canPickDir) { $("btnFolder").disabled = true; $("folderName").textContent = "Saving to a folder needs Edge or Chrome on a computer. A ZIP will be downloaded."; $("useZip").checked = true; $("useZip").disabled = true; }
 $("btnFolder").onclick = async () => {
-  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); $("folderName").textContent = "→ " + dirHandle.name; $("useZip").checked = false; }
+  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); $("folderName").textContent = dirHandle.name; $("useZip").checked = false; }
   catch (e) { if (e.name !== "AbortError") log("Folder access failed: " + e.message + " (use ZIP download)", "e"); }
 };
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -667,7 +718,7 @@ $("btnRun").onclick = async () => {
     if (ok === "CFG") { extMap.cfg = "CFG"; extMap.dat = "DAT"; log("This browser blocks “.cfg” names, so the files are saved with upper-case .CFG/.DAT extensions (valid COMTRADE).", "ok"); }
     else if (ok === null) {
       sink = { zip: new ZipWriter() };
-      log("This browser does not allow web pages to save .cfg files into a folder (Chrome/Edge on Windows). The CFG+DAT files will be downloaded as a ZIP instead. To write straight into the folder, choose “Single .cff file” under Recording → File layout.", "e");
+      log("This browser does not allow web pages to save .cfg files into a folder (Chrome/Edge on Windows). The CFG+DAT files will be downloaded as a ZIP instead. To write straight into the folder, choose “Single .cff file” under Recording, File layout.", "e");
     }
   }
   running = true; cancelFlag = false; $("btnRun").disabled = true; $("btnCancel").disabled = false;
@@ -723,6 +774,28 @@ $("btnRun").onclick = async () => {
   running = false; $("btnCancel").disabled = true; onChange();
 };
 $("btnCancel").onclick = () => { cancelFlag = true; pool.forEach((w) => { w.terminate(); w.dead = true; }); log("Cancelling…", "e"); if (cancelResolve) cancelResolve(); };
+
+// ------------------------------------------------------------------ install / offline (PWA)
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; $("installBtn").style.display = ""; });
+window.addEventListener("appinstalled", () => { deferredInstall = null; $("installBtn").style.display = "none"; });
+$("installBtn").onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) { /* ignore */ } deferredInstall = null; $("installBtn").style.display = "none"; };
+function toast(msg, btn, fn) { $("toastTxt").textContent = msg; $("toastBtn").textContent = btn; $("toastBtn").onclick = fn; $("toast").style.display = "flex"; }
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    const ready = () => { $("offline").style.display = "inline-flex"; };
+    if (reg.active) ready();
+    navigator.serviceWorker.ready.then(ready);
+    reg.addEventListener("updatefound", () => {
+      const nw = reg.installing; if (!nw) return;
+      nw.addEventListener("statechange", () => {
+        if (nw.state === "installed" && navigator.serviceWorker.controller) toast("A new version is ready.", "Reload", () => { nw.postMessage("skipWaiting"); });
+      });
+    });
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading && document.querySelector("#toast").style.display === "flex") { reloading = true; location.reload(); } });
+  }).catch(() => { /* not fatal: the page still works online */ });
+}
 
 // ------------------------------------------------------------------ init
 buildPanel(); buildSweepTable();

@@ -3,6 +3,25 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- **Installable offline app** (PWA) for Windows, macOS, Linux, Android, iPhone and iPad: web app manifest,
+  app icons, a service worker that stores everything on the device, an **Install** button, an "Offline ready"
+  indicator, and an update prompt when a new version is published.
+- Phone and tablet layout, with a **Parameters** tab on narrow screens.
+- Steady-state phasors and the V/I table can show the **local end, the remote end, or both** side by side.
+- Waveforms can show the local end, the remote end, or **both side by side**, on shared scales with one zoom.
+- Source **Z1 and Z0** (Ω) shown on the single-line diagram.
+
+### Changed
+- Default COMTRADE layout is now the **single `.cff` file** (C37.111-2013).
+- **Both line ends** are recorded by default.
+- Redesigned interface: flat, quieter styling with one accent colour, a sidebar for parameters, unit suffixes
+  inside the fields, and a new icon (two buses, two circuits and a travelling wave).
+- Shorter single-line diagram. Sources no longer show an earth symbol.
+- The fault-point current row shows 0 before the fault, instead of a meaningless value.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added

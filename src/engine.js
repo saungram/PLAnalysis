@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.2.0";
+const ENGINE_VERSION = "1.3.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -21,9 +21,9 @@ const DEFAULTS = {
   inception_angle_deg: 60.0, angle_reference: "faulted_phase",
   scenario: "parallel_in_service",
   duration_ms: 200.0, prefault_pct: 30.0, sampling_rate_hz: 200000.0, oversample: 1,
-  ends: "local", in_channel: "INp",
+  ends: "local,remote", in_channel: "INp",
   vt_primary: 400000.0, vt_secondary: 110.0, ct_primary: 2000.0, ct_secondary: 1.0,
-  comtrade_format: "ascii", comtrade_rev: 2013, comtrade_layout: "cfg_dat",
+  comtrade_format: "ascii", comtrade_rev: 2013, comtrade_layout: "cff",
   negative_mode_r: "clamp", station_name: "DCLINE_SIM",
 };
 const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
