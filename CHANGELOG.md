@@ -3,6 +3,16 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.6.0] - 2026-12-21
+
+### Added
+- **Open COMTRADE files** (1991, 1999, 2013; ASCII, binary, binary32, float32; `.cff` or `.cfg` + `.dat`).
+  Values are scaled to primary, and secondary (S) channels are converted with the CT/VT ratios.
+- Recorded channels can be drawn dashed over the simulation at either end, lined up on the trigger, with a
+  time shift per record.
+- **View recorded only** shows the records on their own, aligned on their time stamps, so the TW location,
+  the Bewley lattice and the phasors over time can be run on recorded or previously exported events.
+
 ## [1.5.0] - 2026-12-21
 
 ### Added
@@ -18,6 +28,14 @@ shown in the app header and in `dcline_comtrade.py --version`.
 - Waveform view: extra channels are plotted, and breaker and fault events are marked and listed.
 - The diagram shows the second fault, series capacitors, breaker trip times and auto-reclose.
 - Events are written to the COMTRADE header file.
+
+### Fixed
+- After a breaker interrupted the last connection of a bus, the bus voltage showed a numerical oscillation
+  (up to several hundred kV). Once a pole has moved, each bus now has 10 nF of stray capacitance and each
+  source inductance a damping resistor, which gives a realistic recovery voltage. Cases without breaker
+  operation are unchanged.
+- Labels in the diagram and event labels on the plots no longer overlap. Events are numbered on the plots
+  and listed below them.
 
 ### Notes
 - Cases with no breaker operation give the same waveforms as 1.4.0.

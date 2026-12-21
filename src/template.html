@@ -209,6 +209,18 @@ table.vi .pz .ang{display:inline-block;min-width:5.2em;text-align:right;color:va
 .plots .col .lab{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 .plots canvas{display:block;width:100%;height:190px;border:1px solid var(--line2);border-radius:5px;margin-bottom:8px;background:var(--plotbg);cursor:crosshair;touch-action:pan-y}
 .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.recbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#recList{display:grid;gap:6px;margin-bottom:10px}
+#recList:empty{display:none}
+.rec{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:5px;padding:6px 10px;background:var(--panel2,var(--panel))}
+.rec .rn{display:flex;flex-direction:column;min-width:0}
+.rec .rn b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .shift{display:flex;align-items:center;gap:6px}
+.rec .shift .in{width:110px}
+.rec .endsel{width:130px}
+.rec .warn{color:var(--fault)}
+.rec button.ghost{border:0;background:transparent;color:var(--muted);padding:4px 8px}
+@media (max-width:700px){.rec{grid-template-columns:auto minmax(0,1fr) auto}.rec .endsel,.rec .shift{grid-column:2}.rec .endsel{width:auto}.rec button.ghost{grid-row:1;grid-column:3}}
 .evlist{margin-top:10px;font-size:12px;color:var(--ink2);display:grid;gap:3px}
 .evlist:empty{display:none}
 .evlist .evh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:2px}
@@ -380,6 +392,13 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
           <span class="muted small" id="zoomHint">Drag across a plot to zoom, double-click to reset</span>
           <span id="prevInfo" class="muted small" style="margin-left:auto"></span>
         </div>
+        <div class="recbar">
+          <button id="btnOpenRec">Open COMTRADE…</button><input type="file" id="recFile" multiple hidden>
+          <button id="btnRecOnly" style="display:none">View recorded only</button>
+          <span class="muted small" id="recHint">Overlay a recorded or exported event (.cff, or .cfg with .dat) on the simulation, or analyse it on its own.</span>
+        </div>
+        <div class="errbox" id="recErr" style="display:none"></div>
+        <div id="recList"></div>
         <div class="stale" id="staleNote">The parameters or the selected case changed since this was simulated. <button id="btnRestale" class="primary">Simulate again</button></div>
         <div class="plots both" id="plots">
           <div class="col" id="col-local"><div class="lab">Local end</div><canvas data-e="local" data-k="0"></canvas><canvas data-e="local" data-k="1"></canvas><canvas data-e="local" data-k="2"></canvas><canvas data-e="local" data-k="3"></canvas><canvas data-e="local" data-k="4"></canvas></div>
@@ -470,6 +489,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With the .cfg + .dat layout, the app writes upper-case <code>.CFG/.DAT</code>, or downloads a ZIP if that is blocked too. The .cff layout is not affected.</li>
       <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>--config settings.json</code>).</li>
     </ul>
+    <h4>Recorded COMTRADE files</h4>
+    <p>On the Waveforms tab, <b>Open COMTRADE…</b> reads 1991, 1999 and 2013 files in ASCII, binary, binary32 or float32, as one .cff file or a .cfg with its .dat (choose both). Values are converted to primary volts and amps. Each record is assigned to the local or remote end and drawn dashed over the simulation, with its trigger lined up on the simulated fault instant; <b>Shift</b> moves it in time. <b>View recorded only</b> shows the records on their own, aligned on their time stamps, and the TW and phasor analysis then works on them. The lattice is drawn at the double-ended estimate, and the line length and wave speed come from the panel.</p>
     <h4>Definitions</h4>
     <ul>
       <li><b>Switching angle</b>: the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>

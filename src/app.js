@@ -604,6 +604,7 @@ function downloadBlob(blob, name) {
 
 // ------------------------------------------------------------------ waveform preview
 let PV = null, view = null, endSel = "both", pvWorker = null;
+let RECS = [];   // imported COMTRADE records (see records.js)
 const CANVASES = [...document.querySelectorAll("#plots canvas")];
 function applyEndSel() {
   $("plots").classList.toggle("both", endSel === "both");
@@ -622,7 +623,7 @@ $("btnPreview").onclick = () => {
     const m = ev.data;
     if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
     else if (m.type === "preview") {
-      PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none";
+      PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none"; $("btnRecOnly").textContent = "View recorded only";
       PV.evg = []; for (const e of m.events || []) { const g0 = PV.evg[PV.evg.length - 1]; if (g0 && e.t - g0.t < 2e-4) g0.texts.push(e.text); else PV.evg.push({ t: e.t, texts: [e.text] }); }
       $("evList").innerHTML = PV.evg.length < 2 ? "" : `<div class="evh">Events</div>` + PV.evg.map((g0, j) => `<div><b>${j + 1}</b><span class="mono">${fx(g0.t * 1e3, 2)} ms</span><span>${g0.texts.join(" · ")}</span></div>`).join("");
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
@@ -638,7 +639,7 @@ $("btnRestale").onclick = () => $("btnPreview").click();
 if (matchMedia("(pointer:coarse)").matches) $("zoomHint").textContent = "Swipe sideways across a plot to zoom. Full resets.";
 // the plotted case no longer matches the selected case / current parameters
 function markStale() {
-  if (!PV || !$("prevInfo")) return;
+  if (!PV || PV.rec || !$("prevInfo")) return;
   const cur = CASES[Number($("caseSel").value || 0)];
   const stale = !cur || JSON.stringify(E.resolveParams(cur)) !== JSON.stringify(PV.p);
   $("staleNote").style.display = stale ? "flex" : "none";
@@ -672,14 +673,15 @@ function plotSpec(end, k) {
   }
   return [
     { title: "Bus voltage", unit: "kV", series: [[d.V[0], "--pa"], [d.V[1], "--pb"], [d.V[2], "--pc"]] },
-    { title: PV.p.fault_circuit === "L2" ? "L1 current (fault is on L2)" : "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
-    { title: `Residual current (${useIN ? "IN" : "INp"} exported)`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.7 : 1], [d.INp, "--pn", useIN ? 1 : 1.7]] },
+    { title: PV.rec ? "Phase currents" : PV.p.fault_circuit === "L2" ? "L1 current (fault is on L2)" : "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
+    { title: PV.rec ? "Residual currents" : `Residual current (${useIN ? "IN" : "INp"} exported)`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.7 : 1], [d.INp, "--pn", useIN ? 1 : 1.7]] },
   ][k];
 }
 function legendHTML() {
   const useIN = PV ? PV.p.in_channel === "IN" : BASEP && BASEP.in_channel === "IN";
   return `<span><i style="background:var(--pa)"></i>A</span><span><i style="background:var(--pb)"></i>B</span><span><i style="background:var(--pc)"></i>C</span>` +
-    `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>`;
+    `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>` +
+    (PV && !PV.rec && RECS.some((r) => r.show) ? `<span><i style="background:repeating-linear-gradient(90deg,var(--ink2) 0 5px,transparent 5px 8px)"></i>recorded (dashed)</span>` : "");
 }
 const PAD = { l: 50, r: 10, t: 22, b: 20 };
 function syncExtraCanvases() {
@@ -697,6 +699,7 @@ function draw() {
     for (let k = 0; k < 5; k++) {
       let ymin = Infinity, ymax = -Infinity;
       for (const e of endsOn) for (const [a] of plotSpec(e, k).series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
+      if (k < 3 && !PV.rec) for (const e of endsOn) for (const o of recOverlay(e, k)) { const [a0, a1] = recIdx(o.rec, view.t0 - o.off, view.t1 - o.off); for (let i = a0; i <= a1; i++) { const v = o.a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; } }
       ymin *= 1e-3; ymax *= 1e-3; if (!(ymax > ymin)) { ymin -= 1; ymax += 1; }
       const padY = (ymax - ymin) * 0.07; ranges[k] = [ymin - padY, ymax + padY, i0, i1];
     }
@@ -746,6 +749,22 @@ function draw() {
         }
       }
       g.stroke();
+    }
+    if (k < 3 && !PV.rec) for (const o of recOverlay(end, k)) {
+      // recorded channel: dashed, on its own sample grid shifted onto the simulation time axis
+      const [a0, a1] = recIdx(o.rec, view.t0 - o.off, view.t1 - o.off); if (a1 <= a0) continue;
+      g.strokeStyle = cssv(o.col); g.lineWidth = 1.3; g.setLineDash([5, 3]); g.globalAlpha = 0.9; g.beginPath();
+      const n = a1 - a0 + 1, tt = o.rec.t;
+      if (n <= pw * 2) { for (let i = a0; i <= a1; i++) { const x = X(tt[i] + o.off), y = Y(o.a[i] * 1e-3); if (i === a0) g.moveTo(x, y); else g.lineTo(x, y); } }
+      else {
+        let i = a0;
+        for (let px = 0; px < pw && i <= a1; px++) {
+          const tEnd = view.t0 + (px + 1) / pw * (view.t1 - view.t0) - o.off; let mn = Infinity, mx = -Infinity;
+          while (i <= a1 && tt[i] <= tEnd) { const v = o.a[i++]; if (v < mn) mn = v; if (v > mx) mx = v; }
+          if (mn === Infinity) continue; const x = PAD.l + px + 0.5; g.moveTo(x, Y(mn * 1e-3)); g.lineTo(x, Y(mx * 1e-3) - 0.5);
+        }
+      }
+      g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     g.restore(); g.strokeStyle = cssv("--line"); g.strokeRect(PAD.l + 0.5, PAD.t + 0.5, pw - 1, ph - 1);
   }

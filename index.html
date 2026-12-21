@@ -209,6 +209,18 @@ table.vi .pz .ang{display:inline-block;min-width:5.2em;text-align:right;color:va
 .plots .col .lab{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 .plots canvas{display:block;width:100%;height:190px;border:1px solid var(--line2);border-radius:5px;margin-bottom:8px;background:var(--plotbg);cursor:crosshair;touch-action:pan-y}
 .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.recbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#recList{display:grid;gap:6px;margin-bottom:10px}
+#recList:empty{display:none}
+.rec{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:5px;padding:6px 10px;background:var(--panel2,var(--panel))}
+.rec .rn{display:flex;flex-direction:column;min-width:0}
+.rec .rn b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .shift{display:flex;align-items:center;gap:6px}
+.rec .shift .in{width:110px}
+.rec .endsel{width:130px}
+.rec .warn{color:var(--fault)}
+.rec button.ghost{border:0;background:transparent;color:var(--muted);padding:4px 8px}
+@media (max-width:700px){.rec{grid-template-columns:auto minmax(0,1fr) auto}.rec .endsel,.rec .shift{grid-column:2}.rec .endsel{width:auto}.rec button.ghost{grid-row:1;grid-column:3}}
 .evlist{margin-top:10px;font-size:12px;color:var(--ink2);display:grid;gap:3px}
 .evlist:empty{display:none}
 .evlist .evh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:2px}
@@ -380,6 +392,13 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
           <span class="muted small" id="zoomHint">Drag across a plot to zoom, double-click to reset</span>
           <span id="prevInfo" class="muted small" style="margin-left:auto"></span>
         </div>
+        <div class="recbar">
+          <button id="btnOpenRec">Open COMTRADE…</button><input type="file" id="recFile" multiple hidden>
+          <button id="btnRecOnly" style="display:none">View recorded only</button>
+          <span class="muted small" id="recHint">Overlay a recorded or exported event (.cff, or .cfg with .dat) on the simulation, or analyse it on its own.</span>
+        </div>
+        <div class="errbox" id="recErr" style="display:none"></div>
+        <div id="recList"></div>
         <div class="stale" id="staleNote">The parameters or the selected case changed since this was simulated. <button id="btnRestale" class="primary">Simulate again</button></div>
         <div class="plots both" id="plots">
           <div class="col" id="col-local"><div class="lab">Local end</div><canvas data-e="local" data-k="0"></canvas><canvas data-e="local" data-k="1"></canvas><canvas data-e="local" data-k="2"></canvas><canvas data-e="local" data-k="3"></canvas><canvas data-e="local" data-k="4"></canvas></div>
@@ -470,6 +489,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With the .cfg + .dat layout, the app writes upper-case <code>.CFG/.DAT</code>, or downloads a ZIP if that is blocked too. The .cff layout is not affected.</li>
       <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>--config settings.json</code>).</li>
     </ul>
+    <h4>Recorded COMTRADE files</h4>
+    <p>On the Waveforms tab, <b>Open COMTRADE…</b> reads 1991, 1999 and 2013 files in ASCII, binary, binary32 or float32, as one .cff file or a .cfg with its .dat (choose both). Values are converted to primary volts and amps. Each record is assigned to the local or remote end and drawn dashed over the simulation, with its trigger lined up on the simulated fault instant; <b>Shift</b> moves it in time. <b>View recorded only</b> shows the records on their own, aligned on their time stamps, and the TW and phasor analysis then works on them. The lattice is drawn at the double-ended estimate, and the line length and wave speed come from the panel.</p>
     <h4>Definitions</h4>
     <ul>
       <li><b>Switching angle</b>: the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>
@@ -493,7 +514,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.5.0";
+const ENGINE_VERSION = "1.6.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -1591,6 +1612,189 @@ if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;
 
 </script>
 <script>
+// ------------------------------------------------------------------ COMTRADE reader (1991 / 1999 / 2013; ASCII, BINARY, BINARY32, FLOAT32; .cfg+.dat or .cff)
+const CTR = (() => {
+  const dec = (u8) => new TextDecoder("latin1").decode(u8);
+  const lines = (txt) => txt.replace(/\r/g, "").split("\n");
+  // "dd/mm/yyyy,hh:mm:ss.ffffff" (1999/2013) or "mm/dd/yy,..." (1991) -> { base: ms of the minute, sec: seconds }
+  function parseStamp(s, rev) {
+    const m = String(s || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s*,\s*(\d{1,2}):(\d{1,2}):(\d{1,2}(?:\.\d*)?)/);
+    if (!m) return null;
+    let d = +m[1], mo = +m[2], y = +m[3];
+    if (rev === 1991) { const t = d; d = mo; mo = t; }
+    if (y < 100) y += y < 70 ? 2000 : 1900;
+    return { base: Date.UTC(y, mo - 1, d, +m[4], +m[5]), sec: parseFloat(m[6]) };
+  }
+  const diffS = (a, b) => (a && b ? (a.base - b.base) / 1000 + (a.sec - b.sec) : 0);
+  const UNIT = (u) => {
+    const s = String(u || "").trim();
+    const m = s.match(/^(k|M|m|µ|u)?(V|A)$/i);
+    if (!m) return { kind: "", mult: 1, unit: s };
+    const pre = { k: 1e3, K: 1e3, M: 1e6, m: 1e-3, "µ": 1e-6, u: 1e-6 }[m[1] || ""] || 1;
+    return { kind: m[2].toUpperCase(), mult: pre, unit: m[2].toUpperCase() };
+  };
+
+  function parseCfg(txt) {
+    const L = lines(txt).filter((l, i, a) => i < a.length - 1 || l.trim() !== "");
+    let k = 0;
+    const next = () => (L[k++] || "").split(",").map((x) => x.trim());
+    const h = next(); const rev = Number(h[2]) || 1991;
+    const t = next(); const nTot = parseInt(t[0], 10), nA = parseInt(t[1], 10), nD = parseInt(t[2], 10);
+    if (!(nTot >= 0 && nA >= 0)) throw new Error("not a COMTRADE configuration file");
+    const ana = [];
+    for (let i = 0; i < nA; i++) {
+      const f = next();
+      ana.push({ n: +f[0], id: f[1] || `A${i + 1}`, ph: f[2] || "", ccbm: f[3] || "", uu: f[4] || "", a: parseFloat(f[5]) || 1, b: parseFloat(f[6]) || 0,
+        skew: parseFloat(f[7]) || 0, min: parseFloat(f[8]), max: parseFloat(f[9]), pri: parseFloat(f[10]) || 1, sec: parseFloat(f[11]) || 1, ps: (f[12] || "P").toUpperCase() });
+    }
+    const dig = []; for (let i = 0; i < nD; i++) { const f = next(); dig.push({ id: f[1] || `D${i + 1}` }); }
+    const lf = parseFloat(next()[0]) || 50;
+    const nr = parseInt(next()[0], 10) || 0;
+    const rates = []; for (let i = 0; i < nr; i++) { const f = next(); rates.push({ samp: parseFloat(f[0]), end: parseInt(f[1], 10) }); }
+    const start = parseStamp(L[k++], rev), trig = parseStamp(L[k++], rev);
+    const ft = (L[k++] || "ASCII").trim().toUpperCase();
+    const tm = parseFloat((L[k++] || "1").split(",")[0]) || 1;
+    return { station: h[0] || "", dev: h[1] || "", rev, nA, nD, ana, dig, lf, rates, start, trig, ft, timemult: tm };
+  }
+
+  function parseDat(cfg, u8) {
+    const nA = cfg.nA, nD = cfg.nD;
+    const N0 = cfg.rates.length ? cfg.rates[cfg.rates.length - 1].end : 0;
+    const raw = [], ts = [];
+    if (cfg.ft === "ASCII") {
+      const L = lines(dec(u8));
+      for (const l of L) {
+        if (!l.trim()) continue;
+        const f = l.split(",");
+        if (f.length < 2 + nA) continue;
+        ts.push(parseFloat(f[1]));
+        const r = new Float64Array(nA);
+        for (let c = 0; c < nA; c++) { const s = f[2 + c].trim(); r[c] = s === "" || s === "99999" ? NaN : parseFloat(s); }
+        raw.push(r);
+      }
+    } else {
+      const vb = cfg.ft === "BINARY" ? 2 : 4, rec = 8 + vb * nA + 2 * Math.ceil(nD / 16);
+      if (!["BINARY", "BINARY32", "FLOAT32"].includes(cfg.ft)) throw new Error("unknown data file type " + cfg.ft);
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), N = Math.floor(u8.byteLength / rec);
+      for (let n = 0; n < N; n++) {
+        let o = n * rec; ts.push(dv.getUint32(o + 4, true)); o += 8;
+        const r = new Float64Array(nA);
+        for (let c = 0; c < nA; c++, o += vb) {
+          if (cfg.ft === "BINARY") { const x = dv.getInt16(o, true); r[c] = x === -32768 ? NaN : x; }
+          else if (cfg.ft === "BINARY32") { const x = dv.getInt32(o, true); r[c] = x === -2147483648 ? NaN : x; }
+          else r[c] = dv.getFloat32(o, true);
+        }
+        raw.push(r);
+      }
+    }
+    const N = N0 > 0 ? Math.min(N0, raw.length) : raw.length;
+    if (!N) throw new Error("the data file holds no samples");
+    // time axis: sample rates when given, else time stamps
+    const t = new Float64Array(N);
+    let fs = 0;
+    if (cfg.rates.length && cfg.rates[0].samp > 0) {
+      let n0 = 0, t0 = 0;
+      for (const r of cfg.rates) { const e = Math.min(N, r.end); for (let n = n0; n < e; n++) t[n] = t0 + (n - n0) / r.samp; if (e > n0) t0 = t[e - 1] + 1 / r.samp; n0 = e; }
+      for (let n = n0; n < N; n++) t[n] = t[n - 1] + 1 / cfg.rates[cfg.rates.length - 1].samp;
+      fs = cfg.rates[0].samp;
+    } else {
+      for (let n = 0; n < N; n++) t[n] = (ts[n] - ts[0]) * cfg.timemult * 1e-6;
+      fs = N > 1 ? (N - 1) / (t[N - 1] - t[0]) : 1;
+    }
+    const uniform = cfg.rates.length <= 1;
+    const chans = cfg.ana.map((a, c) => {
+      const U = UNIT(a.uu), toPri = a.ps === "S" ? a.pri / a.sec : 1, k = U.mult * toPri;
+      const d = new Float64Array(N);
+      for (let n = 0; n < N; n++) { const x = raw[n][c]; d[n] = Number.isFinite(x) ? (a.a * x + a.b) * k : 0; }
+      return { id: a.id, ph: a.ph, kind: U.kind, unit: U.unit || a.uu, data: d };
+    });
+    return { N, fs, t, uniform, chans };
+  }
+
+  function splitCff(u8) {
+    // sections start with "--- file type: XXX ---"; a binary DAT section gives its length in bytes
+    const txt = dec(u8);
+    const re = /^---\s*file type:\s*([A-Z]+)(?:\s+([A-Z0-9]+))?(?:\s*:\s*(\d+))?\s*---\s*$/gim;
+    const marks = []; let m;
+    while ((m = re.exec(txt))) marks.push({ type: m[1].toUpperCase(), sub: (m[2] || "").toUpperCase(), len: m[3] ? parseInt(m[3], 10) : null, at: m.index, body: re.lastIndex + (txt[re.lastIndex] === "\r" ? 2 : 1) });
+    const out = {};
+    marks.forEach((mk, i) => {
+      if (mk.type === "DAT" && mk.sub !== "ASCII" && mk.len !== null) { out.dat = u8.subarray(mk.body, mk.body + mk.len); out.datType = mk.sub; }
+      else { const end = i + 1 < marks.length ? marks[i + 1].at : txt.length; const s = txt.slice(mk.body, end); if (mk.type === "DAT") out.dat = u8.subarray(mk.body, end); else out[mk.type.toLowerCase()] = s; }
+    });
+    if (!out.cfg || !out.dat) throw new Error("not a COMTRADE .cff file");
+    return out;
+  }
+
+  // phase of a channel: from its phase field, else from the end of its name
+  function phaseOf(c) {
+    const s = (c.ph || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const map = { A: 0, B: 1, C: 2, R: 0, S: 1, T: 2, L1: 0, L2: 1, L3: 2, "1": 0, "2": 1, "3": 2, Y: 1 };
+    if (s in map) return map[s];
+    const m = c.id.toUpperCase().match(/(?:^|[^A-Z])([ABC]|L[123])P?$|([ABC])$/);
+    const k = m && (m[1] || m[2]);
+    return k in map ? map[k] : -1;
+  }
+  // pick the 3 voltages, 3 currents and residuals that the plots and the TW analysis use
+  function mapChannels(chans) {
+    const V = [-1, -1, -1], I = [-1, -1, -1];
+    let IN = -1, INp = -1;
+    const exact = (re) => chans.findIndex((c) => re.test(c.id.trim()));
+    ["A", "B", "C"].forEach((p, i) => {
+      V[i] = exact(new RegExp(`^(V|U)${p}(N)?$`, "i"));
+      I[i] = exact(new RegExp(`^I${p}$`, "i"));
+    });
+    chans.forEach((c, j) => {
+      const ph = phaseOf(c), par = /^I[ABC]p$|par|_p$/i.test(c.id.trim());
+      if (c.kind === "V" && ph >= 0 && V[ph] < 0) V[ph] = j;
+      if (c.kind === "A" && ph >= 0 && I[ph] < 0 && !par) I[ph] = j;
+      if (c.kind === "A" && /^(IN|I0|3I0|IR|IE)$/i.test(c.id.trim()) && IN < 0) IN = j;
+      if (c.kind === "A" && /^INp$|^IN_?P|^I0P|^IN2$/i.test(c.id.trim()) && INp < 0) INp = j;
+    });
+    return { V, I, IN, INp };
+  }
+
+  async function readFiles(fileList) {
+    const files = [...fileList];
+    const byBase = new Map();
+    for (const f of files) {
+      const m = f.name.match(/^(.*)\.(cfg|dat|cff|hdr|inf)$/i);
+      if (!m) continue;
+      const base = m[1], ext = m[2].toLowerCase();
+      if (!byBase.has(base)) byBase.set(base, {});
+      byBase.get(base)[ext] = f;
+    }
+    const recs = [], errors = [];
+    for (const [base, g] of byBase) {
+      try {
+        let cfgTxt, datU8, hdr = "";
+        if (g.cff) {
+          const parts = splitCff(new Uint8Array(await g.cff.arrayBuffer()));
+          cfgTxt = parts.cfg; datU8 = parts.dat; hdr = parts.hdr || "";
+        } else if (g.cfg && g.dat) {
+          cfgTxt = dec(new Uint8Array(await g.cfg.arrayBuffer())); datU8 = new Uint8Array(await g.dat.arrayBuffer());
+          if (g.hdr) hdr = dec(new Uint8Array(await g.hdr.arrayBuffer()));
+        } else { errors.push(`${base}: needs both the .cfg and the .dat file, or one .cff file`); continue; }
+        const cfg = parseCfg(cfgTxt), dat = parseDat(cfg, datU8);
+        const trig = Math.max(0, Math.min(dat.t[dat.N - 1], diffS(cfg.trig, cfg.start)));
+        recs.push({ name: base, station: cfg.station, dev: cfg.dev, rev: cfg.rev, ft: cfg.ft, lf: cfg.lf, start: cfg.start, trigStamp: cfg.trig,
+          trig, ...dat, map: mapChannels(dat.chans), hdr });
+      } catch (e) { errors.push(`${base}: ${e.message || e}`); }
+    }
+    if (!byBase.size) errors.push("No COMTRADE files found. Choose a .cff file, or a .cfg and its .dat file.");
+    return { recs, errors };
+  }
+  // value of a record channel at time t (s on the record's own axis), linear interpolation
+  function sampleAt(rec, a, t) {
+    if (rec.uniform) { const x = (t - rec.t[0]) * rec.fs, i = Math.floor(x); if (i < 0 || i >= rec.N - 1) return i === rec.N - 1 ? a[i] : NaN; return a[i] + (a[i + 1] - a[i]) * (x - i); }
+    let lo = 0, hi = rec.N - 1; if (t < rec.t[0] || t > rec.t[hi]) return NaN;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rec.t[m] <= t) lo = m; else hi = m; }
+    const f = (t - rec.t[lo]) / (rec.t[hi] - rec.t[lo] || 1); return a[lo] + (a[hi] - a[lo]) * f;
+  }
+  return { parseCfg, parseDat, splitCff, readFiles, mapChannels, sampleAt, diffS };
+})();
+if (typeof module !== "undefined") module.exports = CTR;
+
 "use strict";
 const E = DCLineEngine;
 const $ = (id) => document.getElementById(id);
@@ -2197,6 +2401,7 @@ function downloadBlob(blob, name) {
 
 // ------------------------------------------------------------------ waveform preview
 let PV = null, view = null, endSel = "both", pvWorker = null;
+let RECS = [];   // imported COMTRADE records (see records.js)
 const CANVASES = [...document.querySelectorAll("#plots canvas")];
 function applyEndSel() {
   $("plots").classList.toggle("both", endSel === "both");
@@ -2215,7 +2420,7 @@ $("btnPreview").onclick = () => {
     const m = ev.data;
     if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
     else if (m.type === "preview") {
-      PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none";
+      PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none"; $("btnRecOnly").textContent = "View recorded only";
       PV.evg = []; for (const e of m.events || []) { const g0 = PV.evg[PV.evg.length - 1]; if (g0 && e.t - g0.t < 2e-4) g0.texts.push(e.text); else PV.evg.push({ t: e.t, texts: [e.text] }); }
       $("evList").innerHTML = PV.evg.length < 2 ? "" : `<div class="evh">Events</div>` + PV.evg.map((g0, j) => `<div><b>${j + 1}</b><span class="mono">${fx(g0.t * 1e3, 2)} ms</span><span>${g0.texts.join(" · ")}</span></div>`).join("");
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
@@ -2231,7 +2436,7 @@ $("btnRestale").onclick = () => $("btnPreview").click();
 if (matchMedia("(pointer:coarse)").matches) $("zoomHint").textContent = "Swipe sideways across a plot to zoom. Full resets.";
 // the plotted case no longer matches the selected case / current parameters
 function markStale() {
-  if (!PV || !$("prevInfo")) return;
+  if (!PV || PV.rec || !$("prevInfo")) return;
   const cur = CASES[Number($("caseSel").value || 0)];
   const stale = !cur || JSON.stringify(E.resolveParams(cur)) !== JSON.stringify(PV.p);
   $("staleNote").style.display = stale ? "flex" : "none";
@@ -2265,14 +2470,15 @@ function plotSpec(end, k) {
   }
   return [
     { title: "Bus voltage", unit: "kV", series: [[d.V[0], "--pa"], [d.V[1], "--pb"], [d.V[2], "--pc"]] },
-    { title: PV.p.fault_circuit === "L2" ? "L1 current (fault is on L2)" : "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
-    { title: `Residual current (${useIN ? "IN" : "INp"} exported)`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.7 : 1], [d.INp, "--pn", useIN ? 1 : 1.7]] },
+    { title: PV.rec ? "Phase currents" : PV.p.fault_circuit === "L2" ? "L1 current (fault is on L2)" : "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
+    { title: PV.rec ? "Residual currents" : `Residual current (${useIN ? "IN" : "INp"} exported)`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.7 : 1], [d.INp, "--pn", useIN ? 1 : 1.7]] },
   ][k];
 }
 function legendHTML() {
   const useIN = PV ? PV.p.in_channel === "IN" : BASEP && BASEP.in_channel === "IN";
   return `<span><i style="background:var(--pa)"></i>A</span><span><i style="background:var(--pb)"></i>B</span><span><i style="background:var(--pc)"></i>C</span>` +
-    `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>`;
+    `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>` +
+    (PV && !PV.rec && RECS.some((r) => r.show) ? `<span><i style="background:repeating-linear-gradient(90deg,var(--ink2) 0 5px,transparent 5px 8px)"></i>recorded (dashed)</span>` : "");
 }
 const PAD = { l: 50, r: 10, t: 22, b: 20 };
 function syncExtraCanvases() {
@@ -2290,6 +2496,7 @@ function draw() {
     for (let k = 0; k < 5; k++) {
       let ymin = Infinity, ymax = -Infinity;
       for (const e of endsOn) for (const [a] of plotSpec(e, k).series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
+      if (k < 3 && !PV.rec) for (const e of endsOn) for (const o of recOverlay(e, k)) { const [a0, a1] = recIdx(o.rec, view.t0 - o.off, view.t1 - o.off); for (let i = a0; i <= a1; i++) { const v = o.a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; } }
       ymin *= 1e-3; ymax *= 1e-3; if (!(ymax > ymin)) { ymin -= 1; ymax += 1; }
       const padY = (ymax - ymin) * 0.07; ranges[k] = [ymin - padY, ymax + padY, i0, i1];
     }
@@ -2339,6 +2546,22 @@ function draw() {
         }
       }
       g.stroke();
+    }
+    if (k < 3 && !PV.rec) for (const o of recOverlay(end, k)) {
+      // recorded channel: dashed, on its own sample grid shifted onto the simulation time axis
+      const [a0, a1] = recIdx(o.rec, view.t0 - o.off, view.t1 - o.off); if (a1 <= a0) continue;
+      g.strokeStyle = cssv(o.col); g.lineWidth = 1.3; g.setLineDash([5, 3]); g.globalAlpha = 0.9; g.beginPath();
+      const n = a1 - a0 + 1, tt = o.rec.t;
+      if (n <= pw * 2) { for (let i = a0; i <= a1; i++) { const x = X(tt[i] + o.off), y = Y(o.a[i] * 1e-3); if (i === a0) g.moveTo(x, y); else g.lineTo(x, y); } }
+      else {
+        let i = a0;
+        for (let px = 0; px < pw && i <= a1; px++) {
+          const tEnd = view.t0 + (px + 1) / pw * (view.t1 - view.t0) - o.off; let mn = Infinity, mx = -Infinity;
+          while (i <= a1 && tt[i] <= tEnd) { const v = o.a[i++]; if (v < mn) mn = v; if (v > mx) mx = v; }
+          if (mn === Infinity) continue; const x = PAD.l + px + 0.5; g.moveTo(x, Y(mn * 1e-3)); g.lineTo(x, Y(mx * 1e-3) - 0.5);
+        }
+      }
+      g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     g.restore(); g.strokeStyle = cssv("--line"); g.strokeRect(PAD.l + 0.5, PAD.t + 0.5, pw - 1, ph - 1);
   }
@@ -2715,10 +2938,12 @@ function runAnalysis() {
     const y = twSignal(end, o), det = TW.detect(y, fs, i0, i1, detOpt);
     res.ends[end] = { y, ...det };
   }
-  res.lat = TW.lattice(L, p.fault_location_km, v, PV.tf, PV.tf + o.win);
   // locations
   const aL = res.ends.local.arrivals, aR = res.ends.remote.arrivals;
   if (aL.length && aR.length) res.de = TW.doubleEnded(L, v, aL[0].t, aR[0].t);
+  // recorded data: no known fault location, so the lattice is drawn at the double-ended estimate
+  if (PV.rec && res.de !== undefined) res.d = Math.min(L, Math.max(0, res.de));
+  res.lat = TW.lattice(L, res.d, v, PV.tf, PV.tf + o.win);
   const pickRefl = (arr, other) => {
     if (arr.length < 2) return null;
     const a1 = arr[0], cands = arr.slice(1).filter((a) => Math.abs(a.amp) >= 0.1 * Math.abs(a1.amp));
@@ -2742,7 +2967,7 @@ function runAnalysis() {
 
 function renderAnResults() {
   const r = AN.res, us = (t) => ((t - r.tf) * 1e6).toFixed(2) + " µs", km = (x) => x.toFixed(3) + " km";
-  const err = (x) => { const e = x - r.d; return `<span class="${Math.abs(e) <= r.v / r.fs ? "ok" : "bad"}">${e >= 0 ? "+" : "−"}${Math.abs(e).toFixed(3)} km (${(100 * Math.abs(e) / r.L).toFixed(2)} %)</span>`; };
+  const err = (x) => { if (PV.rec) return "<span class='muted'>no reference</span>"; const e = x - r.d; return `<span class="${Math.abs(e) <= r.v / r.fs ? "ok" : "bad"}">${e >= 0 ? "+" : "−"}${Math.abs(e).toFixed(3)} km (${(100 * Math.abs(e) / r.L).toFixed(2)} %)</span>`; };
   const resol = (r.v / r.fs / 2).toFixed(3);
   let h = `<div class="loc-grid">`;
   h += `<div class="loc"><div class="k">Double-ended</div>`;
@@ -2757,7 +2982,7 @@ function renderAnResults() {
     h += `<div class="v">${km(d)}</div><div class="s">Δt = ${((s.a2.t - s.a1.t) * 1e6).toFixed(2)} µs. 2nd wave is ${s.samePol ? "the same" : "opposite"} polarity.<br>`;
     h += `Fault reflection: ${km(s.fault)}${s.pick === "fault" ? " ✓" : ""}<br>Far-bus reflection: ${km(s.far)}${s.pick === "far" ? " ✓" : ""}<br>Error ${err(d)}</div></div>`;
   }
-  h += `<div class="loc"><div class="k">Reference</div><div class="v">${km(r.d)}</div><div class="s">Simulated fault location.<br>v = ${Math.round(r.v).toLocaleString()} km/s, L = ${r.L} km<br>Resolution ±${resol} km (½ sample)</div></div>`;
+  h += `<div class="loc"><div class="k">${PV.rec ? "Lattice drawn at" : "Reference"}</div><div class="v">${km(r.d)}</div><div class="s">${PV.rec ? "Recorded data: the lattice is drawn at the double-ended estimate." : "Simulated fault location."}<br>v = ${Math.round(r.v).toLocaleString()} km/s, L = ${r.L} km<br>Resolution ±${resol} km (½ sample)</div></div>`;
   h += `</div>`;
   // arrivals table
   const rows = [];
@@ -2773,7 +2998,7 @@ function renderAnResults() {
   h += `<p class="note">Path codes: F = launched at the fault, L / R = reflected at the local / remote bus, F after a bus = reflected at the fault, f = passed through the fault.
     Single-ended readings are ambiguous: the second wave is either the reflection from the fault or the reflection from the far bus that came back through the fault. Both readings are listed. The tick marks the one chosen by the setting above. Polarity is shown for reference, but with a parallel line in service it does not reliably tell the two apart.</p>`;
   $("anResults").innerHTML = h;
-  $("anInfo").textContent = `${E.caseName(Number($("caseSel").value || 0) + 1, PV.p)}, ${fsTxt(r.fs)}. Threshold local ${g3(r.ends.local.thr)}, remote ${g3(r.ends.remote.thr)}.${PV.p.fault_circuit === "L2" ? " The fault is on L2, so the waves are read on L1, the recorded circuit, where they arrive through the mutual coupling." : ""}`;
+  $("anInfo").textContent = `${PV.rec ? "Recorded: " + PV.rec : E.caseName(Number($("caseSel").value || 0) + 1, PV.p)}, ${fsTxt(r.fs)}. Threshold local ${g3(r.ends.local.thr)}, remote ${g3(r.ends.remote.thr)}.${!PV.rec && PV.p.fault_circuit === "L2" ? " The fault is on L2, so the waves are read on L1, the recorded circuit, where they arrive through the mutual coupling." : ""}`;
 }
 function pathTxt(p) { return p.replace(/^F/, "F→").replace(/([LRFf])(?=[LRFf])/g, "$1→"); }
 
@@ -2801,7 +3026,7 @@ function drawLattice() {
   g.fillText("Bewley lattice", (xLat0 + xLat1) / 2, 14);
   g.fillText(`Remote TW`, xTR + trW / 2, 14);
   g.font = font; g.fillStyle = cssv("--faint");
-  g.fillText("Local bus", X(0), 28); g.fillText("Remote bus", X(r.L), 28); g.fillText(`fault ${r.d} km`, X(r.d), 28);
+  g.fillText("Local bus", X(0), 28); g.fillText("Remote bus", X(r.L), 28); g.fillText(`fault ${Number(r.d.toFixed(2))} km`, X(r.d), 28);
   g.textAlign = "left";
   // time grid
   g.strokeStyle = cssv("--grid"); g.lineWidth = 1;
@@ -2947,6 +3172,109 @@ function drawDft() {
   }
 }
 window.addEventListener("resize", () => { if ($("tab-an").classList.contains("on")) { drawLattice(); drawDft(); } });
+
+
+// ------------------------------------------------------------------ recorded COMTRADE: overlay and stand-alone view
+// sample index range of a record that covers [t0, t1] on its own time axis
+function recIdx(rec, t0, t1) {
+  const t = rec.t, N = rec.N;
+  const find = (x) => { if (rec.uniform) return Math.round((x - t[0]) * rec.fs); let lo = 0, hi = N - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= x) lo = m; else hi = m; } return lo; };
+  return [Math.max(0, find(t0) - 1), Math.min(N - 1, find(t1) + 1)];
+}
+// overlay series for one plot: [{ rec, a, col, off }] where off maps record time to simulation time
+function recOverlay(end, k) {
+  if (!PV || PV.rec) return [];
+  const out = [];
+  for (const rec of RECS) {
+    if (!rec.show || rec.end !== end) continue;
+    const off = PV.tf - rec.trig + (rec.shift || 0) / 1e3, m = rec.map, ch = (j) => (j >= 0 ? rec.chans[j].data : null);
+    const add = (j, col) => { const a = ch(j); if (a) out.push({ rec, a, col, off }); };
+    if (k === 0) m.V.forEach((j, i) => add(j, ["--pa", "--pb", "--pc"][i]));
+    else if (k === 1) m.I.forEach((j, i) => add(j, ["--pa", "--pb", "--pc"][i]));
+    else { add(m.IN, "--pn2"); add(m.INp, "--pn"); }
+  }
+  return out;
+}
+function recLabel(r) { return `${r.name}`; }
+function renderRecList() {
+  const el = $("recList");
+  el.innerHTML = RECS.map((r, i) => {
+    const m = r.map, nV = m.V.filter((j) => j >= 0).length, nI = m.I.filter((j) => j >= 0).length;
+    const miss = nV < 3 || nI < 3 ? ` <span class="warn">only ${nV} V and ${nI} I phases found</span>` : "";
+    return `<div class="rec" data-i="${i}">
+      <label class="chk"><input type="checkbox" data-a="show" ${r.show ? "checked" : ""}></label>
+      <div class="rn"><b title="${r.name}">${recLabel(r)}</b><span class="muted small">${r.station ? r.station + " · " : ""}${r.rev} ${r.ft.toLowerCase()} · ${fsTxt(r.fs)} · ${(r.N / r.fs * 1e3).toFixed(0)} ms · ${r.chans.length} analog · trigger ${(r.trig * 1e3).toFixed(2)} ms${miss}</span></div>
+      <span class="in endsel"><select data-a="end" aria-label="Line end"><option value="local" ${r.end === "local" ? "selected" : ""}>Local end</option><option value="remote" ${r.end === "remote" ? "selected" : ""}>Remote end</option></select></span>
+      <label class="small muted shift">Shift <span class="in"><input type="number" step="0.001" data-a="shift" value="${r.shift || 0}"><em>ms</em></span></label>
+      <button class="ghost" data-a="del" aria-label="Remove">✕</button></div>`;
+  }).join("");
+  $("btnRecOnly").style.display = RECS.length ? "" : "none";
+  $("recHint").style.display = RECS.length ? "none" : "";
+  el.querySelectorAll(".rec").forEach((row) => {
+    const r = RECS[Number(row.dataset.i)];
+    row.querySelectorAll("[data-a]").forEach((c) => {
+      const a = c.dataset.a;
+      if (a === "del") c.onclick = () => { RECS.splice(RECS.indexOf(r), 1); renderRecList(); if (PV && PV.rec) recView(); else draw(); };
+      else c.addEventListener(a === "shift" ? "input" : "change", () => {
+        if (a === "show") r.show = c.checked; else if (a === "end") r.end = c.value; else r.shift = Number(c.value) || 0;
+        if (PV && PV.rec) recView(); else draw();
+      });
+    });
+  });
+}
+$("btnOpenRec").onclick = () => $("recFile").click();
+$("recFile").onchange = async (ev) => {
+  const { recs, errors } = await CTR.readFiles(ev.target.files);
+  ev.target.value = "";
+  for (const r of recs) {
+    // guess the end from the name (_L / _R, local / remote), else fill local first
+    const nm = r.name.toLowerCase() + " " + (r.dev || "").toLowerCase();
+    r.end = /(_r$|remote)/.test(nm) ? "remote" : /(_l$|local)/.test(nm) ? "local" : RECS.some((x) => x.end === "local") ? "remote" : "local";
+    r.show = true; r.shift = 0; RECS.push(r);
+  }
+  $("recErr").textContent = errors.join(" "); $("recErr").style.display = errors.length ? "" : "none";
+  renderRecList();
+  if (recs.length) { if (!PV || PV.rec) recView(); else draw(); }
+};
+// show the records on their own: a pseudo-simulation, so that zoom, readout and the TW and DFT analysis work on them
+function recView() {
+  const shown = RECS.filter((r) => r.show);
+  if (!shown.length) { if (PV && PV.rec) { PV = null; view = null; $("prevInfo").textContent = ""; $("evList").innerHTML = ""; draw(); } return; }
+  const base = shown.find((r) => r.end === "local") || shown[0];
+  const fs = base.fs, N = base.N, p = Object.assign({}, BASEP || E.resolveParams({}), { frequency_hz: base.lf || (BASEP && BASEP.frequency_hz) || 50 });
+  const zero = () => new Float64Array(N);
+  const data = {};
+  for (const end of ["local", "remote"]) {
+    const r = shown.find((x) => x.end === end);
+    const d = { V: [zero(), zero(), zero()], I: [zero(), zero(), zero()], INp: zero(), IN1: zero(), ext: [] };
+    if (r) {
+      // align on absolute time stamps (both ends share a time reference), then the manual shift
+      const dt0 = (r === base ? 0 : CTR.diffS(base.start, r.start)) + base.t[0] - ((r.shift || 0) - (base.shift || 0)) / 1e3;
+      const same = r === base || (r.uniform && base.uniform && Math.abs(r.fs - fs) < 1e-9 * fs && Math.abs(dt0 * fs - Math.round(dt0 * fs)) < 1e-6);
+      const take = (j, dst) => {
+        if (j < 0) return; const a = r.chans[j].data;
+        if (same) { const o = Math.round(dt0 * fs); for (let n = 0; n < N; n++) { const q = n + o; dst[n] = q >= 0 && q < r.N ? a[q] : 0; } }
+        else for (let n = 0; n < N; n++) { const v = CTR.sampleAt(r, a, n / fs + dt0); dst[n] = Number.isFinite(v) ? v : 0; }
+      };
+      r.map.V.forEach((j, i) => take(j, d.V[i])); r.map.I.forEach((j, i) => take(j, d.I[i]));
+      if (r.map.IN >= 0) take(r.map.IN, d.IN1); else for (let n = 0; n < N; n++) d.IN1[n] = d.I[0][n] + d.I[1][n] + d.I[2][n];
+      take(r.map.INp, d.INp);
+    }
+    data[end] = d;
+  }
+  const tf = Math.max(0, Math.min(N / fs, base.trig - base.t[0]));
+  PV = { rec: shown.map(recLabel).join(" + "), fs, N, tf, data, events: [], evg: [], p, secs: 0, msamples: 1 };
+  if (!view || view.N !== N) view = { N, t0: 0, t1: N / fs };
+  $("prevInfo").textContent = `Recorded data, ${N.toLocaleString()} samples at ${fsTxt(fs)}. The trigger is taken as the fault instant.`;
+  $("staleNote").style.display = "none"; $("evList").innerHTML = "";
+  $("btnRecOnly").textContent = "Back to simulation";
+  draw(); if (typeof runAnalysis === "function") runAnalysis();
+}
+$("btnRecOnly").onclick = () => {
+  if (PV && PV.rec) { PV = null; view = null; $("btnRecOnly").textContent = "View recorded only"; $("prevInfo").textContent = ""; $("btnPreview").click(); }
+  else recView();
+};
+renderRecList();
 
 </script>
 </body>

@@ -36,6 +36,8 @@ available as a Python command-line tool for scripted batch runs.
   current zero, one-shot auto-reclose with re-trip and lockout when the fault is still there. Every operation
   is listed in the waveform view and in the COMTRADE header file.
 * **Series compensation** at either or both line ends, with MOV protection.
+* **Recorded COMTRADE files**: open .cff or .cfg/.dat files (1991/1999/2013, any data format), overlay them on
+  the simulation, or view and analyse them on their own.
 * **TW & phasor analysis**: travelling-wave extraction (Clarke components, incremental quantities,
   differentiator-smoother or db4 wavelet), arrival detection, a **Bewley lattice diagram** with the extracted
   local and remote TWs drawn along its time axis, double-ended and single-ended fault location, and sliding

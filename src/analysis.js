@@ -195,10 +195,12 @@ function runAnalysis() {
     const y = twSignal(end, o), det = TW.detect(y, fs, i0, i1, detOpt);
     res.ends[end] = { y, ...det };
   }
-  res.lat = TW.lattice(L, p.fault_location_km, v, PV.tf, PV.tf + o.win);
   // locations
   const aL = res.ends.local.arrivals, aR = res.ends.remote.arrivals;
   if (aL.length && aR.length) res.de = TW.doubleEnded(L, v, aL[0].t, aR[0].t);
+  // recorded data: no known fault location, so the lattice is drawn at the double-ended estimate
+  if (PV.rec && res.de !== undefined) res.d = Math.min(L, Math.max(0, res.de));
+  res.lat = TW.lattice(L, res.d, v, PV.tf, PV.tf + o.win);
   const pickRefl = (arr, other) => {
     if (arr.length < 2) return null;
     const a1 = arr[0], cands = arr.slice(1).filter((a) => Math.abs(a.amp) >= 0.1 * Math.abs(a1.amp));
@@ -222,7 +224,7 @@ function runAnalysis() {
 
 function renderAnResults() {
   const r = AN.res, us = (t) => ((t - r.tf) * 1e6).toFixed(2) + " µs", km = (x) => x.toFixed(3) + " km";
-  const err = (x) => { const e = x - r.d; return `<span class="${Math.abs(e) <= r.v / r.fs ? "ok" : "bad"}">${e >= 0 ? "+" : "−"}${Math.abs(e).toFixed(3)} km (${(100 * Math.abs(e) / r.L).toFixed(2)} %)</span>`; };
+  const err = (x) => { if (PV.rec) return "<span class='muted'>no reference</span>"; const e = x - r.d; return `<span class="${Math.abs(e) <= r.v / r.fs ? "ok" : "bad"}">${e >= 0 ? "+" : "−"}${Math.abs(e).toFixed(3)} km (${(100 * Math.abs(e) / r.L).toFixed(2)} %)</span>`; };
   const resol = (r.v / r.fs / 2).toFixed(3);
   let h = `<div class="loc-grid">`;
   h += `<div class="loc"><div class="k">Double-ended</div>`;
@@ -237,7 +239,7 @@ function renderAnResults() {
     h += `<div class="v">${km(d)}</div><div class="s">Δt = ${((s.a2.t - s.a1.t) * 1e6).toFixed(2)} µs. 2nd wave is ${s.samePol ? "the same" : "opposite"} polarity.<br>`;
     h += `Fault reflection: ${km(s.fault)}${s.pick === "fault" ? " ✓" : ""}<br>Far-bus reflection: ${km(s.far)}${s.pick === "far" ? " ✓" : ""}<br>Error ${err(d)}</div></div>`;
   }
-  h += `<div class="loc"><div class="k">Reference</div><div class="v">${km(r.d)}</div><div class="s">Simulated fault location.<br>v = ${Math.round(r.v).toLocaleString()} km/s, L = ${r.L} km<br>Resolution ±${resol} km (½ sample)</div></div>`;
+  h += `<div class="loc"><div class="k">${PV.rec ? "Lattice drawn at" : "Reference"}</div><div class="v">${km(r.d)}</div><div class="s">${PV.rec ? "Recorded data: the lattice is drawn at the double-ended estimate." : "Simulated fault location."}<br>v = ${Math.round(r.v).toLocaleString()} km/s, L = ${r.L} km<br>Resolution ±${resol} km (½ sample)</div></div>`;
   h += `</div>`;
   // arrivals table
   const rows = [];
@@ -253,7 +255,7 @@ function renderAnResults() {
   h += `<p class="note">Path codes: F = launched at the fault, L / R = reflected at the local / remote bus, F after a bus = reflected at the fault, f = passed through the fault.
     Single-ended readings are ambiguous: the second wave is either the reflection from the fault or the reflection from the far bus that came back through the fault. Both readings are listed. The tick marks the one chosen by the setting above. Polarity is shown for reference, but with a parallel line in service it does not reliably tell the two apart.</p>`;
   $("anResults").innerHTML = h;
-  $("anInfo").textContent = `${E.caseName(Number($("caseSel").value || 0) + 1, PV.p)}, ${fsTxt(r.fs)}. Threshold local ${g3(r.ends.local.thr)}, remote ${g3(r.ends.remote.thr)}.${PV.p.fault_circuit === "L2" ? " The fault is on L2, so the waves are read on L1, the recorded circuit, where they arrive through the mutual coupling." : ""}`;
+  $("anInfo").textContent = `${PV.rec ? "Recorded: " + PV.rec : E.caseName(Number($("caseSel").value || 0) + 1, PV.p)}, ${fsTxt(r.fs)}. Threshold local ${g3(r.ends.local.thr)}, remote ${g3(r.ends.remote.thr)}.${!PV.rec && PV.p.fault_circuit === "L2" ? " The fault is on L2, so the waves are read on L1, the recorded circuit, where they arrive through the mutual coupling." : ""}`;
 }
 function pathTxt(p) { return p.replace(/^F/, "F→").replace(/([LRFf])(?=[LRFf])/g, "$1→"); }
 
@@ -281,7 +283,7 @@ function drawLattice() {
   g.fillText("Bewley lattice", (xLat0 + xLat1) / 2, 14);
   g.fillText(`Remote TW`, xTR + trW / 2, 14);
   g.font = font; g.fillStyle = cssv("--faint");
-  g.fillText("Local bus", X(0), 28); g.fillText("Remote bus", X(r.L), 28); g.fillText(`fault ${r.d} km`, X(r.d), 28);
+  g.fillText("Local bus", X(0), 28); g.fillText("Remote bus", X(r.L), 28); g.fillText(`fault ${Number(r.d.toFixed(2))} km`, X(r.d), 28);
   g.textAlign = "left";
   // time grid
   g.strokeStyle = cssv("--grid"); g.lineWidth = 1;
