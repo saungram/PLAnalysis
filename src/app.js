@@ -26,6 +26,7 @@ $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
   const isP = b.dataset.t === "params";
   document.body.classList.toggle("show-params", isP);
   if (!isP) document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
+  if (b.dataset.t === "an") { anDefaults(); if (!PV && !autoPreviewed && CASES.length && !$("btnPreview").disabled) { autoPreviewed = true; $("btnPreview").click(); } else runAnalysis(); }
   if (b.dataset.t === "wave") { draw(); if (!PV && !autoPreviewed && CASES.length && !$("btnPreview").disabled) { autoPreviewed = true; $("btnPreview").click(); } }
 });
 // leaving the phone layout while "Parameters" is the active tab: go back to Network
@@ -313,6 +314,7 @@ function onChange() {
   if (prev !== "" && Number(prev) < Math.min(cases.length, 2000)) sel.value = prev;
   clearTimeout(netTimer); netTimer = setTimeout(renderNetwork, 60);
   markStale();
+  if (typeof anDefaults === "function") anDefaults();
 }
 
 // ------------------------------------------------------------------ display helpers
@@ -554,7 +556,7 @@ $("btnPreview").onclick = () => {
       PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none";
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
       if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
-      $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw();
+      $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw(); if (typeof runAnalysis === "function") runAnalysis();
     } else if (m.type === "error") { $("prevInfo").textContent = "Error: " + m.message; $("btnPreview").disabled = false; }
   };
   pvWorker.postMessage({ type: "preview", id: 0, ov });

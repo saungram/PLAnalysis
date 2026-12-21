@@ -3,6 +3,21 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.4.0] - 2026-12-21
+
+### Added
+- **TW & phasor analysis** tab.
+  - Travelling-wave extraction from the simulated currents or voltages: Clarke α, β or 0 component (or the
+    stronger aerial component), incremental quantity, then a differentiator-smoother or an undecimated db4
+    wavelet detail (levels 1 to 3).
+  - Arrival detection with noise- and peak-relative thresholds and sub-sample (parabolic) peak timing.
+  - **Bewley lattice diagram** for the faulted circuit, with the extracted local and remote TWs drawn along
+    the lattice's time axis, detected arrivals linked to the buses, and the theoretical arrivals marked.
+  - **Double-ended** location d = (L + v(tL − tR))/2 and **single-ended** location at each end, with both
+    readings (fault reflection or far-bus reflection) and a selectable rule to choose between them.
+  - Table of detected arrivals matched to lattice paths, with timing differences.
+- **Phasors over time**: full- or half-cycle sliding DFT of V, I, IN and INp at either end.
+
 ## [1.3.2] - 2026-12-21
 
 ### Fixed

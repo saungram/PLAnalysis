@@ -225,6 +225,15 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
 .stale button{min-height:26px;padding:3px 10px}
 .side-err{display:none;margin:12px 16px 0;padding:8px 10px;border-left:2px solid var(--err);background:var(--panel)}
 .errbox{margin:10px 14px 0;border-left-color:var(--err)}
+.an-ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:9px 12px}
+canvas.lat{display:block;width:100%;height:620px;border:1px solid var(--line2);border-radius:5px;background:var(--plotbg);touch-action:pan-y}
+.loc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line2);border-radius:5px;margin:14px 0 6px}
+.loc{padding:10px 12px;border-right:1px solid var(--line2)} .loc:last-child{border-right:0}
+.loc .k{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.loc .v{font-size:20px;font-weight:600;margin:2px 0 4px}
+.loc .s{font-size:11.5px;color:var(--muted);line-height:1.55}
+.loc .ok{color:var(--ok)} .loc .bad{color:var(--warn)}
+table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px 8px 14px;display:none;align-items:center;gap:12px;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:12.5px}
 
 /* ---------- responsive */
@@ -257,6 +266,8 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
   button{min-height:38px}
   .ib{width:40px;height:40px}
   #log{height:140px}
+  .loc-grid{grid-template-columns:1fr 1fr}.loc:nth-child(2){border-right:0}.loc:nth-child(-n+2){border-bottom:1px solid var(--line2)}
+  canvas.lat{height:520px}
 }
 @media (max-width:520px){.ph-wrap{grid-template-columns:1fr 1fr}.ph .t span{display:none}}
 </style>
@@ -282,6 +293,7 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
     <button data-t="net" class="on">Network</button>
     <button data-t="sweep">Sweep &amp; export <span class="cnt" id="tabCnt">1</span></button>
     <button data-t="wave">Waveforms</button>
+    <button data-t="an">TW &amp; phasor analysis</button>
   </nav>
 
   <section class="tab on" id="tab-net">
@@ -373,6 +385,40 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
     </section>
   </section>
 
+  <section class="tab" id="tab-an">
+    <section class="panel">
+      <div class="ph-head"><h2>Travelling-wave fault location</h2><span class="sub">Bewley lattice with the extracted travelling waves on the same time axis</span>
+        <div class="tools"><button id="anSim" class="primary">Simulate selected case</button></div>
+      </div>
+      <div class="body">
+        <div class="an-ctl">
+          <label class="f">Signal<div class="in"><select id="anSig"><option value="I">Current</option><option value="V">Voltage</option></select></div></label>
+          <label class="f">Modal component<div class="in"><select id="anMode"><option value="auto">Aerial, auto (α or β)</option><option value="alpha">α (Clarke)</option><option value="beta">β (Clarke)</option><option value="zero">0 (ground)</option></select></div></label>
+          <label class="f">TW extraction<div class="in"><select id="anFilt"><option value="ds">Differentiator-smoother (5 µs)</option><option value="swt1">Wavelet db4, detail level 1</option><option value="swt2">Wavelet db4, detail level 2</option><option value="swt3">Wavelet db4, detail level 3</option></select></div></label>
+          <label class="f">Detection sensitivity<div class="in"><select id="anSens"><option value="1">Low</option><option value="2" selected>Normal</option><option value="3">High</option><option value="4">Very high</option></select></div></label>
+          <label class="f">Single-ended choice<div class="in"><select id="anRefl"><option value="de">Closest to double-ended</option><option value="near">Fault in the near half</option><option value="far">Fault in the far half</option></select></div></label>
+          <label class="f">Wave speed<div class="in"><input type="number" id="anV" step="any"><em>km/s</em></div></label>
+          <label class="f">Time window<div class="in"><input type="number" id="anWin" step="any"><em>µs</em></div></label>
+          <label class="f">&nbsp;<button id="anReset" style="min-height:30px">Auto speed and window</button></label>
+        </div>
+        <div class="muted small" id="anInfo" style="margin:10px 0 8px"></div>
+        <canvas id="latCv" class="lat"></canvas>
+        <div class="readout" id="latRead"></div>
+        <div id="anResults"></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="ph-head"><h2>Phasors over time</h2><span class="sub">Sliding DFT of the simulated waveforms</span>
+        <div class="tools"><span class="seg" id="dftEndSeg"><button data-e="local" class="on">Local</button><button data-e="remote">Remote</button></span>
+          <div class="in" style="min-height:28px"><select id="dftCyc"><option value="1">Full-cycle DFT</option><option value="0.5">Half-cycle DFT</option></select></div></div>
+      </div>
+      <div class="body">
+        <div class="plots"><canvas id="dftCv0"></canvas><canvas id="dftCv1"></canvas><canvas id="dftCv2"></canvas></div>
+        <div class="muted small" id="dftInfo"></div>
+      </div>
+    </section>
+  </section>
+
   <section class="panel model-notes"><div class="ph-head"><h2>Model notes</h2></div><div class="body note">
     Both circuits form one 6-conductor travelling-wave line (constant-parameter Bergeron model with EMTP lumped losses R/4, R/2, R/4). It is decoupled exactly into a common ground mode (Z0+Z0M, B0−B0M), an inter-circuit mode (Z0−Z0M, B0+B0M) and four aerial modes (Z1, B1). The line is split at the fault point, so the mutual coupling is kept on both sides of the fault.
     Each source is an EMF behind a coupled R-L impedance (Zs1 from the MVA and X/R, Zs0 = Zs1 × Z0/Z1). Integration is trapezoidal with a time step of 1/fs, starting from an exact phasor steady state.
@@ -405,6 +451,7 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
       <li><b>Network</b> shows the single-line diagram and the prefault and fault phasors at the local end, the remote end, or both.</li>
       <li>In <b>Sweep &amp; export</b>, tick the conditions to sweep. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>.</li>
       <li>In <b>Waveforms</b>, pick a case and press <b>Simulate</b>. Show either end or both side by side. Drag to zoom. <i>TW, 1 ms</i> shows the travelling waves.</li>
+      <li><b>TW &amp; phasor analysis</b> uses the case simulated in Waveforms. It extracts the travelling waves at both ends, draws the Bewley lattice with the waves on its time axis, and gives double- and single-ended fault locations. Below it, a sliding DFT shows the phasors over time.</li>
       <li>Choose an output folder or tick <b>Download as ZIP</b>, then press <b>Run and export</b>. Phones and Firefox always download a ZIP.</li>
     </ol>
     <h4>COMTRADE output</h4>
