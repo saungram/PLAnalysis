@@ -76,6 +76,8 @@ header h1 span{color:var(--muted);font-weight:400}
 .grp>summary:hover .t{color:var(--ink)}
 .grp>.body{padding:2px 16px 14px}
 .side-actions{display:flex;gap:6px;padding:14px 16px 0;flex-wrap:wrap}
+.side-actions.presets{padding-bottom:16px}
+.preset-name{display:flex;gap:6px;width:100%}
 
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px}
 .grid .full{grid-column:1/-1}
@@ -348,12 +350,14 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
         <table class="sw" id="sweepTable"></table>
         <div class="row" style="margin-top:12px">
           <span class="muted small">Combine</span>
-          <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One at a time</button></span>
+          <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One at a time</button><button data-m="montecarlo">Monte Carlo</button></span>
+          <span class="row mc" id="mcOpts" style="display:none;gap:8px"><label class="small muted">Cases <span class="in" style="width:90px;display:inline-flex"><input type="number" id="mcN" value="100" min="1"></span></label><label class="small muted">Seed <span class="in" style="width:70px;display:inline-flex"><input type="number" id="mcSeed" value="1"></span></label></span>
           <details style="margin-left:auto;max-width:100%"><summary class="small muted" style="cursor:pointer">More parameters (JSON)</summary>
             <textarea id="extraSweep" rows="3" style="width:420px;max-width:100%;margin-top:6px;font-family:var(--mono);font-size:12px" placeholder='{"local_xr":[5,10,20], "remote_angle_deg":[-30,-15]}'></textarea>
             <div class="note">Any other parameter, as name: list of values.</div>
           </details>
         </div>
+        <p class="note" id="mcNote" style="display:none">Monte Carlo: each case draws every ticked condition at random. A numeric list is read as a range, sampled uniformly between its lowest and highest value; fault types and scenarios are picked from the ticked ones. The seed makes the set repeatable.</p>
         <div class="stats" id="stat"></div>
         <div id="sweepErr" class="msg-err"></div>
       </div>
@@ -382,6 +386,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <div class="ph-head"><h2>Waveforms</h2>
         <div class="tools">
           <select id="caseSel" class="case"></select>
+          <button id="btnReportPng" title="Save a PNG report of this case: diagram, waveforms and TW location">PNG report</button>
+          <button id="btnReportPdf" title="Print a report of this case, or save it as PDF">PDF</button>
           <button class="primary" id="btnPreview">Simulate</button>
         </div>
       </div>
@@ -489,6 +495,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With the .cfg + .dat layout, the app writes upper-case <code>.CFG/.DAT</code>, or downloads a ZIP if that is blocked too. The .cff layout is not affected.</li>
       <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>--config settings.json</code>).</li>
     </ul>
+    <h4>Presets, links and reports</h4>
+    <p>The <b>Presets</b> list under the parameters has example cases and your own saved presets (kept in this browser). <b>Share link</b> copies a link that opens the app with the same settings. <b>PNG report</b> and <b>PDF</b> on the Waveforms tab save the case summary, the diagram, the waveforms and the TW lattice. The <b>Monte Carlo</b> sweep mode draws a set number of random cases: numeric lists are read as ranges.</p>
     <h4>Instrument transformers</h4>
     <p>The <b>Instrument transformers and recorder</b> group turns the simulated primary quantities into what a recorder would see: a CT with a saturating core, a capacitor VT, an anti-alias filter, a lower recorder rate, ADC quantisation and noise. Values stay in primary units. Everything downstream (plots, COMTRADE files, TW location, phasors) uses the measured signals. A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
     <h4>Recorded COMTRADE files</h4>

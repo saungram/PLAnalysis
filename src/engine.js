@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.7.0";
+const ENGINE_VERSION = "1.8.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -1186,12 +1186,21 @@ function exportCase(idx, overrides, onProgress) {
 }
 
 // ---------------------------------------------------------------- sweeps
-function buildCases(base, sweep, mode) {
+function buildCases(base, sweep, mode, opts) {
   const keys = Object.keys(sweep || {});
   const vals = keys.map((k) => (Array.isArray(sweep[k]) ? sweep[k] : [sweep[k]]));
   if (!keys.length) return [Object.assign({}, base)];
   let combos = [];
-  if (mode === "oat") {
+  if (mode === "montecarlo") {
+    // random cases: a numeric sweep is a range (uniform between its lowest and highest value), a list is picked from
+    const n = Math.round((opts && opts.n) || 100), rng = mulberry32(((opts && opts.seed) | 0) || 1);
+    if (!(n >= 1 && n <= 200000)) throw new Error("Monte Carlo case count must be between 1 and 200000");
+    const num = vals.map((vs) => vs.length > 1 && vs.every((v) => typeof v === "number" || (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)))));
+    for (let c = 0; c < n; c++) combos.push(vals.map((vs, i) => {
+      if (num[i]) { const xs = vs.map(Number), lo = Math.min(...xs), hi = Math.max(...xs); return Number((lo + (hi - lo) * rng()).toPrecision(5)); }
+      return vs[Math.min(vs.length - 1, Math.floor(rng() * vs.length))];
+    }));
+  } else if (mode === "oat") {
     const rb = resolveParams(base);
     const baseVal = (kk) => {
       if (kk in base) return base[kk];

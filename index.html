@@ -76,6 +76,8 @@ header h1 span{color:var(--muted);font-weight:400}
 .grp>summary:hover .t{color:var(--ink)}
 .grp>.body{padding:2px 16px 14px}
 .side-actions{display:flex;gap:6px;padding:14px 16px 0;flex-wrap:wrap}
+.side-actions.presets{padding-bottom:16px}
+.preset-name{display:flex;gap:6px;width:100%}
 
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px}
 .grid .full{grid-column:1/-1}
@@ -348,12 +350,14 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
         <table class="sw" id="sweepTable"></table>
         <div class="row" style="margin-top:12px">
           <span class="muted small">Combine</span>
-          <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One at a time</button></span>
+          <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One at a time</button><button data-m="montecarlo">Monte Carlo</button></span>
+          <span class="row mc" id="mcOpts" style="display:none;gap:8px"><label class="small muted">Cases <span class="in" style="width:90px;display:inline-flex"><input type="number" id="mcN" value="100" min="1"></span></label><label class="small muted">Seed <span class="in" style="width:70px;display:inline-flex"><input type="number" id="mcSeed" value="1"></span></label></span>
           <details style="margin-left:auto;max-width:100%"><summary class="small muted" style="cursor:pointer">More parameters (JSON)</summary>
             <textarea id="extraSweep" rows="3" style="width:420px;max-width:100%;margin-top:6px;font-family:var(--mono);font-size:12px" placeholder='{"local_xr":[5,10,20], "remote_angle_deg":[-30,-15]}'></textarea>
             <div class="note">Any other parameter, as name: list of values.</div>
           </details>
         </div>
+        <p class="note" id="mcNote" style="display:none">Monte Carlo: each case draws every ticked condition at random. A numeric list is read as a range, sampled uniformly between its lowest and highest value; fault types and scenarios are picked from the ticked ones. The seed makes the set repeatable.</p>
         <div class="stats" id="stat"></div>
         <div id="sweepErr" class="msg-err"></div>
       </div>
@@ -382,6 +386,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <div class="ph-head"><h2>Waveforms</h2>
         <div class="tools">
           <select id="caseSel" class="case"></select>
+          <button id="btnReportPng" title="Save a PNG report of this case: diagram, waveforms and TW location">PNG report</button>
+          <button id="btnReportPdf" title="Print a report of this case, or save it as PDF">PDF</button>
           <button class="primary" id="btnPreview">Simulate</button>
         </div>
       </div>
@@ -489,6 +495,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With the .cfg + .dat layout, the app writes upper-case <code>.CFG/.DAT</code>, or downloads a ZIP if that is blocked too. The .cff layout is not affected.</li>
       <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>--config settings.json</code>).</li>
     </ul>
+    <h4>Presets, links and reports</h4>
+    <p>The <b>Presets</b> list under the parameters has example cases and your own saved presets (kept in this browser). <b>Share link</b> copies a link that opens the app with the same settings. <b>PNG report</b> and <b>PDF</b> on the Waveforms tab save the case summary, the diagram, the waveforms and the TW lattice. The <b>Monte Carlo</b> sweep mode draws a set number of random cases: numeric lists are read as ranges.</p>
     <h4>Instrument transformers</h4>
     <p>The <b>Instrument transformers and recorder</b> group turns the simulated primary quantities into what a recorder would see: a CT with a saturating core, a capacitor VT, an anti-alias filter, a lower recorder rate, ADC quantisation and noise. Values stay in primary units. Everything downstream (plots, COMTRADE files, TW location, phasors) uses the measured signals. A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
     <h4>Recorded COMTRADE files</h4>
@@ -516,7 +524,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.7.0";
+const ENGINE_VERSION = "1.8.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -1697,12 +1705,21 @@ function exportCase(idx, overrides, onProgress) {
 }
 
 // ---------------------------------------------------------------- sweeps
-function buildCases(base, sweep, mode) {
+function buildCases(base, sweep, mode, opts) {
   const keys = Object.keys(sweep || {});
   const vals = keys.map((k) => (Array.isArray(sweep[k]) ? sweep[k] : [sweep[k]]));
   if (!keys.length) return [Object.assign({}, base)];
   let combos = [];
-  if (mode === "oat") {
+  if (mode === "montecarlo") {
+    // random cases: a numeric sweep is a range (uniform between its lowest and highest value), a list is picked from
+    const n = Math.round((opts && opts.n) || 100), rng = mulberry32(((opts && opts.seed) | 0) || 1);
+    if (!(n >= 1 && n <= 200000)) throw new Error("Monte Carlo case count must be between 1 and 200000");
+    const num = vals.map((vs) => vs.length > 1 && vs.every((v) => typeof v === "number" || (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)))));
+    for (let c = 0; c < n; c++) combos.push(vals.map((vs, i) => {
+      if (num[i]) { const xs = vs.map(Number), lo = Math.min(...xs), hi = Math.max(...xs); return Number((lo + (hi - lo) * rng()).toPrecision(5)); }
+      return vs[Math.min(vs.length - 1, Math.floor(rng() * vs.length))];
+    }));
+  } else if (mode === "oat") {
     const rb = resolveParams(base);
     const baseVal = (kk) => {
       if (kk in base) return base[kk];
@@ -2215,7 +2232,9 @@ function readSweep() {
 let CASES = [], SWEEP = {}, BASEP = null;
 function collectSettings() {
   const { base } = readPanel(); const { sweep } = readSweep();
-  return { _comment: "Parallel Line Analysis Studio settings (also usable with dcline_comtrade.py --config)", base, sweep, sweep_mode: sweepMode };
+  const o = { _comment: "Parallel Line Analysis Studio settings (also usable with dcline_comtrade.py --config)", base, sweep, sweep_mode: sweepMode };
+  if (sweepMode === "montecarlo") { o.mc_cases = Number($("mcN").value) || 100; o.mc_seed = Number($("mcSeed").value) || 1; }
+  return o;
 }
 function applySettings(cfg) {
   const base = Object.assign({}, cfg.base || {});
@@ -2225,10 +2244,12 @@ function applySettings(cfg) {
   for (const [k0, v] of Object.entries(cfg.sweep || {})) { const k = SWEEP_ALIASES[k0] || k0; if (SWEEPS.some((s) => s.key === k)) sweep[k] = v; else extra[k] = v; }
   setSweepValues(sweep);
   $("extraSweep").value = Object.keys(extra).length ? JSON.stringify(extra) : "";
+  if (cfg.mc_cases) $("mcN").value = cfg.mc_cases; if (cfg.mc_seed !== undefined) $("mcSeed").value = cfg.mc_seed;
   setMode(cfg.sweep_mode || "product");
   onChange();
 }
-function setMode(m) { sweepMode = m; $("modeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); }
+function setMode(m) { sweepMode = m; $("modeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); $("mcOpts").style.display = m === "montecarlo" ? "" : "none"; $("mcNote").style.display = m === "montecarlo" ? "" : "none"; }
+["mcN", "mcSeed"].forEach((id) => $(id).addEventListener("input", () => onChange()));
 $("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMode(b.dataset.m); onChange(); });
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
 let secPerMsample = null, netTimer = null;
@@ -2242,7 +2263,7 @@ function onChange() {
   $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
   if (!errs.length) {
     try {
-      cases = E.buildCases(a.base, b.sweep, sweepMode);
+      cases = E.buildCases(a.base, b.sweep, sweepMode, { n: Number($("mcN").value), seed: Number($("mcSeed").value) });
       if (cases.length > 200000) throw new Error(`${cases.length} cases is too many (max 200000)`);
       cases.forEach((c) => E.resolveParams(c));
     } catch (e) { errs.push(e.message); cases = []; }
@@ -2344,7 +2365,8 @@ function renderNetwork() {
   if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
   s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 parallel circuit, ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
   // mutual coupling
-  const xm = xf < 500 ? 690 : 290, ym = (L1y + L2y) / 2;
+  const scR = p.sc_location === "remote" || p.sc_location === "both", scL = p.sc_location === "local" || p.sc_location === "both";
+  const xm = xf < 500 ? (scR ? 600 : 690) : (scL ? 380 : 290), ym = (L1y + L2y) / 2;
   s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 12} ${ym} ${xm - 12} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 7} ${L1y + 8} C ${xm + 19} ${ym} ${xm + 19} ${ym} ${xm + 7} ${L2y - 8}"/>`;
   s += `<text class="coupt" x="${xm + 24}" y="${ym - 3}">Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km, "Ω/km")}</text><text class="coupt" x="${xm + 24}" y="${ym + 12}">B0M ${p.b0m_us_km} µS/km</text>`;
   // faults (bolt down from L1, up from L2)
@@ -2838,7 +2860,7 @@ $("btnRun").onclick = async () => {
   try {
     await writeOut(sink, "index.csv", csv);
     await writeOut(sink, "settings.json", JSON.stringify(Object.assign({ app: "Parallel Line Analysis Studio", engine_version: E.ENGINE_VERSION }, settings), null, 2));
-    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(); downloadBlob(blob, `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
+    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(), zn = `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`; if (!offerShare(blob, zn)) downloadBlob(blob, zn); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
   } catch (e) { log("Write failed: " + e.message, "e"); }
   log(`${cancelFlag ? "Cancelled" : "Finished"}: ${done - failed} ok, ${failed} failed, ${secs.toFixed(1)} s.`, failed || cancelFlag ? "e" : "ok");
   running = false; $("btnCancel").disabled = true; onChange();
@@ -3406,6 +3428,191 @@ $("btnRecOnly").onclick = () => {
   else recView();
 };
 renderRecList();
+
+
+// ------------------------------------------------------------------ presets, share link, share sheet, report
+const PRESET_KEY = "plas-presets";
+const BUILTIN_PRESETS = {
+  "Base case (defaults)": {},
+  "Series-compensated line with MOVs": { sc_location: "both", sc_comp_pct: 40 },
+  "Single-pole trip and auto-reclose, transient fault": { cb_trip: "both", cb_poles: "single", ar_mode: "reclose", ar_dead_ms: 500, fault_persistence: "transient", duration_ms: 900, sampling_rate_hz: 20000 },
+  "Three-pole auto-reclose onto a permanent fault": { cb_trip: "both", ar_mode: "reclose", ar_dead_ms: 300, duration_ms: 700, sampling_rate_hz: 20000 },
+  "Cross-country fault, AG on L1 + BG on L2": { fault2_type: "BG", fault2_circuit: "L2" },
+  "Evolving fault, AG then BG after 20 ms": { fault2_type: "BG", fault2_circuit: "L1", fault2_delay_ms: 20 },
+  "Arcing fault": { fault_model: "arc" },
+  "High-impedance fault": { fault_model: "hif" },
+  "Recorder with saturating CT, CVT and 16-bit ADC": { ct_model: "saturating", vt_model: "cvt", aa_filter: "butter2", adc_bits: 16, noise_snr_db: 60, inception_angle_deg: 0 },
+};
+function userPresets() { try { return JSON.parse(localStorage.getItem(PRESET_KEY) || "{}"); } catch (e) { return {}; } }
+function saveUserPresets(o) { try { localStorage.setItem(PRESET_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
+// settings with only the values that differ from the defaults (short links, readable preset files)
+function compactSettings() {
+  const s = collectSettings(), d = E.resolveParams({}), base = {};
+  let full = {}; try { full = E.resolveParams(s.base); } catch (e) { full = s.base; }
+  for (const [k, v] of Object.entries(s.base)) if (JSON.stringify(full[k]) !== JSON.stringify(d[k])) base[k] = v;
+  const o = { base, sweep: s.sweep, sweep_mode: s.sweep_mode };
+  if (s.mc_cases) { o.mc_cases = s.mc_cases; o.mc_seed = s.mc_seed; }
+  return o;
+}
+function renderPresets() {
+  const sel = $("presetSel"), up = userPresets();
+  const opt = (v, t) => `<option value="${v.replace(/"/g, "&quot;")}">${t.replace(/</g, "&lt;")}</option>`;
+  sel.innerHTML = `<option value="">Presets…</option><optgroup label="Examples">${Object.keys(BUILTIN_PRESETS).map((k) => opt("b:" + k, k)).join("")}</optgroup>` +
+    (Object.keys(up).length ? `<optgroup label="Saved">${Object.keys(up).sort().map((k) => opt("u:" + k, k)).join("")}</optgroup>` : "");
+  $("presetDel").disabled = true;
+}
+(function initExtras() {
+  const box = document.createElement("div");
+  box.className = "side-actions presets";
+  box.innerHTML = `<span class="in" style="flex:1 1 160px"><select id="presetSel" aria-label="Presets"></select></span>
+    <button id="presetSave" title="Save the current parameters and sweep as a named preset">Save as…</button>
+    <button id="presetDel" title="Delete the selected saved preset" disabled>Delete</button>
+    <button id="shareLink" title="Copy or share a link that opens these settings">Share link</button>
+    <div class="preset-name" id="presetNameRow" style="display:none"><span class="in" style="flex:1"><input id="presetName" placeholder="Preset name" maxlength="60"></span><button class="primary" id="presetOk">Save</button><button id="presetCancel">Cancel</button></div>`;
+  $("params").appendChild(box);
+  renderPresets();
+  $("presetSel").onchange = () => {
+    const v = $("presetSel").value; $("presetDel").disabled = !v.startsWith("u:");
+    if (!v) return;
+    const name = v.slice(2), cfg = v.startsWith("b:") ? { base: BUILTIN_PRESETS[name], sweep: {} } : userPresets()[name];
+    if (cfg) { applySettings(cfg); log(`Preset loaded: ${name}`, "ok"); }
+  };
+  $("presetSave").onclick = () => { $("presetNameRow").style.display = "flex"; $("presetName").focus(); };
+  $("presetCancel").onclick = () => { $("presetNameRow").style.display = "none"; };
+  const doSave = () => {
+    const n = $("presetName").value.trim(); if (!n) return;
+    const up = userPresets(); up[n] = compactSettings();
+    if (!saveUserPresets(up)) { toast("Presets need browser storage, which is not available here.", "OK", () => { $("toast").style.display = "none"; }); return; }
+    renderPresets(); $("presetSel").value = "u:" + n; $("presetDel").disabled = false; $("presetNameRow").style.display = "none"; $("presetName").value = "";
+  };
+  $("presetOk").onclick = doSave;
+  $("presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") doSave(); if (e.key === "Escape") $("presetCancel").click(); });
+  $("presetDel").onclick = () => { const v = $("presetSel").value; if (!v.startsWith("u:")) return; const up = userPresets(); delete up[v.slice(2)]; saveUserPresets(up); renderPresets(); };
+  $("shareLink").onclick = async () => {
+    const json = JSON.stringify(compactSettings());
+    const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const url = location.origin + location.pathname + "#s=" + b64;
+    if (navigator.share && matchMedia("(pointer:coarse)").matches) { try { await navigator.share({ title: "Parallel Line Analysis Studio case", url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(url); toast("Link copied. It opens the app with these settings.", "OK", () => { $("toast").style.display = "none"; }); }
+    catch (e) { toast("Copy this link: " + url, "OK", () => { $("toast").style.display = "none"; }); }
+  };
+  // open a shared link
+  const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/);
+  if (m) {
+    try {
+      const b = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      applySettings(JSON.parse(decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4))))));
+      log("Settings loaded from the link.", "ok");
+    } catch (e) { log("The link could not be read: " + e.message, "e"); }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+})();
+
+// phone share sheet for exported files: the ZIP is offered to other apps (Files, mail, cloud drives)
+function offerShare(blob, name) {
+  if (!navigator.canShare || !matchMedia("(pointer:coarse)").matches) return false;
+  const file = new File([blob], name, { type: blob.type || "application/zip" });
+  if (!navigator.canShare({ files: [file] })) return false;
+  const d = document.createElement("div"); d.className = "ok";
+  d.innerHTML = `[${new Date().toLocaleTimeString()}] ${name} is ready. `;
+  const b1 = document.createElement("button"); b1.className = "primary"; b1.textContent = "Share…";
+  b1.onclick = async () => { try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== "AbortError") downloadBlob(blob, name); } };
+  const b2 = document.createElement("button"); b2.textContent = "Download"; b2.onclick = () => downloadBlob(blob, name);
+  d.append(b1, " ", b2); $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+  return true;
+}
+
+// ------------------------------------------------------------------ per-case report (PNG, or PDF through the print dialog)
+// SVG with the computed styles written inline, so it renders outside the page
+function inlineSvg(svg) {
+  const clone = svg.cloneNode(true), src = svg.querySelectorAll("*"), dst = clone.querySelectorAll("*");
+  const props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font-size", "font-family", "font-weight", "text-anchor", "letter-spacing"];
+  src.forEach((e, i) => { const cs = getComputedStyle(e); dst[i].setAttribute("style", props.map((p) => `${p}:${cs.getPropertyValue(p)}`).join(";")); dst[i].removeAttribute("class"); });
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const vb = svg.viewBox.baseVal; clone.setAttribute("width", vb.width); clone.setAttribute("height", vb.height);
+  return new XMLSerializer().serializeToString(clone);
+}
+function svgImage(svgText) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText); });
+}
+function reportLines() {
+  const p = PV.p, L = [];
+  L.push(PV.rec ? `Recorded data: ${PV.rec}` : E.caseName(Number($("caseSel").value || 0) + 1, p));
+  if (!PV.rec) {
+    L.push(`${p.voltage_kv} kV, ${p.frequency_hz} Hz, line ${p.line_length_km} km; sources ${p.local_mva} / ${p.remote_mva} MVA, X/R ${p.local_xr} / ${p.remote_xr}`);
+    L.push(`Fault ${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""} at ${p.fault_location_km} km, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°, ${p.fault_model}, ${p.fault_persistence}; scenario ${p.scenario.replace(/_/g, " ")}`);
+    if (p.fault2_type !== "none") L.push(`Second fault ${p.fault2_type} on ${p.fault2_circuit} at ${p.fault2_location_km} km, +${p.fault2_delay_ms} ms`);
+    if (p.cb_trip !== "none") L.push(`Breakers: ${p.cb_poles}-pole trip at ${p.cb_trip} end(s)${p.ar_mode === "reclose" ? `, auto-reclose ${p.ar_dead_ms} ms` : ""}`);
+    if (p.sc_location !== "none") L.push(`Series compensation ${p.sc_comp_pct} % at ${p.sc_location}${p.sc_mov === "on" ? " with MOV" : ""}`);
+  }
+  L.push(`${PV.N.toLocaleString()} samples at ${fsTxt(PV.fs)}`);
+  return L;
+}
+async function buildReportCanvas() {
+  if (!PV) throw new Error("Simulate a case first.");
+  const W = 1400, pad = 28, bg = cssv("--bg"), ink = cssv("--ink"), muted = cssv("--muted"), font = cssv("--font");
+  const parts = [];
+  if (!PV.rec && $("sld").childNodes.length) { try { parts.push({ im: await svgImage(inlineSvg($("sld"))), title: "Power system" }); } catch (e) { /* skip */ } }
+  const plotCv = CANVASES.filter((c) => c.clientWidth && c.style.display !== "none");
+  // the TW lattice lives on another tab: lay that tab out off-screen for a moment to draw it
+  const tab = $("tab-an"), hidden = !tab.classList.contains("on");
+  if (hidden) { tab.style.cssText = "display:block;position:absolute;left:-12000px;top:0;width:1100px"; tab.classList.add("on"); try { runAnalysis(); } catch (e) { /* no analysis */ } }
+  const lat = $("latCv"), loc = AN && AN.res ? AN.res : null;
+  let latImg = null;
+  if (lat && lat.clientWidth && loc) { latImg = document.createElement("canvas"); latImg.width = lat.width; latImg.height = lat.height; latImg.getContext("2d").drawImage(lat, 0, 0); latImg.ratio = lat.clientHeight / lat.clientWidth; }
+  if (hidden) { tab.classList.remove("on"); tab.style.cssText = ""; }
+  // layout
+  const lines = reportLines();
+  let h = pad + 30 + lines.length * 20 + 10;
+  const blocks = [];
+  for (const pt of parts) { const hh = pt.im.height * (W - 2 * pad) / pt.im.width; blocks.push({ ...pt, h: hh }); h += hh + 34; }
+  const ends = endSel === "both" ? ["local", "remote"] : [endSel], colW = (W - 2 * pad - (ends.length - 1) * 16) / ends.length;
+  const rows = [...new Set(plotCv.map((c) => c.dataset.k))].sort();
+  const rowH = rows.map((k) => { const c = plotCv.find((x) => x.dataset.k === k); return c.clientHeight * colW / c.clientWidth; });
+  h += 34 + rowH.reduce((a, b) => a + b + 10, 0);
+  if (latImg) h += 34 + latImg.ratio * (W - 2 * pad) + 70;
+  const cv = document.createElement("canvas"), dpr = 2; cv.width = W * dpr; cv.height = Math.ceil(h) * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.fillStyle = bg; g.fillRect(0, 0, W, h);
+  let y = pad;
+  g.fillStyle = ink; g.font = `600 20px ${font}`; g.fillText("Parallel Line Analysis Studio, case report", pad, y + 18); y += 34;
+  g.font = `13px ${font}`; lines.forEach((l, i) => { g.fillStyle = i ? muted : ink; g.fillText(l, pad, y + 14); y += 20; }); y += 10;
+  const head = (t) => { g.fillStyle = muted; g.font = `600 11px ${font}`; g.fillText(t.toUpperCase(), pad, y + 14); y += 24; };
+  for (const b of blocks) { head(b.title); g.drawImage(b.im, pad, y, W - 2 * pad, b.h); y += b.h + 10; }
+  head("Waveforms" + (ends.length === 2 ? ", local end (left) and remote end (right)" : `, ${ends[0]} end`));
+  rows.forEach((k, ri) => {
+    ends.forEach((e, ci) => { const c = plotCv.find((x) => x.dataset.k === k && x.dataset.e === e); if (c) g.drawImage(c, pad + ci * (colW + 16), y, colW, rowH[ri]); });
+    y += rowH[ri] + 10;
+  });
+  if (latImg) {
+    head("Travelling-wave fault location");
+    g.font = `13px ${font}`; g.fillStyle = ink;
+    const f = (x) => (x === undefined || x === null ? "n/a" : x.toFixed(3) + " km");
+    g.fillText(`Double-ended ${f(loc.de)}    Single-ended local ${f(loc.seL && loc.seL[loc.seL.pick])}    Single-ended remote ${f(loc.seR && loc.seR[loc.seR.pick])}    ${PV.rec ? "" : "Actual " + loc.d + " km"}`, pad, y + 14); y += 30;
+    const lh = latImg.ratio * (W - 2 * pad); g.drawImage(latImg, pad, y, W - 2 * pad, lh); y += lh;
+  }
+  return cv;
+}
+async function reportPNG() {
+  try { const cv = await buildReportCanvas(); cv.toBlob((b) => { const nm = `report_${(PV.rec ? "recorded" : E.caseName(Number($("caseSel").value || 0) + 1, PV.p))}.png`; if (!offerShare(b, nm)) downloadBlob(b, nm); }, "image/png"); }
+  catch (e) { toast("Report failed: " + e.message, "OK", () => { $("toast").style.display = "none"; }); }
+}
+async function reportPDF() {
+  try {
+    // print on a light background: switch the theme while the report is drawn
+    const old = document.documentElement.dataset.theme;
+    if (old !== "light") { document.documentElement.dataset.theme = "light"; draw(); renderNetwork(); if (typeof drawLattice === "function") drawLattice(); }
+    let cv; try { cv = await buildReportCanvas(); } finally { if (old !== "light") { document.documentElement.dataset.theme = old; draw(); renderNetwork(); if (typeof drawLattice === "function") drawLattice(); } }
+    const url = cv.toDataURL("image/png");
+    const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(fr);
+    const d = fr.contentDocument; d.open();
+    d.write(`<!doctype html><title>Case report</title><style>@page{size:A4 portrait;margin:10mm}html,body{margin:0;background:#fff}img{width:100%;display:block}</style><img src="${url}">`);
+    d.close();
+    fr.contentWindow.onload = null;
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+  } catch (e) { toast("Report failed: " + e.message, "OK", () => { $("toast").style.display = "none"; }); }
+}
+$("btnReportPng").onclick = reportPNG;
+$("btnReportPdf").onclick = reportPDF;
 
 </script>
 </body>

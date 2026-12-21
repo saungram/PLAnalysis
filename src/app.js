@@ -297,7 +297,9 @@ function readSweep() {
 let CASES = [], SWEEP = {}, BASEP = null;
 function collectSettings() {
   const { base } = readPanel(); const { sweep } = readSweep();
-  return { _comment: "Parallel Line Analysis Studio settings (also usable with dcline_comtrade.py --config)", base, sweep, sweep_mode: sweepMode };
+  const o = { _comment: "Parallel Line Analysis Studio settings (also usable with dcline_comtrade.py --config)", base, sweep, sweep_mode: sweepMode };
+  if (sweepMode === "montecarlo") { o.mc_cases = Number($("mcN").value) || 100; o.mc_seed = Number($("mcSeed").value) || 1; }
+  return o;
 }
 function applySettings(cfg) {
   const base = Object.assign({}, cfg.base || {});
@@ -307,10 +309,12 @@ function applySettings(cfg) {
   for (const [k0, v] of Object.entries(cfg.sweep || {})) { const k = SWEEP_ALIASES[k0] || k0; if (SWEEPS.some((s) => s.key === k)) sweep[k] = v; else extra[k] = v; }
   setSweepValues(sweep);
   $("extraSweep").value = Object.keys(extra).length ? JSON.stringify(extra) : "";
+  if (cfg.mc_cases) $("mcN").value = cfg.mc_cases; if (cfg.mc_seed !== undefined) $("mcSeed").value = cfg.mc_seed;
   setMode(cfg.sweep_mode || "product");
   onChange();
 }
-function setMode(m) { sweepMode = m; $("modeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); }
+function setMode(m) { sweepMode = m; $("modeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); $("mcOpts").style.display = m === "montecarlo" ? "" : "none"; $("mcNote").style.display = m === "montecarlo" ? "" : "none"; }
+["mcN", "mcSeed"].forEach((id) => $(id).addEventListener("input", () => onChange()));
 $("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMode(b.dataset.m); onChange(); });
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
 let secPerMsample = null, netTimer = null;
@@ -324,7 +328,7 @@ function onChange() {
   $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
   if (!errs.length) {
     try {
-      cases = E.buildCases(a.base, b.sweep, sweepMode);
+      cases = E.buildCases(a.base, b.sweep, sweepMode, { n: Number($("mcN").value), seed: Number($("mcSeed").value) });
       if (cases.length > 200000) throw new Error(`${cases.length} cases is too many (max 200000)`);
       cases.forEach((c) => E.resolveParams(c));
     } catch (e) { errs.push(e.message); cases = []; }
@@ -426,7 +430,8 @@ function renderNetwork() {
   if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
   s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 parallel circuit, ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
   // mutual coupling
-  const xm = xf < 500 ? 690 : 290, ym = (L1y + L2y) / 2;
+  const scR = p.sc_location === "remote" || p.sc_location === "both", scL = p.sc_location === "local" || p.sc_location === "both";
+  const xm = xf < 500 ? (scR ? 600 : 690) : (scL ? 380 : 290), ym = (L1y + L2y) / 2;
   s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 12} ${ym} ${xm - 12} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 7} ${L1y + 8} C ${xm + 19} ${ym} ${xm + 19} ${ym} ${xm + 7} ${L2y - 8}"/>`;
   s += `<text class="coupt" x="${xm + 24}" y="${ym - 3}">Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km, "Ω/km")}</text><text class="coupt" x="${xm + 24}" y="${ym + 12}">B0M ${p.b0m_us_km} µS/km</text>`;
   // faults (bolt down from L1, up from L2)
@@ -920,7 +925,7 @@ $("btnRun").onclick = async () => {
   try {
     await writeOut(sink, "index.csv", csv);
     await writeOut(sink, "settings.json", JSON.stringify(Object.assign({ app: "Parallel Line Analysis Studio", engine_version: E.ENGINE_VERSION }, settings), null, 2));
-    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(); downloadBlob(blob, `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
+    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(), zn = `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`; if (!offerShare(blob, zn)) downloadBlob(blob, zn); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
   } catch (e) { log("Write failed: " + e.message, "e"); }
   log(`${cancelFlag ? "Cancelled" : "Finished"}: ${done - failed} ok, ${failed} failed, ${secs.toFixed(1)} s.`, failed || cancelFlag ? "e" : "ok");
   running = false; $("btnCancel").disabled = true; onChange();

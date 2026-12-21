@@ -3,6 +3,20 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.8.0] - 2026-12-21
+
+### Added
+- **Presets**: nine example cases (series compensation, single-pole auto-reclose, cross-country, evolving,
+  arcing and high-impedance faults, a realistic recorder) and your own named presets, kept in the browser.
+- **Share link**: a link that opens the app with the current parameters and sweep. On a phone it opens the
+  share sheet.
+- **Share sheet for exports** on phones: the exported ZIP and the PNG report can be sent straight to Files,
+  mail or a cloud drive.
+- **Case report**: a PNG with the case summary, the diagram, the waveforms and the TW lattice with the
+  location results, or the same report through the print dialog to save as PDF (on a light background).
+- **Monte Carlo sweeps**: a set number of random cases with a seed. A numeric sweep is sampled uniformly
+  between its lowest and highest value, and fault types and scenarios are picked from the ticked ones.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added

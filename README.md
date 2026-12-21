@@ -36,6 +36,8 @@ available as a Python command-line tool for scripted batch runs.
   current zero, one-shot auto-reclose with re-trip and lockout when the fault is still there. Every operation
   is listed in the waveform view and in the COMTRADE header file.
 * **Series compensation** at either or both line ends, with MOV protection.
+* **Convenience**: example and named presets, share links, Monte Carlo sweeps, PNG or PDF case reports, and
+  the phone share sheet for exports.
 * **Instrument transformers**: saturating CT, CVT, anti-alias filter, recorder decimation, ADC quantisation
   and noise, applied to the preview, the export and the analysis.
 * **Recorded COMTRADE files**: open .cff or .cfg/.dat files (1991/1999/2013, any data format), overlay them on
