@@ -3,6 +3,16 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.3.1] - 2026-12-21
+
+### Added
+- Fixed app ID `io.github.saungram.plas` in the web app manifest, so the installed app keeps one identity
+  across updates. Shown in Help.
+
+### Changed
+- Steady-state table shows each phasor in short polar form, for example `2.34 kA ∠−45.0°`, with
+  automatic A/kA and V/kV units.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

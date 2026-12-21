@@ -422,6 +422,15 @@ function phasorSVG(items, title, unit, scaleTxt) {
   s += `</svg>`;
   return `<div class="ph"><div class="t">${title}<span>${scaleTxt(mx)} ${unit}</span></div>${s}</div>`;
 }
+// phasor in short polar form, e.g. "2.34 kA ∠−45.0°" (auto k prefix, true minus sign)
+function pz(c, unit) {
+  const m = cabs(c);
+  if (m < (unit === "V" ? 1 : 0.5)) return `<span class="pz">0 ${unit}</span>`;
+  const k = m >= 1000, x = k ? m / 1000 : m;
+  const mag = x < 10 ? x.toFixed(2) : x < 100 || (k && x < 1000) ? x.toFixed(1) : x.toFixed(0);
+  const a = cang(c), ang = (a < 0 ? "−" : "") + Math.abs(a).toFixed(1);
+  return `<span class="pz">${mag}\u2009${k ? "k" : ""}${unit} <span class="ang">∠${ang}°</span></span>`;
+}
 function renderPhasors() {
   if (!SS) return;
   const V = (e) => [{ n: "A", v: e.V[0], col: "--pa" }, { n: "B", v: e.V[1], col: "--pb" }, { n: "C", v: e.V[2], col: "--pc" }];
@@ -435,20 +444,20 @@ function renderPhasors() {
       phasorSVG(V(pre), "Prefault V", "kV", kv) + phasorSVG(I(pre), "Prefault I", "kA", ka) +
       phasorSVG(V(post), "Fault V", "kV", kv) + phasorSVG(I(post), "Fault I", "kA", ka) + `</div></div>`;
   }).join("");
-  const nC = 1 + 4 * endsShown.length;
-  const cells = (a, b, u, d) => `<td class="sep">${fx(cabs(a) * u, d)}</td><td>${fx(cang(a), 1)}°</td><td>${fx(cabs(b) * u, d)}</td><td>${fx(cang(b), 1)}°</td>`;
+  const nC = 1 + 2 * endsShown.length;
+  const cells = (a, b, u) => `<td class="sep">${pz(a, u)}</td><td>${pz(b, u)}</td>`;
   const lab = (name, col) => `<td><span class="dot" style="background:var(${col})"></span><span class="q">${name}</span></td>`;
-  const row = (name, col, get, u, d) => `<tr>${lab(name, col)}${endsShown.map((e) => cells(get(SS.pre[e]), get(SS.post[e]), u, d)).join("")}</tr>`;
+  const row = (name, col, get, u) => `<tr>${lab(name, col)}${endsShown.map((e) => cells(get(SS.pre[e]), get(SS.post[e]), u)).join("")}</tr>`;
   const exp = BASEP.in_channel;
-  let t = endsShown.length > 1 ? `<tr><th></th>${endsShown.map((e) => `<th class="end sep" colspan="4">${NAME[e]}</th>`).join("")}</tr>` : "";
-  t += `<tr><th></th>${endsShown.map(() => `<th class="sep">Prefault</th><th>∠</th><th>Fault</th><th>∠</th>`).join("")}</tr>`;
-  t += `<tr class="grp"><td colspan="${nC}">Bus voltage [kV]</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.V[i], 1e-3, 2); });
-  t += `<tr class="grp"><td colspan="${nC}">Current into the line [A]</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.I[i], 1, 0); });
-  t += row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, 1, 0) + row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, 1, 0);
-  t += `<tr class="grp"><td colspan="${nC}">Fault current at the fault point [A]</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += `<tr>${lab("If" + ph, ["--pa", "--pb", "--pc"][i])}<td class="sep">0</td><td>–</td><td>${fx(cabs(SS.post.IF[i]), 0)}</td><td>${cabs(SS.post.IF[i]) > 1e-6 ? fx(cang(SS.post.IF[i]), 1) + "°" : "–"}</td>${endsShown.length > 1 ? `<td class="sep" colspan="4"></td>` : ""}</tr>`; });
+  let t = endsShown.length > 1 ? `<tr><th></th>${endsShown.map((e) => `<th class="end sep" colspan="2">${NAME[e]}</th>`).join("")}</tr>` : "";
+  t += `<tr><th></th>${endsShown.map(() => `<th class="sep">Prefault</th><th>Fault</th>`).join("")}</tr>`;
+  t += `<tr class="grp"><td colspan="${nC}">Bus voltage, phase to earth</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.V[i], "V"); });
+  t += `<tr class="grp"><td colspan="${nC}">Current into the line</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.I[i], "A"); });
+  t += row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A") + row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A");
+  t += `<tr class="grp"><td colspan="${nC}">Fault current at the fault point</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += `<tr>${lab("If" + ph, ["--pa", "--pb", "--pc"][i])}${cells([0, 0], SS.post.IF[i], "A")}${endsShown.length > 1 ? `<td class="sep" colspan="2"></td>` : ""}</tr>`; });
   t += `<tr class="grp"><td colspan="${nC}">IN = faulted line residual, INp = parallel line residual. * = exported as the 7th channel.</td></tr>`;
   $("viTable").innerHTML = t;
   let m = `<tr><th>Line mode</th><th>Speed [km/s]</th><th>Zc [Ω]</th><th>R [Ω/km]</th><th>G [µS/km]</th></tr>`;

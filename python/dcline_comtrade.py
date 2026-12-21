@@ -71,7 +71,7 @@ except Exception:  # pragma: no cover
 
     HAVE_NUMBA = False
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 # --------------------------------------------------------------------------
 # Default parameters (all sweepable by name)

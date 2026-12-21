@@ -2,7 +2,7 @@
   "name": "Parallel Line Analysis Studio",
   "short_name": "PLA Studio",
   "description": "Double-circuit line fault transients and COMTRADE export with parameter sweeps. Works offline.",
-  "id": "./",
+  "id": "/PLAnalysis/?app=io.github.saungram.plas",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -58,7 +58,7 @@ travel at about 281,000 km/s.
 | Android (Chrome) | Press **Install**, or menu ⋮ → *Install app* / *Add to Home screen*. |
 | iPhone, iPad (Safari) | Share → *Add to Home Screen*. |
 
-The app then opens in its own window and works with no internet connection ("Offline ready" shows in the
+The installed app's ID is `io.github.saungram.plas`. The app then opens in its own window and works with no internet connection ("Offline ready" shows in the
 header). A service worker (`sw.js`) stores the page and icons on the device. When a new version is published,
 it downloads in the background the next time you are online, and the app offers a reload.
 

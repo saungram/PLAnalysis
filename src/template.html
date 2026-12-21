@@ -198,6 +198,8 @@ table.vi td.sep,table.vi th.sep{border-left:1px solid var(--line2)}
 table.vi tr.grp td{color:var(--faint);font-size:11px;text-align:left;padding-top:12px;border-bottom:0}
 table.vi .q{color:var(--ink)}
 table.vi td{color:var(--ink2)}
+table.vi .pz{white-space:nowrap}
+table.vi .pz .ang{display:inline-block;min-width:5.2em;text-align:right;color:var(--muted)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
 .two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;margin-top:6px}
 
@@ -409,7 +411,7 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
     <h4>Model</h4>
     A 6-conductor constant-parameter Bergeron line with EMTP lumped losses, decoupled exactly into common-ground, inter-circuit and aerial modes, and split at the fault. Each source is an EMF behind a coupled R-L impedance. Trapezoidal integration with a step of 1/fs, starting from an exact phasor steady state. The results match the validated Python tool. Because the line constants are fixed at the system frequency, high-frequency ringing decays more slowly than on a real line.
     <h4>Source</h4>
-    <a href="https://github.com/saungram/PLAnalysis" target="_blank" rel="noopener">github.com/saungram/PLAnalysis</a>, with the changelog and the Python command-line tool.
+    <a href="https://github.com/saungram/PLAnalysis" target="_blank" rel="noopener">github.com/saungram/PLAnalysis</a>, with the changelog and the Python command-line tool.<br>App ID: <code>io.github.saungram.plas</code> (the installed app's identity, fixed for every version so updates replace the same app).
   </div>
 </dialog>
 
