@@ -3,6 +3,19 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.7.0] - 2026-12-21
+
+### Added
+- **Instrument transformers and recorder front end** (new parameter group, all off by default):
+  - CT with a saturating core (IEEE PSRC-style excitation curve: saturation voltage, exponent S, burden,
+    remanent flux), started from the prefault steady state.
+  - Capacitor voltage transformer (divider capacitance, tuning reactor, intermediate transformer stray
+    capacitance and burden), which gives the subsidence transient and removes travelling-wave detail.
+  - Butterworth anti-alias filter (2nd or 4th order), recorder decimation, ADC resolution and full scale,
+    and seeded white noise.
+  - The waveforms, the COMTRADE export and the TW and phasor analysis all use the measured signals, so the
+    effect on fault location can be studied directly. The settings are written to the header file.
+
 ## [1.6.0] - 2026-12-21
 
 ### Added

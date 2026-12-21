@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.6.0";
+const ENGINE_VERSION = "1.7.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -35,11 +35,16 @@ const DEFAULTS = {
   ar_mode: "none", ar_dead_ms: 500.0, cb_retrip_ms: 40.0,
   // v2: series compensation
   sc_location: "none", sc_comp_pct: 40.0, sc_mov: "on", sc_rated_ka: 2.0, sc_mov_pu: 2.3,
+  // v2: instrument transformers and recorder front end (all off by default)
+  ct_model: "ideal", ct_vs_v: 100.0, ct_burden_ohm: 5.0, ct_s: 22.0, ct_remanence_pu: 0.0,
+  vt_model: "ideal", cvt_ce_nf: 100.0, cvt_vint_kv: 20.0, cvt_burden_va: 200.0,
+  aa_filter: "none", aa_fc_hz: 0.0, rec_decimate: 1,
+  adc_bits: 0, adc_v_fs_pu: 2.0, adc_i_fs_pu: 40.0, noise_snr_db: 0.0, noise_seed: 1,
 };
 const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
   "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel",
   "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "cb_trip", "cb_poles", "ar_mode",
-  "sc_location", "sc_mov", "channels"]);
+  "sc_location", "sc_mov", "channels", "ct_model", "vt_model", "aa_filter"]);
 
 const ALIASES = {
   source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
@@ -138,6 +143,16 @@ function resolveParams(ov) {
   } else p.fault2_type = "none";
   for (const k of ["cb_trip_local_ms", "cb_trip_remote_ms", "ar_dead_ms", "cb_retrip_ms", "fault_deion_ms", "arc_length_m", "arc_gradient_v_m", "arc_tau_ms", "hif_rp_ohm", "hif_rn_ohm", "hif_vp_kv", "hif_vn_kv", "hif_var_pct", "sc_rated_ka", "sc_mov_pu"])
     if (!(p[k] >= 0)) throw new Error(`${k} must be ≥ 0`);
+  oneOf("ct_model", ["ideal", "saturating"]); oneOf("vt_model", ["ideal", "cvt"]); oneOf("aa_filter", ["none", "butter2", "butter4"]);
+  p.rec_decimate = Math.round(p.rec_decimate); p.adc_bits = Math.round(p.adc_bits);
+  if (!(p.rec_decimate >= 1)) throw new Error("Recorder decimation must be a whole number ≥ 1");
+  if (!(p.sampling_rate_hz / p.rec_decimate >= 1000)) throw new Error("The recorder rate (sampling rate / decimation) must be at least 1 kHz");
+  if (!(p.adc_bits === 0 || (p.adc_bits >= 8 && p.adc_bits <= 32))) throw new Error("ADC bits must be 0 (off) or 8 to 32");
+  if (p.aa_filter !== "none" && !(p.aa_fc_hz >= 0 && p.aa_fc_hz < p.sampling_rate_hz / 2)) throw new Error("Anti-alias cut-off must be below half the sampling rate (0 = automatic)");
+  for (const k of ["ct_vs_v", "ct_burden_ohm", "ct_s", "cvt_ce_nf", "cvt_vint_kv", "cvt_burden_va", "adc_v_fs_pu", "adc_i_fs_pu"])
+    if (!(p[k] > 0)) throw new Error(`${k} must be > 0`);
+  if (!(p.ct_remanence_pu > -1 && p.ct_remanence_pu < 1)) throw new Error("CT remanence must be between −1 and 1 (per unit of the saturation flux)");
+  if (!(p.noise_snr_db >= 0)) throw new Error("Noise SNR must be ≥ 0 dB (0 = no noise)");
   selectedChannels(p);
   if (p.sc_location !== "none" && !(p.sc_comp_pct > 0 && p.sc_comp_pct < 100)) throw new Error("Series compensation must be between 0 and 100 %");
   return p;
@@ -893,12 +908,114 @@ function simulate(p, onProgress) {
     }
     if (onProgress && n % progEvery === 0) onProgress(n / N);
   }
-  return { p, fs, N: nOut, tf, nFault: Math.floor(nf / os), net, events,
+  return applyInstruments({ p, fs, N: nOut, tf, nFault: Math.floor(nf / os), net, events,
     V_local: out.VL, V_remote: out.VR, Vline_local: out.VLl, Vline_remote: out.VRl,
     I1_local: out.IK.slice(0, 3), I2_local: out.IK.slice(3, 6),
     I1_remote: out.IM.slice(0, 3), I2_remote: out.IM.slice(3, 6),
     VF: out.VF, IF: out.IF, faults: net.faults.map((f) => ({ label: f.label, type: f.type, circuit: f.circuit, loc: f.loc })),
-    VCap: out.VCap, IMov: out.IMov, caps: net.caps.map((c) => ({ c: c.c, e: c.e })) };
+    VCap: out.VCap, IMov: out.IMov, caps: net.caps.map((c) => ({ c: c.c, e: c.e })) });
+}
+
+// ---------------------------------------------------------------- instrument transformers and recorder front end
+// Post-processing of the simulated primary quantities, in this order: CT / CVT, anti-alias filter, decimation to the
+// recorder rate, noise, ADC. Outputs stay in primary units (secondary × ratio), so channel scaling is unchanged.
+function instrumentsOn(p) {
+  return p.ct_model !== "ideal" || p.vt_model !== "ideal" || p.aa_filter !== "none" || p.rec_decimate > 1 || p.adc_bits > 0 || p.noise_snr_db > 0;
+}
+// fundamental phasor of the first cycle (the prefault is a clean steady state): x(t) = Re(X e^{jωt})
+function firstCyclePhasor(a, fs, f0) {
+  const n = Math.max(2, Math.round(fs / f0)), w = 2 * Math.PI * f0; let re = 0, im = 0;
+  for (let k = 0; k < n && k < a.length; k++) { re += a[k] * Math.cos(w * k / fs); im -= a[k] * Math.sin(w * k / fs); }
+  return [2 * re / n, 2 * im / n];
+}
+// CT with a saturating core (IEEE PSRC style): flux λ' = Rb·i2, i2 = i1/N − im(λ), im = 10 A·|λ/λs|^S, λs = √2·Vs/ω
+function ctSaturate(i1, fs, p) {
+  const N = p.ct_primary / p.ct_secondary, Rb = p.ct_burden_ohm, S = p.ct_s, w = 2 * Math.PI * p.frequency_hz, dt = 1 / fs;
+  const ls = Math.SQRT2 * p.ct_vs_v / w, Ie = 10;
+  const im = (l) => { const x = Math.abs(l / ls); return Math.sign(l) * Ie * Math.pow(x, S); };
+  const dim = (l) => { const x = Math.abs(l / ls); return Ie * S * Math.pow(x, S - 1) / ls; };
+  const ph = firstCyclePhasor(i1, fs, p.frequency_hz);
+  let lam = Rb * ph[1] / N / w + p.ct_remanence_pu * ls;
+  const out = new Float64Array(i1.length);
+  let i2p = i1[0] / N - im(lam);
+  for (let n = 0; n < i1.length; n++) {
+    const is = i1[n] / N, l0 = lam, h = dt / 2 * Rb;
+    let l = l0;
+    for (let it = 0; it < 30; it++) {
+      const F = l - l0 - h * (is - im(l) + i2p), dF = 1 + h * dim(l), d = F / dF;
+      l -= d; if (Math.abs(d) < 1e-12 * (Math.abs(l) + ls)) break;
+    }
+    lam = l; const i2 = is - im(l); i2p = i2; out[n] = i2 * N;
+  }
+  return out;
+}
+// CVT: divider equivalent Ce, tuning reactor Lc (Q 20), stray Cp at the intermediate transformer, resistive burden Rb.
+// States x = [vCe, iL, vo] on the intermediate-voltage side; trapezoidal with a steady-state (phasor) start.
+function cvtResponse(v, fs, p) {
+  const w = 2 * Math.PI * p.frequency_hz, dt = 1 / fs;
+  const vph = p.voltage_kv * 1e3 / Math.sqrt(3), vint = p.cvt_vint_kv * 1e3 / Math.sqrt(3), k = vint / vph;
+  const Ce = p.cvt_ce_nf * 1e-9, Lc = 1 / (w * w * Ce), Rc = w * Lc / 20, Cp = 2e-9, Rb = vint * vint / p.cvt_burden_va;
+  const A = [[0, 1 / Ce, 0], [-1 / Lc, -Rc / Lc, -1 / Lc], [0, 1 / Cp, -1 / (Rb * Cp)]], B = [0, 1 / Lc, 0];
+  // discrete matrices: x_n = M (P x_{n-1} + dt/2 B (u_n + u_{n-1}))
+  const I3 = (i, j) => (i === j ? 1 : 0);
+  const Mi = A.map((r, i) => r.map((a, j) => I3(i, j) - dt / 2 * a)), P = A.map((r, i) => r.map((a, j) => I3(i, j) + dt / 2 * a));
+  const M = rinv(Mi);
+  // steady state: (jωI − A) X = B U
+  const U = firstCyclePhasor(v, fs, p.frequency_hz).map((x) => x * k);
+  const Z = A.map((r, i) => r.map((a, j) => [-a, i === j ? w : 0]));
+  const X = csolve(Z, B.map((b) => C.mul([b, 0], U)));
+  let x = X.map((c) => c[0]);
+  const out = new Float64Array(v.length); let up = v[0] * k;
+  for (let n = 0; n < v.length; n++) {
+    const u = v[n] * k, y = [0, 0, 0];
+    for (let i = 0; i < 3; i++) { let a = dt / 2 * B[i] * (u + up); for (let j = 0; j < 3; j++) a += P[i][j] * x[j]; y[i] = a; }
+    const xn = [0, 0, 0]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) xn[i] += M[i][j] * y[j];
+    x = xn; up = u; out[n] = x[2] / k;
+  }
+  return out;
+}
+// Butterworth low pass as cascaded biquads (bilinear transform, pre-warped), started from the steady prefault cycle
+function butterworth(a, fs, fc, order, f0) {
+  const K = Math.tan(Math.PI * fc / fs), secs = [];
+  for (let m = 0; m < order / 2; m++) {
+    const q = 1 / (2 * Math.cos(Math.PI * (2 * m + 1) / (2 * order))), n = 1 / (1 + K / q + K * K);
+    secs.push({ b0: K * K * n, b1: 2 * K * K * n, b2: K * K * n, a1: 2 * (K * K - 1) * n, a2: (1 - K / q + K * K) * n, z1: 0, z2: 0 });
+  }
+  const step = (x) => { for (const s of secs) { const y = s.b0 * x + s.z1; s.z1 = s.b1 * x - s.a1 * y + s.z2; s.z2 = s.b2 * x - s.a2 * y; x = y; } return x; };
+  const cyc = Math.max(1, Math.round(fs / f0)), warm = Math.min(a.length, cyc);
+  for (let r = 0; r < 20; r++) for (let n = 0; n < warm; n++) step(a[n]);   // settle on the periodic prefault cycle
+  const out = new Float64Array(a.length); for (let n = 0; n < a.length; n++) out[n] = step(a[n]);
+  return out;
+}
+function applyInstruments(r) {
+  const p = r.p;
+  if (!instrumentsOn(p)) return r;
+  const fs = r.fs, d = p.rec_decimate, fs2 = fs / d, N2 = Math.floor(r.N / d);
+  const fc = p.aa_fc_hz > 0 ? p.aa_fc_hz : fs2 / 4, ord = p.aa_filter === "butter4" ? 4 : 2;
+  const rng = mulberry32((p.noise_seed | 0) || 1);
+  const gauss = () => { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const vRated = p.voltage_kv * 1e3 / Math.sqrt(3), iRated = p.ct_primary;
+  const chain = (a, kind) => {
+    let x = a;
+    if (kind === "V" && p.vt_model === "cvt") x = cvtResponse(x, fs, p);
+    if (kind === "I" && p.ct_model === "saturating") x = ctSaturate(x, fs, p);
+    if (p.aa_filter !== "none") x = butterworth(x, fs, fc, ord, p.frequency_hz);
+    if (d > 1) { const y = new Float64Array(N2); for (let n = 0; n < N2; n++) y[n] = x[n * d]; x = y; } else if (x === a) x = Float64Array.from(a);
+    if (kind === "raw") return x;
+    const rated = kind === "V" ? vRated : iRated;
+    if (p.noise_snr_db > 0) { const sg = rated / Math.pow(10, p.noise_snr_db / 20); for (let n = 0; n < x.length; n++) x[n] += sg * gauss(); }
+    if (p.adc_bits > 0) {
+      const FS = Math.SQRT2 * rated * (kind === "V" ? p.adc_v_fs_pu : p.adc_i_fs_pu), q = 2 * FS / Math.pow(2, p.adc_bits);
+      for (let n = 0; n < x.length; n++) x[n] = Math.max(-FS, Math.min(FS - q, Math.round(x[n] / q) * q));
+    }
+    return x;
+  };
+  const m3 = (arr, kind) => arr.map((a) => chain(a, kind));
+  const o = Object.assign({}, r, { fs: fs2, N: N2, nFault: Math.floor(r.nFault / d), simFs: fs,
+    V_local: m3(r.V_local, "V"), V_remote: m3(r.V_remote, "V"), Vline_local: m3(r.Vline_local, "V"), Vline_remote: m3(r.Vline_remote, "V"),
+    I1_local: m3(r.I1_local, "I"), I2_local: m3(r.I2_local, "I"), I1_remote: m3(r.I1_remote, "I"), I2_remote: m3(r.I2_remote, "I"),
+    VF: r.VF.map((f) => m3(f, "raw")), IF: r.IF.map((f) => m3(f, "raw")), VCap: r.VCap.map((c) => m3(c, "raw")), IMov: r.IMov.map((c) => m3(c, "raw")) });
+  return o;
 }
 
 
@@ -987,6 +1104,8 @@ function headerText(p, end, events) {
   const fmtv = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toFixed(1) : String(v)) : String(v));
   const lines = [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of circuit L1`]
     .concat(keys.filter((k) => !(k.startsWith("fault2_") && k !== "fault2_type" && p.fault2_type === "none")).map((k) => `${k} = ${fmtv(p[k])}`));
+  if (instrumentsOn(p)) lines.push(...["ct_model", "ct_vs_v", "ct_burden_ohm", "ct_s", "ct_remanence_pu", "vt_model", "cvt_ce_nf", "cvt_vint_kv", "cvt_burden_va",
+    "aa_filter", "aa_fc_hz", "rec_decimate", "adc_bits", "adc_v_fs_pu", "adc_i_fs_pu", "noise_snr_db", "noise_seed"].map((k) => `${k} = ${fmtv(p[k])}`));
   if (events && events.length) lines.push("events:", ...events.map((e) => `  ${(e.t * 1e3).toFixed(3)} ms  ${e.text}`));
   return lines.join("\n") + "\n";
 }

@@ -101,6 +101,16 @@ const PANEL = [
     ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
     ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
     ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
+  ["Instrument transformers and recorder", false, [
+    ["ct_model", "CT model", "", [["ideal", "Ideal"], ["saturating", "Saturating core"]]], ["ct_vs_v", "CT saturation voltage", "V"],
+    ["ct_burden_ohm", "CT secondary burden", "Ω"], ["ct_s", "Saturation exponent S", ""], ["ct_remanence_pu", "Remanent flux", "pu"], null,
+    ["vt_model", "VT model", "", [["ideal", "Ideal"], ["cvt", "Capacitor VT (CVT)"]]], ["cvt_ce_nf", "CVT C1 + C2", "nF"],
+    ["cvt_vint_kv", "CVT intermediate voltage", "kV"], ["cvt_burden_va", "CVT burden", "VA"],
+    ["aa_filter", "Anti-alias filter", "", [["none", "None"], ["butter2", "Butterworth 2nd order"], ["butter4", "Butterworth 4th order"]]],
+    ["aa_fc_hz", "Cut-off (0 = auto)", "Hz"], ["rec_decimate", "Recorder rate = fs ÷", ""], null,
+    ["adc_bits", "ADC resolution (0 = off)", "bit"], ["noise_snr_db", "Noise SNR (0 = off)", "dB"],
+    ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
+    (p) => { const t = []; if (p.ct_model !== "ideal") t.push("CT sat"); if (p.vt_model !== "ideal") t.push("CVT"); if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
 ];
 const FULL = new Set(["channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
@@ -455,7 +465,7 @@ function renderNetwork() {
     s += `<text class="acc" x="500" y="${L2y + 42}" text-anchor="middle" style="font-size:10.5px">${p.cb_poles === "single" ? "Single-pole" : "Three-pole"} trip ${tl.join(", ")}${ar}</text>`;
   }
   // recorders
-  const fsT = fsTxt(p.sampling_rate_hz);
+  const fsT = fsTxt(p.sampling_rate_hz / (p.rec_decimate || 1));
   for (const [end, x] of [["local", xa - 4], ["remote", xz + 4]]) {
     if (!ends.includes(end)) continue;
     const dir = end === "local" ? 1 : -1;
