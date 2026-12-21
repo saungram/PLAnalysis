@@ -3,6 +3,23 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.3.2] - 2026-12-21
+
+### Fixed
+- Invalid parameters were accepted silently and could draw `NaN` in the diagram or run an impossible case:
+  zero or negative line length, frequency, MVA, duration or fault resistance, a fault location off the line,
+  100 % prefault, B0M ≥ B0 and sampling rates outside 1 kHz to 10 MHz. They are now rejected with a clear
+  message in the parameter panel and on the Network tab, and Run is disabled. The Python tool checks the same.
+- A malformed sweep range such as `0:30:` was read as a single value. It is now reported as an error.
+- The waveform view kept showing an old simulation after the parameters changed. It now says so and offers
+  **Simulate again**.
+- Waveforms could not be zoomed on touch screens. Swipe sideways across a plot to zoom.
+- Tablet widths showed the phasor diagrams two per row at a very large size. They are four per row again.
+
+### Changed
+- The Waveforms tab simulates the selected case automatically the first time it is opened.
+- Larger touch targets on phones and tablets (buttons, toggles, check boxes). Sweep labels are clickable.
+
 ## [1.3.1] - 2026-12-21
 
 ### Added

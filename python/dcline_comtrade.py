@@ -71,7 +71,7 @@ except Exception:  # pragma: no cover
 
     HAVE_NUMBA = False
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 
 # --------------------------------------------------------------------------
 # Default parameters (all sweepable by name)
@@ -537,6 +537,69 @@ def resolve_params(overrides: dict) -> dict:
         raise ValueError("comtrade_layout must be cfg_dat or cff")
     if p["comtrade_layout"] == "cff":
         p["comtrade_rev"] = 2013
+    if not (p["voltage_kv"] > 0):
+        raise ValueError(f"System voltage must be > 0 (got {p['voltage_kv']})")
+    if not (p["frequency_hz"] > 0):
+        raise ValueError(f"Frequency must be > 0 (got {p['frequency_hz']})")
+    if not (p["line_length_km"] > 0):
+        raise ValueError(f"Line length must be > 0 (got {p['line_length_km']})")
+    if not (p["local_mva"] > 0):
+        raise ValueError(f"Local source MVA must be > 0 (got {p['local_mva']})")
+    if not (p["remote_mva"] > 0):
+        raise ValueError(f"Remote source MVA must be > 0 (got {p['remote_mva']})")
+    if not (p["local_v_pu"] >= 0):
+        raise ValueError(f"Local source voltage must be ≥ 0 (got {p['local_v_pu']})")
+    if not (p["remote_v_pu"] >= 0):
+        raise ValueError(f"Remote source voltage must be ≥ 0 (got {p['remote_v_pu']})")
+    if not (p["local_xr"] >= 0):
+        raise ValueError(f"Local X/R must be ≥ 0 (got {p['local_xr']})")
+    if not (p["remote_xr"] >= 0):
+        raise ValueError(f"Remote X/R must be ≥ 0 (got {p['remote_xr']})")
+    if not (p["local_z0_z1"] > 0):
+        raise ValueError(f"Local Z0/Z1 must be > 0 (got {p['local_z0_z1']})")
+    if not (p["remote_z0_z1"] > 0):
+        raise ValueError(f"Remote Z0/Z1 must be > 0 (got {p['remote_z0_z1']})")
+    if not (p["x1_ohm_km"] > 0):
+        raise ValueError(f"X1 must be > 0 (got {p['x1_ohm_km']})")
+    if not (p["x0_ohm_km"] > 0):
+        raise ValueError(f"X0 must be > 0 (got {p['x0_ohm_km']})")
+    if not (p["r1_ohm_km"] >= 0):
+        raise ValueError(f"R1 must be ≥ 0 (got {p['r1_ohm_km']})")
+    if not (p["r0_ohm_km"] >= 0):
+        raise ValueError(f"R0 must be ≥ 0 (got {p['r0_ohm_km']})")
+    if not (p["b1_us_km"] > 0):
+        raise ValueError(f"B1 must be > 0 (got {p['b1_us_km']})")
+    if not (p["b0_us_km"] > 0):
+        raise ValueError(f"B0 must be > 0 (got {p['b0_us_km']})")
+    if not (p["g1_us_km"] >= 0):
+        raise ValueError(f"G1 must be ≥ 0 (got {p['g1_us_km']})")
+    if not (p["g0_us_km"] >= 0):
+        raise ValueError(f"G0 must be ≥ 0 (got {p['g0_us_km']})")
+    if not (p["fault_resistance"] >= 0):
+        raise ValueError(f"Fault resistance must be ≥ 0 (got {p['fault_resistance']})")
+    if not (p["duration_ms"] > 0):
+        raise ValueError(f"Duration must be > 0 (got {p['duration_ms']})")
+    if not (p["prefault_pct"] >= 0):
+        raise ValueError(f"Prefault must be ≥ 0 (got {p['prefault_pct']})")
+    if not (p["sampling_rate_hz"] >= 1000):
+        raise ValueError(f"Sampling rate must be ≥ 1000 (got {p['sampling_rate_hz']})")
+    if not (p["vt_primary"] > 0):
+        raise ValueError(f"VT primary must be > 0 (got {p['vt_primary']})")
+    if not (p["vt_secondary"] > 0):
+        raise ValueError(f"VT secondary must be > 0 (got {p['vt_secondary']})")
+    if not (p["ct_primary"] > 0):
+        raise ValueError(f"CT primary must be > 0 (got {p['ct_primary']})")
+    if not (p["ct_secondary"] > 0):
+        raise ValueError(f"CT secondary must be > 0 (got {p['ct_secondary']})")
+    if not p["prefault_pct"] < 100:
+        raise ValueError("Prefault must be below 100 % of the record")
+    if not 0 <= p["fault_location_km"] <= p["line_length_km"]:
+        raise ValueError(f"Fault location must be between 0 and {p['line_length_km']} km (got {p['fault_location_km']})")
+    if not p["b0m_us_km"] < p["b0_us_km"]:
+        raise ValueError("B0M must be smaller than B0")
+    if not p["sampling_rate_hz"] <= 1e7:
+        raise ValueError("Sampling rate must be at most 10 MHz")
+
     return p
 
 

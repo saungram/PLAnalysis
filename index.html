@@ -221,10 +221,16 @@ dialog#help .hd h3{margin:0;font-size:14px;font-weight:600}
 dialog#help .bd{padding:4px 20px 20px;overflow:auto;max-height:calc(86vh - 58px);line-height:1.65;font-size:13px;color:var(--ink2)}
 dialog#help h4{margin:18px 0 4px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
 dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
+.stale{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-left:2px solid var(--warn);background:var(--warn-soft);font-size:12px;color:var(--ink2)}
+.stale button{min-height:26px;padding:3px 10px}
+.side-err{display:none;margin:12px 16px 0;padding:8px 10px;border-left:2px solid var(--err);background:var(--panel)}
+.errbox{margin:10px 14px 0;border-left-color:var(--err)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px 8px 14px;display:none;align-items:center;gap:12px;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:12.5px}
 
 /* ---------- responsive */
-@media (max-width:1300px){.two{grid-template-columns:1fr}.ph-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}.plots.both{grid-template-columns:1fr}}
+@media (max-width:1300px){.two{grid-template-columns:1fr}.plots.both{grid-template-columns:1fr}}
+@media (max-width:1300px) and (min-width:901px){.ph-wrap{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:620px){.ph-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){
   :root{--side:100%}
   .shell{display:flex;flex-direction:column}
@@ -244,6 +250,12 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
   .grp>summary{padding:13px 14px} .grp>.body{padding:2px 14px 14px}
   .in input,.in select{font-size:16px} /* stops iOS zooming into fields */
   select.case{width:100%}
+  .seg button{min-height:38px;padding:6px 12px}
+  input[type=checkbox]{width:20px;height:20px}
+  .chips label{padding:6px 10px;min-height:36px}
+  .links a{display:inline-block;padding:8px 4px}
+  button{min-height:38px}
+  .ib{width:40px;height:40px}
   #log{height:140px}
 }
 @media (max-width:520px){.ph-wrap{grid-template-columns:1fr 1fr}.ph .t span{display:none}}
@@ -262,7 +274,7 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
   </div>
 </header>
 <div class="shell">
-<aside id="params"></aside>
+<aside id="params"><div class="msg-err side-err" id="paramErr"></div></aside>
 
 <main class="content">
   <nav class="tabs" id="tabs">
@@ -275,6 +287,7 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
   <section class="tab on" id="tab-net">
     <section class="panel">
       <div class="ph-head"><h2>Power system</h2><span class="sub" id="sldSub"></span></div>
+      <div class="warnbox errbox" id="netErr"></div>
       <div class="body sld-wrap" style="padding:8px 10px"><svg id="sld" viewBox="0 0 1000 262" role="img" aria-label="Single-line diagram"></svg></div>
     </section>
     <section class="panel">
@@ -344,9 +357,10 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
         <div class="row" style="margin-bottom:10px">
           <span class="seg" id="endSeg"><button data-e="local">Local</button><button data-e="remote">Remote</button><button data-e="both" class="on">Both ends</button></span>
           <span class="seg" id="zoomSeg"><button data-z="full">Full</button><button data-z="fault">Fault ±10 ms</button><button data-z="tw">TW, 1 ms</button></span>
-          <span class="muted small">Drag to zoom, double-click to reset</span>
+          <span class="muted small" id="zoomHint">Drag across a plot to zoom, double-click to reset</span>
           <span id="prevInfo" class="muted small" style="margin-left:auto"></span>
         </div>
+        <div class="stale" id="staleNote">The parameters or the selected case changed since this was simulated. <button id="btnRestale" class="primary">Simulate again</button></div>
         <div class="plots both" id="plots">
           <div class="col" id="col-local"><div class="lab">Local end</div><canvas data-e="local" data-k="0"></canvas><canvas data-e="local" data-k="1"></canvas><canvas data-e="local" data-k="2"></canvas></div>
           <div class="col" id="col-remote"><div class="lab">Remote end</div><canvas data-e="remote" data-k="0"></canvas><canvas data-e="remote" data-k="1"></canvas><canvas data-e="remote" data-k="2"></canvas></div>
@@ -423,7 +437,7 @@ dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.3.1";
+const ENGINE_VERSION = "1.3.2";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -499,6 +513,37 @@ function resolveParams(ov) {
   p.comtrade_layout = p.comtrade_layout.toLowerCase();
   if (!["cfg_dat", "cff"].includes(p.comtrade_layout)) throw new Error("comtrade_layout must be cfg_dat or cff");
   if (p.comtrade_layout === "cff") p.comtrade_rev = 2013;
+  if (!(p.voltage_kv > 0)) throw new Error("System voltage must be > 0 (got " + p.voltage_kv + ")");
+  if (!(p.frequency_hz > 0)) throw new Error("Frequency must be > 0 (got " + p.frequency_hz + ")");
+  if (!(p.line_length_km > 0)) throw new Error("Line length must be > 0 (got " + p.line_length_km + ")");
+  if (!(p.local_mva > 0)) throw new Error("Local source MVA must be > 0 (got " + p.local_mva + ")");
+  if (!(p.remote_mva > 0)) throw new Error("Remote source MVA must be > 0 (got " + p.remote_mva + ")");
+  if (!(p.local_v_pu >= 0)) throw new Error("Local source voltage must be ≥ 0 (got " + p.local_v_pu + ")");
+  if (!(p.remote_v_pu >= 0)) throw new Error("Remote source voltage must be ≥ 0 (got " + p.remote_v_pu + ")");
+  if (!(p.local_xr >= 0)) throw new Error("Local X/R must be ≥ 0 (got " + p.local_xr + ")");
+  if (!(p.remote_xr >= 0)) throw new Error("Remote X/R must be ≥ 0 (got " + p.remote_xr + ")");
+  if (!(p.local_z0_z1 > 0)) throw new Error("Local Z0/Z1 must be > 0 (got " + p.local_z0_z1 + ")");
+  if (!(p.remote_z0_z1 > 0)) throw new Error("Remote Z0/Z1 must be > 0 (got " + p.remote_z0_z1 + ")");
+  if (!(p.x1_ohm_km > 0)) throw new Error("X1 must be > 0 (got " + p.x1_ohm_km + ")");
+  if (!(p.x0_ohm_km > 0)) throw new Error("X0 must be > 0 (got " + p.x0_ohm_km + ")");
+  if (!(p.r1_ohm_km >= 0)) throw new Error("R1 must be ≥ 0 (got " + p.r1_ohm_km + ")");
+  if (!(p.r0_ohm_km >= 0)) throw new Error("R0 must be ≥ 0 (got " + p.r0_ohm_km + ")");
+  if (!(p.b1_us_km > 0)) throw new Error("B1 must be > 0 (got " + p.b1_us_km + ")");
+  if (!(p.b0_us_km > 0)) throw new Error("B0 must be > 0 (got " + p.b0_us_km + ")");
+  if (!(p.g1_us_km >= 0)) throw new Error("G1 must be ≥ 0 (got " + p.g1_us_km + ")");
+  if (!(p.g0_us_km >= 0)) throw new Error("G0 must be ≥ 0 (got " + p.g0_us_km + ")");
+  if (!(p.fault_resistance >= 0)) throw new Error("Fault resistance must be ≥ 0 (got " + p.fault_resistance + ")");
+  if (!(p.duration_ms > 0)) throw new Error("Duration must be > 0 (got " + p.duration_ms + ")");
+  if (!(p.prefault_pct >= 0)) throw new Error("Prefault must be ≥ 0 (got " + p.prefault_pct + ")");
+  if (!(p.sampling_rate_hz >= 1000)) throw new Error("Sampling rate must be ≥ 1000 (got " + p.sampling_rate_hz + ")");
+  if (!(p.vt_primary > 0)) throw new Error("VT primary must be > 0 (got " + p.vt_primary + ")");
+  if (!(p.vt_secondary > 0)) throw new Error("VT secondary must be > 0 (got " + p.vt_secondary + ")");
+  if (!(p.ct_primary > 0)) throw new Error("CT primary must be > 0 (got " + p.ct_primary + ")");
+  if (!(p.ct_secondary > 0)) throw new Error("CT secondary must be > 0 (got " + p.ct_secondary + ")");
+  if (!(p.prefault_pct < 100)) throw new Error("Prefault must be below 100 % of the record");
+  if (!(p.fault_location_km >= 0 && p.fault_location_km <= p.line_length_km)) throw new Error(`Fault location must be between 0 and ${p.line_length_km} km (got ${p.fault_location_km})`);
+  if (!(p.b0m_us_km < p.b0_us_km)) throw new Error("B0M must be smaller than B0");
+  if (!(p.sampling_rate_hz <= 1e7)) throw new Error("Sampling rate must be at most 10 MHz");
   return p;
 }
 
@@ -1124,7 +1169,7 @@ $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
   const isP = b.dataset.t === "params";
   document.body.classList.toggle("show-params", isP);
   if (!isP) document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
-  if (b.dataset.t === "wave") draw();
+  if (b.dataset.t === "wave") { draw(); if (!PV && !autoPreviewed && CASES.length && !$("btnPreview").disabled) { autoPreviewed = true; $("btnPreview").click(); } }
 });
 // leaving the phone layout while "Parameters" is the active tab: go back to Network
 matchMedia("(min-width:901px)").addEventListener("change", (e) => { if (e.matches && document.body.classList.contains("show-params")) $("tabs").querySelector('[data-t="net"]').click(); });
@@ -1176,7 +1221,7 @@ const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
 function buildPanel() {
-  const root = $("params"); root.innerHTML = "";
+  const root = $("params"); root.innerHTML = `<div class="msg-err side-err" id="paramErr"></div>`;
   PANEL.forEach(([title, open, fields], gi) => {
     const d = document.createElement("details");
     d.className = "grp"; d.open = open;
@@ -1273,7 +1318,7 @@ function buildSweepTable() {
   const t = $("sweepTable"); t.innerHTML = "";
   for (const s of SWEEPS) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl">${s.label}</td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
+    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl"><label for="sw_on_${s.key}" style="cursor:pointer">${s.label}</label></td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
     t.appendChild(tr);
     const cell = tr.querySelector(`#sw_cell_${s.key}`);
     if (s.kind === "chips") {
@@ -1314,6 +1359,7 @@ function parseList(str) {
   const out = [];
   for (const tok of String(str).split(/[,;\s]+/).filter(Boolean)) {
     const m = tok.split(":");
+    if (m.length > 1 && (m.length !== 3 || m.some((x) => x === ""))) throw new Error(`"${tok}" is not a valid start:step:end range`);
     if (m.length === 3) {
       const [a, st, b] = m.map(Number);
       if (![a, st, b].every(isFinite) || st === 0 || (b - a) / st < 0) throw new Error(`bad range ${tok}`);
@@ -1365,7 +1411,10 @@ function onChange() {
   const a = readPanel(), b = readSweep();
   const errs = a.errs.concat(b.errs);
   let cases = [];
-  try { BASEP = a.errs.length ? null : E.resolveParams(a.base); } catch (e) { BASEP = null; errs.push(e.message); }
+  let perr = a.errs.slice();
+  try { BASEP = a.errs.length ? null : E.resolveParams(a.base); } catch (e) { BASEP = null; errs.push(e.message); perr.push(e.message); }
+  $("paramErr").textContent = perr.join(" · "); $("paramErr").style.display = perr.length ? "block" : "none";
+  $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
   if (!errs.length) {
     try {
       cases = E.buildCases(a.base, b.sweep, sweepMode);
@@ -1406,6 +1455,7 @@ function onChange() {
   if (cases.length > 2000) { const o = document.createElement("option"); o.disabled = true; o.textContent = `… ${cases.length - 2000} more`; sel.appendChild(o); }
   if (prev !== "" && Number(prev) < Math.min(cases.length, 2000)) sel.value = prev;
   clearTimeout(netTimer); netTimer = setTimeout(renderNetwork, 60);
+  markStale();
 }
 
 // ------------------------------------------------------------------ display helpers
@@ -1644,7 +1694,7 @@ $("btnPreview").onclick = () => {
     const m = ev.data;
     if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
     else if (m.type === "preview") {
-      PV = m; secPerMsample = m.secs / m.msamples;
+      PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none";
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
       if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
       $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw();
@@ -1653,6 +1703,17 @@ $("btnPreview").onclick = () => {
   pvWorker.postMessage({ type: "preview", id: 0, ov });
 };
 $("caseSel").ondblclick = () => $("btnPreview").click();
+$("caseSel").onchange = () => markStale();
+$("btnRestale").onclick = () => $("btnPreview").click();
+if (matchMedia("(pointer:coarse)").matches) $("zoomHint").textContent = "Swipe sideways across a plot to zoom. Full resets.";
+// the plotted case no longer matches the selected case / current parameters
+function markStale() {
+  if (!PV || !$("prevInfo")) return;
+  const cur = CASES[Number($("caseSel").value || 0)];
+  const stale = !cur || JSON.stringify(E.resolveParams(cur)) !== JSON.stringify(PV.p);
+  $("staleNote").style.display = stale ? "flex" : "none";
+}
+let autoPreviewed = false;
 $("zoomSeg").querySelectorAll("button").forEach((b) => b.onclick = () => {
   if (!PV) return; const T = PV.N / PV.fs;
   if (b.dataset.z === "full") view = { N: PV.N, t0: 0, t1: T };
@@ -1746,7 +1807,8 @@ window.addEventListener("resize", () => draw());
     $("readout").textContent = `t ${(t * 1e3).toFixed(4)} ms (${((t - PV.tf) * 1e6).toFixed(1)} µs after fault)\n` + ends.map(line).join("\n");
   };
   for (const cv of CANVASES) {
-    cv.addEventListener("pointerdown", (ev) => { if (PV && ev.pointerType === "mouse") drag = { cv, t: tAt(cv, ev.clientX), x: ev.clientX }; else if (PV) readout(cv, ev.clientX); });
+    cv.addEventListener("pointerdown", (ev) => { if (!PV) return; drag = { cv, t: tAt(cv, ev.clientX), x: ev.clientX }; readout(cv, ev.clientX); });
+    cv.addEventListener("pointercancel", () => { drag = null; draw(); });
     cv.addEventListener("pointermove", (ev) => {
       if (!PV) return;
       readout(cv, ev.clientX);

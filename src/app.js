@@ -26,7 +26,7 @@ $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
   const isP = b.dataset.t === "params";
   document.body.classList.toggle("show-params", isP);
   if (!isP) document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
-  if (b.dataset.t === "wave") draw();
+  if (b.dataset.t === "wave") { draw(); if (!PV && !autoPreviewed && CASES.length && !$("btnPreview").disabled) { autoPreviewed = true; $("btnPreview").click(); } }
 });
 // leaving the phone layout while "Parameters" is the active tab: go back to Network
 matchMedia("(min-width:901px)").addEventListener("change", (e) => { if (e.matches && document.body.classList.contains("show-params")) $("tabs").querySelector('[data-t="net"]').click(); });
@@ -78,7 +78,7 @@ const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
 function buildPanel() {
-  const root = $("params"); root.innerHTML = "";
+  const root = $("params"); root.innerHTML = `<div class="msg-err side-err" id="paramErr"></div>`;
   PANEL.forEach(([title, open, fields], gi) => {
     const d = document.createElement("details");
     d.className = "grp"; d.open = open;
@@ -175,7 +175,7 @@ function buildSweepTable() {
   const t = $("sweepTable"); t.innerHTML = "";
   for (const s of SWEEPS) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl">${s.label}</td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
+    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl"><label for="sw_on_${s.key}" style="cursor:pointer">${s.label}</label></td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
     t.appendChild(tr);
     const cell = tr.querySelector(`#sw_cell_${s.key}`);
     if (s.kind === "chips") {
@@ -216,6 +216,7 @@ function parseList(str) {
   const out = [];
   for (const tok of String(str).split(/[,;\s]+/).filter(Boolean)) {
     const m = tok.split(":");
+    if (m.length > 1 && (m.length !== 3 || m.some((x) => x === ""))) throw new Error(`"${tok}" is not a valid start:step:end range`);
     if (m.length === 3) {
       const [a, st, b] = m.map(Number);
       if (![a, st, b].every(isFinite) || st === 0 || (b - a) / st < 0) throw new Error(`bad range ${tok}`);
@@ -267,7 +268,10 @@ function onChange() {
   const a = readPanel(), b = readSweep();
   const errs = a.errs.concat(b.errs);
   let cases = [];
-  try { BASEP = a.errs.length ? null : E.resolveParams(a.base); } catch (e) { BASEP = null; errs.push(e.message); }
+  let perr = a.errs.slice();
+  try { BASEP = a.errs.length ? null : E.resolveParams(a.base); } catch (e) { BASEP = null; errs.push(e.message); perr.push(e.message); }
+  $("paramErr").textContent = perr.join(" · "); $("paramErr").style.display = perr.length ? "block" : "none";
+  $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
   if (!errs.length) {
     try {
       cases = E.buildCases(a.base, b.sweep, sweepMode);
@@ -308,6 +312,7 @@ function onChange() {
   if (cases.length > 2000) { const o = document.createElement("option"); o.disabled = true; o.textContent = `… ${cases.length - 2000} more`; sel.appendChild(o); }
   if (prev !== "" && Number(prev) < Math.min(cases.length, 2000)) sel.value = prev;
   clearTimeout(netTimer); netTimer = setTimeout(renderNetwork, 60);
+  markStale();
 }
 
 // ------------------------------------------------------------------ display helpers
@@ -546,7 +551,7 @@ $("btnPreview").onclick = () => {
     const m = ev.data;
     if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
     else if (m.type === "preview") {
-      PV = m; secPerMsample = m.secs / m.msamples;
+      PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none";
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
       if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
       $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw();
@@ -555,6 +560,17 @@ $("btnPreview").onclick = () => {
   pvWorker.postMessage({ type: "preview", id: 0, ov });
 };
 $("caseSel").ondblclick = () => $("btnPreview").click();
+$("caseSel").onchange = () => markStale();
+$("btnRestale").onclick = () => $("btnPreview").click();
+if (matchMedia("(pointer:coarse)").matches) $("zoomHint").textContent = "Swipe sideways across a plot to zoom. Full resets.";
+// the plotted case no longer matches the selected case / current parameters
+function markStale() {
+  if (!PV || !$("prevInfo")) return;
+  const cur = CASES[Number($("caseSel").value || 0)];
+  const stale = !cur || JSON.stringify(E.resolveParams(cur)) !== JSON.stringify(PV.p);
+  $("staleNote").style.display = stale ? "flex" : "none";
+}
+let autoPreviewed = false;
 $("zoomSeg").querySelectorAll("button").forEach((b) => b.onclick = () => {
   if (!PV) return; const T = PV.N / PV.fs;
   if (b.dataset.z === "full") view = { N: PV.N, t0: 0, t1: T };
@@ -648,7 +664,8 @@ window.addEventListener("resize", () => draw());
     $("readout").textContent = `t ${(t * 1e3).toFixed(4)} ms (${((t - PV.tf) * 1e6).toFixed(1)} µs after fault)\n` + ends.map(line).join("\n");
   };
   for (const cv of CANVASES) {
-    cv.addEventListener("pointerdown", (ev) => { if (PV && ev.pointerType === "mouse") drag = { cv, t: tAt(cv, ev.clientX), x: ev.clientX }; else if (PV) readout(cv, ev.clientX); });
+    cv.addEventListener("pointerdown", (ev) => { if (!PV) return; drag = { cv, t: tAt(cv, ev.clientX), x: ev.clientX }; readout(cv, ev.clientX); });
+    cv.addEventListener("pointercancel", () => { drag = null; draw(); });
     cv.addEventListener("pointermove", (ev) => {
       if (!PV) return;
       readout(cv, ev.clientX);

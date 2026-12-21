@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.3.1";
+const ENGINE_VERSION = "1.3.2";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -81,6 +81,37 @@ function resolveParams(ov) {
   p.comtrade_layout = p.comtrade_layout.toLowerCase();
   if (!["cfg_dat", "cff"].includes(p.comtrade_layout)) throw new Error("comtrade_layout must be cfg_dat or cff");
   if (p.comtrade_layout === "cff") p.comtrade_rev = 2013;
+  if (!(p.voltage_kv > 0)) throw new Error("System voltage must be > 0 (got " + p.voltage_kv + ")");
+  if (!(p.frequency_hz > 0)) throw new Error("Frequency must be > 0 (got " + p.frequency_hz + ")");
+  if (!(p.line_length_km > 0)) throw new Error("Line length must be > 0 (got " + p.line_length_km + ")");
+  if (!(p.local_mva > 0)) throw new Error("Local source MVA must be > 0 (got " + p.local_mva + ")");
+  if (!(p.remote_mva > 0)) throw new Error("Remote source MVA must be > 0 (got " + p.remote_mva + ")");
+  if (!(p.local_v_pu >= 0)) throw new Error("Local source voltage must be ≥ 0 (got " + p.local_v_pu + ")");
+  if (!(p.remote_v_pu >= 0)) throw new Error("Remote source voltage must be ≥ 0 (got " + p.remote_v_pu + ")");
+  if (!(p.local_xr >= 0)) throw new Error("Local X/R must be ≥ 0 (got " + p.local_xr + ")");
+  if (!(p.remote_xr >= 0)) throw new Error("Remote X/R must be ≥ 0 (got " + p.remote_xr + ")");
+  if (!(p.local_z0_z1 > 0)) throw new Error("Local Z0/Z1 must be > 0 (got " + p.local_z0_z1 + ")");
+  if (!(p.remote_z0_z1 > 0)) throw new Error("Remote Z0/Z1 must be > 0 (got " + p.remote_z0_z1 + ")");
+  if (!(p.x1_ohm_km > 0)) throw new Error("X1 must be > 0 (got " + p.x1_ohm_km + ")");
+  if (!(p.x0_ohm_km > 0)) throw new Error("X0 must be > 0 (got " + p.x0_ohm_km + ")");
+  if (!(p.r1_ohm_km >= 0)) throw new Error("R1 must be ≥ 0 (got " + p.r1_ohm_km + ")");
+  if (!(p.r0_ohm_km >= 0)) throw new Error("R0 must be ≥ 0 (got " + p.r0_ohm_km + ")");
+  if (!(p.b1_us_km > 0)) throw new Error("B1 must be > 0 (got " + p.b1_us_km + ")");
+  if (!(p.b0_us_km > 0)) throw new Error("B0 must be > 0 (got " + p.b0_us_km + ")");
+  if (!(p.g1_us_km >= 0)) throw new Error("G1 must be ≥ 0 (got " + p.g1_us_km + ")");
+  if (!(p.g0_us_km >= 0)) throw new Error("G0 must be ≥ 0 (got " + p.g0_us_km + ")");
+  if (!(p.fault_resistance >= 0)) throw new Error("Fault resistance must be ≥ 0 (got " + p.fault_resistance + ")");
+  if (!(p.duration_ms > 0)) throw new Error("Duration must be > 0 (got " + p.duration_ms + ")");
+  if (!(p.prefault_pct >= 0)) throw new Error("Prefault must be ≥ 0 (got " + p.prefault_pct + ")");
+  if (!(p.sampling_rate_hz >= 1000)) throw new Error("Sampling rate must be ≥ 1000 (got " + p.sampling_rate_hz + ")");
+  if (!(p.vt_primary > 0)) throw new Error("VT primary must be > 0 (got " + p.vt_primary + ")");
+  if (!(p.vt_secondary > 0)) throw new Error("VT secondary must be > 0 (got " + p.vt_secondary + ")");
+  if (!(p.ct_primary > 0)) throw new Error("CT primary must be > 0 (got " + p.ct_primary + ")");
+  if (!(p.ct_secondary > 0)) throw new Error("CT secondary must be > 0 (got " + p.ct_secondary + ")");
+  if (!(p.prefault_pct < 100)) throw new Error("Prefault must be below 100 % of the record");
+  if (!(p.fault_location_km >= 0 && p.fault_location_km <= p.line_length_km)) throw new Error(`Fault location must be between 0 and ${p.line_length_km} km (got ${p.fault_location_km})`);
+  if (!(p.b0m_us_km < p.b0_us_km)) throw new Error("B0M must be smaller than B0");
+  if (!(p.sampling_rate_hz <= 1e7)) throw new Error("Sampling rate must be at most 10 MHz");
   return p;
 }
 
