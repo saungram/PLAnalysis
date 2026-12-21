@@ -36,6 +36,8 @@ available as a Python command-line tool for scripted batch runs.
   current zero, one-shot auto-reclose with re-trip and lockout when the fault is still there. Every operation
   is listed in the waveform view and in the COMTRADE header file.
 * **Series compensation** at either or both line ends, with MOV protection.
+* **Line constants from tower geometry** (Carson / Deri complex depth, bundles, earth wires), for a
+  transposed line (gives the sequence data) or an untransposed line (full 6 × 6 modal model).
 * **Convenience**: example and named presets, share links, Monte Carlo sweeps, PNG or PDF case reports, and
   the phone share sheet for exports.
 * **Instrument transformers**: saturating CT, CVT, anti-alias filter, recorder decimation, ADC quantisation

@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.8.0";
+const ENGINE_VERSION = "1.9.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -40,11 +40,18 @@ const DEFAULTS = {
   vt_model: "ideal", cvt_ce_nf: 100.0, cvt_vint_kv: 20.0, cvt_burden_va: 200.0,
   aa_filter: "none", aa_fc_hz: 0.0, rec_decimate: 1,
   adc_bits: 0, adc_v_fs_pu: 2.0, adc_i_fs_pu: 40.0, noise_snr_db: 0.0, noise_seed: 1,
+  // v2: line constants from tower geometry (sequence data is used unless line_input says otherwise)
+  line_input: "sequence",
+  geo_phase_xy: "-7.5 38; -9.5 29; -7.5 20; 7.5 38; 9.5 29; 7.5 20", geo_ew_xy: "0 47",
+  geo_sag_m: 12.0, geo_bundle: 4, geo_bundle_spacing_m: 0.45,
+  geo_cond_diam_mm: 31.8, geo_cond_r_ohm_km: 0.068, geo_cond_gmr_ratio: 0.81,
+  geo_ew_diam_mm: 16.0, geo_ew_r_ohm_km: 0.36, geo_ew_gmr_ratio: 0.5, geo_ew_sag_m: 8.0, earth_rho_ohm_m: 100.0,
 };
 const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
   "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel",
   "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "cb_trip", "cb_poles", "ar_mode",
-  "sc_location", "sc_mov", "channels", "ct_model", "vt_model", "aa_filter"]);
+  "sc_location", "sc_mov", "channels", "ct_model", "vt_model", "aa_filter",
+  "line_input", "geo_phase_xy", "geo_ew_xy"]);
 
 const ALIASES = {
   source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
@@ -99,6 +106,8 @@ function resolveParams(ov) {
   p.comtrade_layout = p.comtrade_layout.toLowerCase();
   if (!["cfg_dat", "cff"].includes(p.comtrade_layout)) throw new Error("comtrade_layout must be cfg_dat or cff");
   if (p.comtrade_layout === "cff") p.comtrade_rev = 2013;
+  if (!["sequence", "geometry_transposed", "geometry_untransposed"].includes(p.line_input)) throw new Error("line_input must be sequence, geometry_transposed or geometry_untransposed");
+  if (p.line_input !== "sequence") applyGeometry(p);
   if (!(p.voltage_kv > 0)) throw new Error("System voltage must be > 0 (got " + p.voltage_kv + ")");
   if (!(p.frequency_hz > 0)) throw new Error("Frequency must be > 0 (got " + p.frequency_hz + ")");
   if (!(p.line_length_km > 0)) throw new Error("Line length must be > 0 (got " + p.line_length_km + ")");
@@ -217,6 +226,123 @@ function cinv3(Z) { // 3x3 complex inverse via solving with identity columns
   return [0, 1, 2].map((i) => [0, 1, 2].map((j) => cols[j][i]));
 }
 
+
+// ---------------------------------------------------------------- line constants from tower geometry
+// Carson's earth return through Deri's complex depth p = sqrt(ρ / (jωμ0)); bundles by their equivalent GMR
+// and radius; earth wires (continuously earthed) removed by Kron reduction. Results per km at the system frequency.
+function parseXY(txt, n) {
+  const pts = String(txt || "").split(/[;\n]+/).map((t) => t.trim()).filter(Boolean).map((t) => t.split(/[\s,]+/).map(Number));
+  if (pts.some((q) => q.length !== 2 || !q.every(isFinite))) throw new Error(`coordinates must be "x y" pairs separated by ";" (got "${txt}")`);
+  if (n !== undefined && pts.length !== n) throw new Error(`expected ${n} conductor positions (A1; B1; C1; A2; B2; C2), got ${pts.length}`);
+  return pts;
+}
+function cmatInv(A) { const n = A.length, cols = []; for (let j = 0; j < n; j++) cols.push(csolve(A, A.map((_, i) => [i === j ? 1 : 0, 0]))); return A.map((_, i) => cols.map((c) => c[i])); }
+function cmatMul(A, B) { return A.map((r) => B[0].map((_, j) => r.reduce((s, a, k) => C.add(s, C.mul(a, B[k][j])), [0, 0]))); }
+const clog = (z) => [Math.log(C.abs(z)), C.arg(z)];
+const csqrt = (z) => { const r = Math.sqrt(C.abs(z)), t = C.arg(z) / 2; return [r * Math.cos(t), r * Math.sin(t)]; };
+function lineConstants(p) {
+  const w = 2 * Math.PI * p.frequency_hz, mu0 = 4e-7 * Math.PI, eps0 = 8.854187817e-12;
+  const ph = parseXY(p.geo_phase_xy, 6), ew = parseXY(p.geo_ew_xy);
+  const n = Math.max(1, Math.round(p.geo_bundle));
+  const rc = p.geo_cond_diam_mm / 2000, A = n > 1 ? p.geo_bundle_spacing_m / (2 * Math.sin(Math.PI / n)) : 0;
+  const bund = (x) => (n > 1 ? Math.pow(n * x * Math.pow(A, n - 1), 1 / n) : x);
+  const cond = ph.map(([x, y]) => ({ x, h: y - 2 / 3 * p.geo_sag_m, gmr: bund(rc * p.geo_cond_gmr_ratio), r: bund(rc), R: p.geo_cond_r_ohm_km / n / 1000 }))
+    .concat(ew.map(([x, y]) => { const re = p.geo_ew_diam_mm / 2000; return { x, h: y - 2 / 3 * p.geo_ew_sag_m, gmr: re * p.geo_ew_gmr_ratio, r: re, R: p.geo_ew_r_ohm_km / 1000 }; }));
+  if (cond.some((c) => !(c.h > c.r))) throw new Error("every conductor must be above ground after sag");
+  for (let i = 0; i < cond.length; i++) for (let j = i + 1; j < cond.length; j++) if (Math.hypot(cond[i].x - cond[j].x, cond[i].h - cond[j].h) < 0.1) throw new Error("two conductors are at the same position");
+  const pd = csqrt(C.div([p.earth_rho_ohm_m, 0], [0, w * mu0]));       // complex depth (m)
+  const k = w * mu0 / (2 * Math.PI), m = cond.length;
+  const Z = [], P = [];
+  for (let i = 0; i < m; i++) {
+    Z.push([]); P.push([]);
+    for (let j = 0; j < m; j++) {
+      const a = cond[i], b = cond[j];
+      if (i === j) {
+        const lz = clog(C.div([2 * a.h + 2 * pd[0], 2 * pd[1]], [a.gmr, 0]));
+        Z[i].push([a.R - k * lz[1], k * lz[0]]);
+        P[i].push(Math.log(2 * a.h / a.r) / (2 * Math.PI * eps0));
+      } else {
+        const dx = a.x - b.x, hh = [a.h + b.h + 2 * pd[0], 2 * pd[1]];
+        const D2 = C.add(C.mul(hh, hh), [dx * dx, 0]), d = Math.hypot(dx, a.h - b.h);
+        const lz = clog(C.div(csqrt(D2), [d, 0]));
+        Z[i].push([-k * lz[1], k * lz[0]]);
+        P[i].push(Math.log(Math.hypot(dx, a.h + b.h) / d) / (2 * Math.PI * eps0));
+      }
+    }
+  }
+  // Kron reduction of the earth wires
+  let Zr = Z.slice(0, 6).map((r) => r.slice(0, 6)), Pr = P.slice(0, 6).map((r) => r.slice(0, 6));
+  if (m > 6) {
+    const Zpe = Z.slice(0, 6).map((r) => r.slice(6)), Zee = Z.slice(6).map((r) => r.slice(6)), Zep = Z.slice(6).map((r) => r.slice(0, 6));
+    const X = cmatMul(cmatMul(Zpe, cmatInv(Zee)), Zep);
+    Zr = Zr.map((r, i) => r.map((z, j) => C.sub(z, X[i][j])));
+    const Pe = rinv(P.slice(6).map((r) => r.slice(6)));
+    Pr = Pr.map((r, i) => r.map((x, j) => { let s2 = 0; for (let a = 6; a < m; a++) for (let b = 6; b < m; b++) s2 += P[i][a] * Pe[a - 6][b - 6] * P[b][j]; return x - s2; }));
+  }
+  // per km
+  const Zkm = Zr.map((r) => r.map((z) => [z[0] * 1000, z[1] * 1000])), Pkm = Pr.map((r) => r.map((x) => x / 1000));
+  const Ckm = rinv(Pkm);                                                   // F/km
+  return { Z: Zkm, P: Pkm, C: Ckm, w };
+}
+// sequence data of the (ideally transposed) double-circuit line
+function geometrySequence(LC) {
+  const avg = (f) => { let s0 = [0, 0], n = 0; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if (f(i, j)) { s0 = C.add(s0, LC.Z[i][j]); n++; } return [s0[0] / n, s0[1] / n]; };
+  const avgC = (f) => { let s0 = 0, n = 0; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if (f(i, j)) { s0 += LC.C[i][j]; n++; } return s0 / n; };
+  const same = (i, j) => Math.floor(i / 3) === Math.floor(j / 3);
+  const Zs = avg((i, j) => i === j), Zm = avg((i, j) => i !== j && same(i, j)), Zmm = avg((i, j) => !same(i, j));
+  const Cs = avgC((i, j) => i === j), Cm = avgC((i, j) => i !== j && same(i, j)), Cmm = avgC((i, j) => !same(i, j));
+  const w = LC.w, Z1 = C.sub(Zs, Zm), Z0 = C.add(Zs, [2 * Zm[0], 2 * Zm[1]]), Z0M = [3 * Zmm[0], 3 * Zmm[1]];
+  return { r1: Z1[0], x1: Z1[1], r0: Z0[0], x0: Z0[1], r0m: Z0M[0], x0m: Z0M[1],
+    b1: w * (Cs - Cm) * 1e6, b0: w * (Cs + 2 * Cm) * 1e6, b0m: -3 * w * Cmm * 1e6 };
+}
+function applyGeometry(p) {
+  for (const k of ["geo_sag_m", "geo_ew_sag_m"]) if (!(p[k] >= 0)) throw new Error(`${k} must be ≥ 0`);
+  for (const k of ["geo_bundle", "geo_cond_diam_mm", "geo_cond_r_ohm_km", "geo_cond_gmr_ratio", "geo_ew_diam_mm", "geo_ew_r_ohm_km", "geo_ew_gmr_ratio", "earth_rho_ohm_m"])
+    if (!(p[k] > 0)) throw new Error(`${k} must be > 0`);
+  if (p.geo_bundle > 1 && !(p.geo_bundle_spacing_m > p.geo_cond_diam_mm / 1000)) throw new Error("bundle spacing must be larger than the conductor diameter");
+  const sq = geometrySequence(lineConstants(p)), r6 = (x) => Number(x.toPrecision(6));
+  p.r1_ohm_km = r6(sq.r1); p.x1_ohm_km = r6(sq.x1); p.r0_ohm_km = r6(sq.r0); p.x0_ohm_km = r6(sq.x0);
+  p.r0m_ohm_km = r6(sq.r0m); p.x0m_ohm_km = r6(sq.x0m); p.b1_us_km = r6(sq.b1); p.b0_us_km = r6(sq.b0); p.b0m_us_km = r6(sq.b0m);
+}
+// untransposed line: modal decoupling of the full 6×6 matrices. With L x = λ P x and Xᵀ P X = I (generalised
+// symmetric eigenproblem), T = X decouples it exactly for a lossless line: ṽ = Tᵀ v, i = T ĩ, modal L = λ, modal C = 1.
+// Losses are taken as diag(Tᵀ R T) (the usual constant-parameter approximation).
+function symEig(A) { // Jacobi, returns { val, vec (columns) }
+  const n = A.length, a = A.map((r) => r.slice()), V = a.map((r, i) => r.map((_, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] * a[i][j];
+    if (off < 1e-30 * a.reduce((s2, r, i) => s2 + r[i] * r[i], 0)) break;
+    for (let pp = 0; pp < n; pp++) for (let q = pp + 1; q < n; q++) {
+      if (Math.abs(a[pp][q]) < 1e-300) continue;
+      const th = (a[q][q] - a[pp][pp]) / (2 * a[pp][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), sn = t * c;
+      for (let k2 = 0; k2 < n; k2++) { const x = a[k2][pp], y = a[k2][q]; a[k2][pp] = c * x - sn * y; a[k2][q] = sn * x + c * y; }
+      for (let k2 = 0; k2 < n; k2++) { const x = a[pp][k2], y = a[q][k2]; a[pp][k2] = c * x - sn * y; a[q][k2] = sn * x + c * y; }
+      for (let k2 = 0; k2 < n; k2++) { const x = V[k2][pp], y = V[k2][q]; V[k2][pp] = c * x - sn * y; V[k2][q] = sn * x + c * y; }
+    }
+  }
+  return { val: a.map((r, i) => r[i]), vec: V };
+}
+function geometryLineModel(p) {
+  const LC = lineConstants(p), w = LC.w;
+  const R = LC.Z.map((r) => r.map((z) => z[0])), L = LC.Z.map((r) => r.map((z) => z[1] / w));
+  const Ls = L.map((r, i) => r.map((x, j) => (x + L[j][i]) / 2)), Ps = LC.P.map((r, i) => r.map((x, j) => (x + LC.P[j][i]) / 2));
+  const eP = symEig(Ps), Pmh = Ps.map((_, i) => Ps.map((__, j) => { let s2 = 0; for (let k2 = 0; k2 < 6; k2++) s2 += eP.vec[i][k2] * eP.vec[j][k2] / Math.sqrt(eP.val[k2]); return s2; }));
+  const mm = (A, B) => A.map((r) => B[0].map((_, j) => r.reduce((s2, a, k2) => s2 + a * B[k2][j], 0)));
+  const eM = symEig(mm(mm(Pmh, Ls), Pmh));
+  let X = mm(Pmh, eM.vec);
+  // order modes from slowest (largest λ, ground-like) to fastest; sign so that the largest entry is positive
+  const ord = eM.val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+  X = X.map((r) => ord.map((q) => r[q]));
+  for (let q = 0; q < 6; q++) { let big = 0; for (let i = 0; i < 6; i++) if (Math.abs(X[i][q]) > Math.abs(big)) big = X[i][q]; if (big < 0) for (let i = 0; i < 6; i++) X[i][q] = -X[i][q]; }
+  const lam = ord.map((q) => eM.val[q]);
+  const r = [0, 1, 2, 3, 4, 5].map((q) => { let s2 = 0; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) s2 += X[i][q] * R[i][j] * X[j][q]; return Math.max(0, s2); });
+  const tand = p.b1_us_km > 0 ? p.g1_us_km / p.b1_us_km : 0;
+  // display scale: |voltage mode vector| / |current mode vector|, so Zc, r and g read in ohms and siemens per km
+  const PX = mm(Ps, X), scale = [0, 1, 2, 3, 4, 5].map((q) => Math.hypot(...PX.map((rw) => rw[q])) / Math.hypot(...X.map((rw) => rw[q])));
+  return { T: X, r, L: lam, C: [1, 1, 1, 1, 1, 1], g: lam.map(() => tand * w), allModes: true, aerial: 5, scale,
+    names: ["Ground (untransposed)", "Inter-circuit (untransposed)", "Aerial 1", "Aerial 2", "Aerial 3", "Aerial 4"] };
+}
+
 // ---------------------------------------------------------------- line model
 function modalT() {
   const s2 = Math.sqrt(2), s6 = Math.sqrt(6);
@@ -302,7 +428,7 @@ function faultY(ftype, rf) {
 // Returns the modal transform T (phase = T · modal, for currents; modal = Tᵀ · phase, for voltages)
 // and per-km modal r, L, C, g. Sequence data gives the exact transform of a transposed double circuit.
 function lineModel(p) {
-  if (p.line_input && p.line_input !== "sequence" && typeof geometryLineModel === "function") return geometryLineModel(p);
+  if (p.line_input === "geometry_untransposed") return geometryLineModel(p);
   const mp = modeParams(p);
   return { T: modalT(), r: mp.r, L: mp.L, C: mp.C, g: modeConductance(p),
     names: ["Common ground", "Inter-circuit", "Aerial", "Aerial", "Aerial", "Aerial"], aerial: 2 };
@@ -480,7 +606,8 @@ function steadyState(p) {
   LM.names.forEach((name, q) => {
     if (LM.T === undefined) return;
     const key = name; if (name === "Aerial" && seen.has(key) && !LM.allModes) return; seen.add(key);
-    modes.push({ name, v_kms: 1 / Math.sqrt(LM.L[q] * LM.C[q]), Zc: Math.sqrt(LM.L[q] / LM.C[q]), r: LM.r[q], g: LM.g[q] });
+    const sc = LM.scale ? LM.scale[q] : 1;
+    modes.push({ name, v_kms: 1 / Math.sqrt(LM.L[q] * LM.C[q]), Zc: Math.sqrt(LM.L[q] / LM.C[q]) * sc, r: LM.r[q] * sc, g: LM.g[q] / sc });
   });
   const post = phasorSolve(net, true, 0);
   return { pre: one(phasorSolve(net, false, 0)), post: one(post), modes, endFault: net.endFault };
@@ -1225,6 +1352,6 @@ function buildCases(base, sweep, mode, opts) {
 
 const DCLineEngine = { ENGINE_VERSION, DEFAULTS, ALIASES, SCENARIOS, SCEN_SHORT, FAULT_TYPES, resolveParams,
   simulate, steadyState, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
-  CHANNEL_INFO, selectedChannels, channelData };
+  CHANNEL_INFO, selectedChannels, channelData, lineConstants, geometrySequence, lineModel };
 if (typeof module !== "undefined" && module.exports) module.exports = DCLineEngine;
 if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;

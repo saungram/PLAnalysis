@@ -156,7 +156,7 @@ const anOpt = () => ({
 function anDefaults() {
   if (!BASEP) return;
   try {
-    const ss = E.steadyState(BASEP); const vA = ss.modes.find((m) => m.name === "Aerial").v_kms;
+    const ss = E.steadyState(BASEP); const ae = ss.modes.filter((m) => m.name.startsWith("Aerial")), vA = ae.reduce((a, m) => a + m.v_kms, 0) / ae.length;
     if (!$("anV").dataset.user) $("anV").value = Math.round(vA);
     if (!$("anWin").dataset.user) $("anWin").value = Math.round(Math.max(300, 1.6 * 2 * BASEP.line_length_km / vA * 1e6) / 50) * 50;
   } catch (e) { /* params invalid; leave as is */ }

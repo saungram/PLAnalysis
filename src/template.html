@@ -103,6 +103,7 @@ button:hover{background:var(--hover)}
 button.primary{background:var(--btn);border-color:var(--btn);color:var(--btn-ink);font-weight:600}
 button.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}
 button:disabled{opacity:.4;cursor:default}
+.in input:disabled{color:var(--muted)}
 button:disabled:hover{background:var(--panel)} button.primary:disabled:hover{background:var(--btn)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--panel)}
 .seg button{border:0;border-radius:0;border-right:1px solid var(--line);background:transparent;color:var(--muted);padding:4px 11px;min-height:28px}
@@ -495,6 +496,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With the .cfg + .dat layout, the app writes upper-case <code>.CFG/.DAT</code>, or downloads a ZIP if that is blocked too. The .cff layout is not affected.</li>
       <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>--config settings.json</code>).</li>
     </ul>
+    <h4>Line from tower geometry</h4>
+    <p>Set <b>Line data from</b> to tower geometry and fill in the <b>Tower geometry</b> group: x (horizontal) and y (height at the tower) for A1, B1, C1, A2, B2, C2 and the earth wires, separated by semicolons. The average height is the tower height minus 2/3 of the sag. For a transposed line the app derives the sequence data and shows it in the Line group. For an untransposed line it builds a full six-mode model, so the phases are unbalanced. Leakage then follows G1/B1.</p>
     <h4>Presets, links and reports</h4>
     <p>The <b>Presets</b> list under the parameters has example cases and your own saved presets (kept in this browser). <b>Share link</b> copies a link that opens the app with the same settings. <b>PNG report</b> and <b>PDF</b> on the Waveforms tab save the case summary, the diagram, the waveforms and the TW lattice. The <b>Monte Carlo</b> sweep mode draws a set number of random cases: numeric lists are read as ranges.</p>
     <h4>Instrument transformers</h4>

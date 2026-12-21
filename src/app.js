@@ -48,13 +48,23 @@ const PANEL = [
     ["remote_xr", "X/R", ""]], (p) => `${p.remote_mva} MVA, X/R ${p.remote_xr}`],
   ["Line", false, [
     ["line_length_km", "Length", "km"], null,
+    ["line_input", "Line data from", "", [["sequence", "Sequence data (below)"], ["geometry_transposed", "Tower geometry, transposed"], ["geometry_untransposed", "Tower geometry, untransposed"]]],
     ["r1_ohm_km", "R1", "Ω/km"], ["x1_ohm_km", "X1", "Ω/km"],
     ["r0_ohm_km", "R0", "Ω/km"], ["x0_ohm_km", "X0", "Ω/km"],
     ["r0m_ohm_km", "R0M (mutual)", "Ω/km"], ["x0m_ohm_km", "X0M (mutual)", "Ω/km"],
     ["b1_us_km", "B1 (C1)", "µS/km"], ["b0_us_km", "B0 (C0)", "µS/km"],
     ["b0m_us_km", "B0M (inter-circuit)", "µS/km"], null,
     ["g1_us_km", "G1 (leakage)", "µS/km"], ["g0_us_km", "G0 (leakage)", "µS/km"],
-    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km`],
+    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km${p.line_input === "sequence" ? "" : ", from geometry"}`],
+  ["Tower geometry", false, [
+    ["geo_phase_xy", "Phase positions x y (m): A1; B1; C1; A2; B2; C2", ""], ["geo_ew_xy", "Earth wires x y (m), empty for none", ""],
+    ["geo_sag_m", "Phase conductor sag", "m"], ["geo_ew_sag_m", "Earth wire sag", "m"],
+    ["geo_bundle", "Sub-conductors per bundle", ""], ["geo_bundle_spacing_m", "Bundle spacing", "m"],
+    ["geo_cond_diam_mm", "Conductor diameter", "mm"], ["geo_cond_r_ohm_km", "Conductor AC resistance", "Ω/km"],
+    ["geo_cond_gmr_ratio", "Conductor GMR / radius", ""], ["earth_rho_ohm_m", "Earth resistivity", "Ω·m"],
+    ["geo_ew_diam_mm", "Earth wire diameter", "mm"], ["geo_ew_r_ohm_km", "Earth wire resistance", "Ω/km"],
+    ["geo_ew_gmr_ratio", "Earth wire GMR / radius", ""]],
+    (p) => (p.line_input === "sequence" ? "not used" : `${p.geo_bundle}-bundle, ρ ${p.earth_rho_ohm_m} Ω·m`)],
   ["Base case", true, [
     ["fault_type", "Fault type", "", E.FAULT_TYPES],
     ["fault_resistance", "Fault resistance", "Ω"],
@@ -112,7 +122,7 @@ const PANEL = [
     ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
     (p) => { const t = []; if (p.ct_model !== "ideal") t.push("CT sat"); if (p.vt_model !== "ideal") t.push("CVT"); if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
 ];
-const FULL = new Set(["channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
+const FULL = new Set(["geo_phase_xy", "geo_ew_xy", "line_input", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
@@ -147,7 +157,7 @@ function buildPanel() {
         el = document.createElement("select");
         for (const o of opts) { const op = document.createElement("option"); if (Array.isArray(o)) { op.value = o[0]; op.textContent = o[1]; } else { op.value = op.textContent = o; } el.appendChild(op); }
         el.addEventListener("change", onChange);
-      } else if (key === "station_name") { el = document.createElement("input"); el.type = "text"; el.spellcheck = false; }
+      } else if (key === "station_name" || key === "geo_phase_xy" || key === "geo_ew_xy") { el = document.createElement("input"); el.type = "text"; el.spellcheck = false; }
       else { el = document.createElement("input"); el.type = "number"; el.step = "any"; }
       el.id = "p_" + key; el.dataset.key = key;
       if (el.tagName !== "DIV") el.addEventListener("input", onChange);
@@ -324,6 +334,14 @@ function onChange() {
   let cases = [];
   let perr = a.errs.slice();
   try { BASEP = a.errs.length ? null : E.resolveParams(a.base); } catch (e) { BASEP = null; errs.push(e.message); perr.push(e.message); }
+  // line data from geometry: show the derived sequence values in the (locked) sequence fields
+  const geo = a.base.line_input && a.base.line_input !== "sequence"; let restored = false;
+  for (const k of ["r1_ohm_km", "x1_ohm_km", "r0_ohm_km", "x0_ohm_km", "r0m_ohm_km", "x0m_ohm_km", "b1_us_km", "b0_us_km", "b0m_us_km"]) {
+    const el = $("p_" + k); if (!el) continue;
+    if (geo) { if (!el.disabled) { el.dataset.user = el.value; el.disabled = true; } if (BASEP) el.value = String(BASEP[k]); }
+    else if (el.disabled) { el.disabled = false; if (el.dataset.user !== undefined) el.value = el.dataset.user; delete el.dataset.user; restored = true; }
+  }
+  if (restored) return onChange();
   $("paramErr").textContent = perr.join(" · "); $("paramErr").style.display = perr.length ? "block" : "none";
   $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
   if (!errs.length) {
@@ -481,7 +499,7 @@ function renderNetwork() {
   }
   // line data
   s += `<text class="val" x="500" y="${L2y + 58}" text-anchor="middle">${Ll} km   Z1 ${cplx(p.r1_ohm_km, p.x1_ohm_km)}   Z0 ${cplx(p.r0_ohm_km, p.x0_ohm_km)} Ω/km   B1 ${p.b1_us_km}   B0 ${p.b0_us_km} µS/km</text>`;
-  s += `<text class="lbl" x="500" y="${L2y + 74}" text-anchor="middle">G1 ${p.g1_us_km}   G0 ${p.g0_us_km}   G0M ${p.g0m_us_km} µS/km</text>`;
+  s += `<text class="lbl" x="500" y="${L2y + 74}" text-anchor="middle">G1 ${p.g1_us_km}   G0 ${p.g0_us_km}   G0M ${p.g0m_us_km} µS/km${p.line_input === "sequence" ? "" : p.line_input === "geometry_transposed" ? "   ·   from tower geometry, transposed" : "   ·   from tower geometry, untransposed (sequence values are averages)"}</text>`;
   $("sld").innerHTML = s;
   $("sldSub").textContent = `${p.voltage_kv} kV, ${p.frequency_hz} Hz, ${p.phase_sequence}. Updates as you edit.`;
   renderPhasors();

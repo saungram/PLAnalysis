@@ -3,6 +3,18 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.9.0] - 2026-12-21
+
+### Added
+- **Line constants from tower geometry**: phase and earth-wire positions, sag, bundles, conductor and
+  earth-wire data and earth resistivity. Earth return uses Carson's integral through Deri's complex depth,
+  bundles their equivalent GMR and radius, and earth wires are removed by Kron reduction.
+  - *Transposed*: the geometry gives the sequence data (R1, X1, R0, X0, R0M, X0M, B1, B0, B0M), which the
+    panel shows and the model uses as before.
+  - *Untransposed*: the full 6 × 6 matrices are decoupled exactly into six modes (generalised eigenproblem
+    of L and the potential coefficients), so the unbalance of an untransposed line appears in the steady
+    state and in the travelling waves. The modes table lists the six modal speeds and surge impedances.
+
 ## [1.8.0] - 2026-12-21
 
 ### Added
