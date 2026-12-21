@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Line Analysis Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%234d8dff'/><stop offset='1' stop-color='%237c4dff'/></linearGradient></defs><rect width='24' height='24' rx='5' fill='url(%23g)'/><path d='M3 8.5h18M3 15.5h18' stroke='white' stroke-width='2' stroke-linecap='round'/><path d='M13.6 2.5 9.8 10h3.1l-2.2 6.8 5.2-8.6h-3.2l2.4-5.7z' fill='%23ffd166'/></svg>">
+<meta name="description" content="Parallel Line Analysis Studio: double-circuit line fault transients and COMTRADE export with parameter sweeps.">
+<script>try{const t=localStorage.getItem("dcl-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+:root{
+  --font: "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --mono: "Cascadia Mono",Consolas,Menlo,monospace;
+  --r:10px;
+}
+:root[data-theme=dark]{
+  --bg:#0b0f15; --bg2:#0f141c; --panel:#141a23; --panel2:#18202b; --line:#253041; --line2:#1d2633;
+  --ink:#e6edf5; --ink2:#c3cedb; --muted:#8392a6; --faint:#5b687a;
+  --accent:#4d8dff; --accent2:#2f6fe0; --accent-soft:rgba(77,141,255,.14); --accent-ink:#fff;
+  --warn:#f0a83c; --warn-soft:rgba(240,168,60,.14); --err:#ff6b6b; --ok:#3ccf8e; --fault:#ff5a4f;
+  --pa:#ff6b5e; --pb:#f2c14e; --pc:#5aa9ff; --pn:#e6edf5; --pn2:#7f8ea3;
+  --grid:#1c2532; --plotbg:#10161f; --shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.25);
+  --input:#0f141c; --input-line:#2a3647; --log:#070a0f;
+}
+:root[data-theme=light]{
+  --bg:#eef1f5; --bg2:#e7ebf1; --panel:#ffffff; --panel2:#f7f9fc; --line:#dbe1e9; --line2:#e9edf2;
+  --ink:#16202c; --ink2:#2d3a4a; --muted:#5f6d7f; --faint:#9aa6b5;
+  --accent:#1f5fbf; --accent2:#184f9f; --accent-soft:rgba(31,95,191,.10); --accent-ink:#fff;
+  --warn:#b25e00; --warn-soft:#fff3e0; --err:#c0322b; --ok:#0b7a4b; --fault:#d92d20;
+  --pa:#d0392b; --pb:#c08a00; --pc:#1f66c4; --pn:#16202c; --pn2:#8a94a3;
+  --grid:#edf0f4; --plotbg:#ffffff; --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 18px rgba(16,24,40,.06);
+  --input:#ffffff; --input-line:#c8d0db; --log:#0f172a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13px}
+::selection{background:var(--accent-soft)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,var(--panel),var(--bg2));border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#4d8dff,#7c4dff);display:grid;place-items:center;box-shadow:0 4px 14px rgba(77,141,255,.35)}
+.icon-btn.sq{width:34px;height:34px;padding:0;justify-content:center}
+dialog#help{max-width:860px;width:92vw;max-height:86vh;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;box-shadow:0 24px 64px rgba(0,0,0,.45)}
+dialog#help::backdrop{background:rgba(5,8,12,.55);backdrop-filter:blur(2px)}
+dialog#help .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--panel)}
+dialog#help .hd h3{margin:0;font-size:15px}
+dialog#help .bd{padding:6px 20px 18px;overflow:auto;max-height:calc(86vh - 60px);line-height:1.6;font-size:13px;color:var(--ink2)}
+dialog#help h4{margin:16px 0 4px;font-size:13px;color:var(--ink)}
+dialog#help code{background:var(--panel2);border:1px solid var(--line2);padding:0 4px;border-radius:4px}
+dialog#help a{color:var(--accent)}
+dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:12px}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.ver{color:var(--faint);font-size:11px}
+.icon-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink2);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+.icon-btn:hover{border-color:var(--accent)}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+.col-left{position:sticky;top:66px;max-height:calc(100vh - 82px);overflow:auto;padding-right:4px;scrollbar-width:thin}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;box-shadow:var(--shadow)}
+.card>h2{font-size:13px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:10px;font-weight:620;flex-wrap:wrap}
+.card>.body{padding:12px 14px}
+details.card>summary{list-style:none;cursor:pointer;font-weight:620;padding:9px 14px;font-size:12.5px;display:flex;align-items:center;gap:8px;user-select:none;color:var(--ink2)}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary .chev{transition:transform .15s;color:var(--faint)}
+details.card[open]>summary .chev{transform:rotate(90deg)}
+details.card[open]>summary{border-bottom:1px solid var(--line2)}
+details.card>summary .sumv{margin-left:auto;font-weight:400;color:var(--faint);font-size:11.5px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.grid .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+label.f .u{color:var(--faint)}
+input[type=number],input[type=text],select,textarea{font:inherit;color:var(--ink);border:1px solid var(--input-line);border-radius:6px;padding:5px 7px;background:var(--input);width:100%}
+select option{background:var(--panel);color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+input.bad{border-color:var(--err)}
+.hint2{font-size:10.5px;color:var(--faint)}
+button{font:inherit;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{background:var(--accent2)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)} .small{font-size:11.5px}
+.tabs{display:flex;gap:4px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:4px;box-shadow:var(--shadow)}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:8px 16px;border-radius:7px;font-weight:600;display:flex;align-items:center;gap:8px}
+.tabs button.on{background:var(--accent-soft);color:var(--accent)}
+.tabs .cnt{font-size:11px;background:var(--line);color:var(--ink2);border-radius:10px;padding:0 7px;font-weight:500}
+.tab{display:none} .tab.on{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line);background:transparent;color:var(--muted);padding:5px 11px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+table.sw{width:100%;border-collapse:collapse}
+table.sw td{padding:7px 4px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.sw td:first-child{width:26px}
+table.sw td.lbl{width:190px;font-weight:600;color:var(--ink2)}
+table.sw td.hint{color:var(--faint);font-size:11px;width:160px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chips label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--panel2);cursor:pointer;font-size:12px;color:var(--ink2)}
+.chips label.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.chips input{margin:0}
+input[type=checkbox]{accent-color:var(--accent)}
+.links a{color:var(--accent);text-decoration:none;margin-right:8px;font-size:11.5px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 12px}
+.kpi .k{font-size:11px;color:var(--muted)} .kpi .v{font-size:17px;font-weight:650;margin-top:2px}
+.plots canvas{display:block;width:100%;height:200px;border:1px solid var(--line2);border-radius:8px;margin-bottom:8px;background:var(--plotbg);cursor:crosshair}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.progress{height:8px;background:var(--line);border-radius:5px;overflow:hidden;flex:1;min-width:160px}
+.progress>div{height:100%;background:linear-gradient(90deg,var(--accent),#7c4dff);width:0%;transition:width .15s}
+#log{font-family:var(--mono);font-size:11.5px;background:var(--log);color:#cfd9e8;border:1px solid var(--line2);border-radius:8px;padding:9px;height:180px;overflow:auto;white-space:pre-wrap;margin-top:10px}
+#log .e{color:#ff9b91} #log .ok{color:#7ee2b0}
+.msg-err{color:var(--err);font-size:12px;margin-top:6px}
+.readout{font-family:var(--mono);font-size:11px;color:var(--muted);min-height:16px}
+.note{font-size:12px;color:var(--muted);line-height:1.55}
+.note code{background:var(--panel2);border:1px solid var(--line2);padding:0 4px;border-radius:4px;color:var(--ink2)}
+.note b{color:var(--ink2)}
+#sld{width:100%;height:auto;display:block}
+#sld text{font-family:var(--font)}
+#sld .w{stroke:var(--ink2);stroke-width:2;fill:none}
+#sld .bus{stroke:var(--ink);stroke-width:6;stroke-linecap:round}
+#sld .lbl{fill:var(--muted);font-size:12px}
+#sld .ttl{fill:var(--ink);font-size:13px;font-weight:650}
+#sld .val{fill:var(--ink2);font-size:12px}
+#sld .acc{fill:var(--accent);font-size:12px;font-weight:600}
+#sld .flt{fill:var(--fault);font-size:12.5px;font-weight:650}
+#sld .cb{stroke:var(--ink2);stroke-width:1.6}
+#sld .cb.closed{fill:var(--ink2)} #sld .cb.open{fill:var(--panel)}
+#sld .ct{stroke:var(--accent);stroke-width:1.8;fill:none}
+#sld .sig{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+#sld .relay{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4}
+#sld .src{fill:var(--panel2);stroke:var(--ink2);stroke-width:2}
+#sld .zbox{fill:var(--panel2);stroke:var(--ink2);stroke-width:1.5}
+#sld .dim{opacity:.45}
+#sld .dash{stroke-dasharray:7 6}
+#sld .bolt{fill:var(--fault)}
+#sld .earth{stroke:var(--ink2);stroke-width:1.8}
+#sld .coup{stroke:var(--warn);stroke-width:1.4;fill:none;stroke-dasharray:3 3}
+#sld .coupt{fill:var(--warn);font-size:11.5px}
+#sld .pill{fill:var(--panel2);stroke:var(--line)}
+.ph-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ph{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px}
+.ph .t{font-size:11.5px;font-weight:600;color:var(--ink2);padding:2px 4px}
+.ph svg{width:100%;height:auto;display:block}
+.ph svg .ring{stroke:var(--grid);fill:none} .ph svg .ax{stroke:var(--line)}
+.ph svg text{font-size:10px;fill:var(--muted);font-family:var(--font)}
+table.vi{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+table.vi th,table.vi td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.vi th{color:var(--muted);font-weight:600;font-size:11.5px}
+table.vi td:first-child,table.vi th:first-child{text-align:left}
+table.vi tr.grp td{color:var(--faint);font-size:11px;text-align:left;padding-top:10px;border-bottom:0}
+table.vi .q{font-weight:650}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.warnbox{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12px;display:none}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media (max-width:1250px){.two{grid-template-columns:1fr}.ph-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M2.5 8.5h19M2.5 15.5h19" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="8.5" r="1.6" fill="#fff"/><circle cx="19" cy="8.5" r="1.6" fill="#fff"/><circle cx="5" cy="15.5" r="1.6" fill="#fff"/><circle cx="19" cy="15.5" r="1.6" fill="#fff"/><path d="M13.6 2.5 9.8 10h3.1l-2.2 6.8 5.2-8.6h-3.2l2.4-5.7z" fill="#ffd166" stroke="#14213d" stroke-width=".6" stroke-linejoin="round"/></svg></div>
+  <div><h1>Parallel Line Analysis Studio</h1><div class="sub">Double-circuit line fault transients → COMTRADE · up to 2 MHz · parameter sweeps</div></div>
+  <div class="hdr-right"><span class="ver" id="ver"></span>
+    <button class="icon-btn sq" id="helpBtn" title="Help" aria-label="Help"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.1"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg></button>
+    <button class="icon-btn sq" id="themeBtn" title="Switch theme" aria-label="Switch theme"></button></div>
+</header>
+<main>
+<div class="col-left" id="params"></div>
+
+<div class="col-right">
+  <nav class="tabs" id="tabs">
+    <button data-t="net" class="on">Network &amp; steady state</button>
+    <button data-t="sweep">Sweep &amp; export <span class="cnt" id="tabCnt">1</span></button>
+    <button data-t="wave">Waveforms</button>
+  </nav>
+
+  <section class="tab on" id="tab-net">
+    <section class="card">
+      <h2>Power system <span class="muted small" style="font-weight:400">Base case. The diagram updates as you edit parameters.</span></h2>
+      <div class="body"><svg id="sld" viewBox="0 0 1000 380" role="img" aria-label="Single-line diagram"></svg></div>
+    </section>
+    <section class="card">
+      <h2>Steady-state phasors (system frequency, RMS)
+        <span style="margin-left:auto" class="seg" id="ssEndSeg"><button data-e="local" class="on">Local end</button><button data-e="remote">Remote end</button></span>
+      </h2>
+      <div class="body">
+        <div class="ph-wrap" id="phWrap"></div>
+        <div class="two">
+          <table class="vi" id="viTable"></table>
+          <div>
+            <table class="vi" id="modeTable"></table>
+            <div class="warnbox" id="ssWarn"></div>
+            <p class="note" style="margin-top:10px">Angles are referenced to the local source phase-A EMF (0°). Currents flow from the bus into the line.
+              “Fault” is the sustained fault steady state, which the waveform settles to after the transient.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="tab" id="tab-sweep">
+    <section class="card">
+      <h2>Sweep conditions <span class="muted small" style="font-weight:400">Tick a condition to sweep it. Unticked conditions use the base case.</span></h2>
+      <div class="body">
+        <table class="sw" id="sweepTable"></table>
+        <div class="row" style="margin-top:10px">
+          <span class="muted">Combine</span>
+          <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One condition at a time</button></span>
+          <details style="margin-left:auto"><summary class="small muted" style="cursor:pointer">Extra sweep parameters (JSON)</summary>
+            <textarea id="extraSweep" rows="3" style="width:420px;margin-top:6px" placeholder='{"local_xr":[5,10,20], "remote_angle_deg":[-30,-15]}'></textarea>
+            <div class="note">Sweep any other parameter, given as name: list of values.</div>
+          </details>
+        </div>
+        <div class="kpis" id="stat"></div>
+        <div id="sweepErr" class="msg-err"></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Export COMTRADE</h2>
+      <div class="body">
+        <div class="row">
+          <button id="btnFolder">📁 Choose output folder…</button>
+          <span id="folderName" class="muted"></span>
+          <span class="muted">or</span>
+          <label class="row" style="gap:5px"><input type="checkbox" id="useZip"> Download a ZIP instead</label>
+          <button class="primary" id="btnRun" style="margin-left:auto">Run sweep and export</button>
+          <button id="btnCancel" disabled>Cancel</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div class="progress"><div id="bar"></div></div>
+          <span id="progTxt" class="muted small" style="min-width:230px"></span>
+        </div>
+        <div id="log"></div>
+        <p class="note">Each case gives a <code>.cfg</code>/<code>.dat</code> pair per recorded end, named like
+          <code>C00001_AG_60deg_Rf0_PIS_5000MVA_30km_L.cfg/.dat</code> (or one <code>.cff</code>). The channels are VA VB VC, IA IB IC and either <b>INp</b> (parallel line) or <b>IN</b> (faulted line), as chosen under Recording.
+          <code>index.csv</code> lists every case. <code>settings.json</code> also works with the Python tool (<code>--config</code>).</p>
+      </div>
+    </section>
+  </section>
+
+  <section class="tab" id="tab-wave">
+    <section class="card">
+      <h2>Waveform preview
+        <span style="margin-left:auto;font-weight:400" class="row">
+          <select id="caseSel" style="width:360px"></select>
+          <span class="seg" id="endSeg"><button data-e="local" class="on">Local end</button><button data-e="remote">Remote end</button></span>
+          <button class="primary" id="btnPreview">Simulate and plot</button>
+        </span>
+      </h2>
+      <div class="body">
+        <div class="row" style="margin-bottom:8px">
+          <span class="seg" id="zoomSeg"><button data-z="full">Full record</button><button data-z="fault">Fault ±10 ms</button><button data-z="tw">First 1 ms after fault</button></span>
+          <span class="muted small">Drag to zoom · double-click to reset</span>
+          <span id="prevInfo" class="muted small" style="margin-left:auto"></span>
+        </div>
+        <div class="plots" id="plots"><canvas id="cv0"></canvas><canvas id="cv1"></canvas><canvas id="cv2"></canvas></div>
+        <div class="row" style="justify-content:space-between">
+          <div class="legend" id="legend"></div>
+          <div class="readout" id="readout"></div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="card"><h2>Model notes</h2><div class="body note">
+    Both circuits form one 6-conductor travelling-wave line (constant-parameter Bergeron model with EMTP lumped losses R/4, R/2, R/4). It is decoupled exactly into a common ground mode (Z0+Z0M, B0−B0M), an inter-circuit mode (Z0−Z0M, B0+B0M) and four aerial modes (Z1, B1). The line is split at the fault point, so the mutual coupling is kept on both sides of the fault.
+    Each source is an EMF behind a coupled R-L impedance. Integration is trapezoidal with a time step of 1/fs, and the model starts from an exact phasor steady state.
+    For ground faults, Rf runs from the star point to earth. For phase faults, Rf is the phase-to-phase loop resistance.
+    <b>Switching angle:</b> the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the peak.
+    Shunt leakage conductance (G1, G0, G0M) is lumped as G/2 at each end of every line section.
+    The results match the validated Python tool <code>dcline_comtrade.py</code> sample for sample.
+  </div></section>
+</div>
+</main>
+
+<dialog id="help">
+  <div class="hd"><h3>Help · Parallel Line Analysis Studio</h3><button class="icon-btn" id="helpClose" style="margin-left:auto">Close</button></div>
+  <div class="bd">
+    <h4>What it does</h4>
+    Simulates faults on circuit L1 of a double-circuit (parallel) line with a travelling-wave line model, and exports COMTRADE records at up to 2 MHz. Exports can cover a single case or a sweep of many cases.
+    <h4>Quick start</h4>
+    <ol>
+      <li>Set the system, sources, line and recording in the left panel. The <b>Base case</b> group holds the fault and the scenario.</li>
+      <li>Check the <b>Network &amp; steady state</b> tab. It shows the single-line diagram, the prefault and fault phasors at either end, and the line modes.</li>
+      <li>In <b>Sweep &amp; export</b>, tick the conditions to sweep: fault type, switching angle, scenario, Rf, source MVA or fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>.</li>
+      <li>In <b>Waveforms</b>, pick any case and press <b>Simulate and plot</b>. Drag to zoom. <i>First 1 ms after fault</i> shows the travelling waves.</li>
+      <li>Choose an output folder or tick <b>Download a ZIP</b>, then press <b>Run sweep and export</b>.</li>
+    </ol>
+    <h4>COMTRADE output</h4>
+    <ul>
+      <li>Default: IEEE C37.111-2013 (the latest revision), ASCII data, as a .cfg + .dat pair. Binary 16/32-bit, Float32 and the 1999 revision are also available.</li>
+      <li>Channels: VA, VB, VC at the bus; IA, IB, IC of the faulted circuit, flowing into the line; and a 7th residual channel, either <b>INp</b> (parallel line) or <b>IN</b> (faulted line). All values are primary, and the VT and CT ratios are written to the .cfg file.</li>
+      <li><b>Single .cff file</b> layout: the 2013 combined format, holding the CFG, INF, HDR (case parameters) and DAT in one file.</li>
+      <li><b>Windows note:</b> Chrome and Edge do not let web pages create <code>.cfg</code> files in a folder. The app first tries upper-case <code>.CFG/.DAT</code>. If that is also blocked, it downloads a ZIP instead. The .cff layout always writes straight into the folder.</li>
+      <li>Every export includes <code>index.csv</code>, which lists all cases, and <code>settings.json</code>. You can reload <code>settings.json</code> with <b>Load settings…</b>, or pass it to the Python tool with <code>python dcline_comtrade.py --config settings.json</code>.</li>
+    </ul>
+    <h4>Definitions</h4>
+    <ul>
+      <li><b>Switching angle</b>: the prefault voltage of the reference phase, written Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>
+      <li><b>Fault resistance</b>: for ground faults, Rf runs from the fault star point to earth. For phase faults, Rf is the phase-to-phase loop resistance.</li>
+      <li><b>Scenarios</b>: parallel line in service; out of service and earthed at both ends; or out of service and isolated.</li>
+      <li><b>Line data</b>: B and G are per-km susceptance and conductance in µS/km. B0M and G0M couple the two circuits in zero sequence.</li>
+    </ul>
+    <h4>Model</h4>
+    The model is a 6-conductor constant-parameter Bergeron line with EMTP lumped losses, decoupled exactly into common-ground, inter-circuit and aerial modes, and split at the fault. Each source is an EMF behind a coupled R-L impedance. Integration is trapezoidal with a time step of 1/fs, starting from an exact phasor steady state. The results match the validated Python tool. Because the line constants are fixed at the system frequency, high-frequency ringing decays more slowly than on a real line.
+    <h4>Source and updates</h4>
+    <a href="https://github.com/saungram/PLAnalysis" target="_blank" rel="noopener">github.com/saungram/PLAnalysis</a> · live app: <a href="https://saungram.github.io/PLAnalysis/" target="_blank" rel="noopener">saungram.github.io/PLAnalysis</a>. The app runs entirely in your browser, with nothing uploaded, and it also works offline from a downloaded copy of <code>index.html</code>.
+  </div>
+</dialog>
+
+<script id="engine">
+// ============================================================================
+// DCLine engine: double-circuit line fault simulation + COMTRADE writer.
+// JavaScript port of dcline_comtrade.py (same model, same results).
+// Works in browsers, Web Workers and Node.js.
+// ============================================================================
+"use strict";
+
+const ENGINE_VERSION = "1.2.0";
+
+const DEFAULTS = {
+  voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
+  local_v_pu: 1.00, local_angle_deg: 0.0, local_mva: 5000.0, local_z0_z1: 1.0, local_xr: 10.0,
+  remote_v_pu: 1.05, remote_angle_deg: -15.0, remote_mva: 5000.0, remote_z0_z1: 1.0, remote_xr: 10.0,
+  line_length_km: 100.0,
+  r1_ohm_km: 0.015, x1_ohm_km: 0.25,
+  r0_ohm_km: 0.20, x0_ohm_km: 0.75,
+  r0m_ohm_km: 0.10, x0m_ohm_km: 0.50,
+  b1_us_km: 5.00, b0_us_km: 3.00, b0m_us_km: 2.0,
+  g1_us_km: 0.1, g0_us_km: 0.1, g0m_us_km: 0.0,
+  fault_type: "AG", fault_resistance: 0.0, fault_location_km: 30.0,
+  inception_angle_deg: 60.0, angle_reference: "faulted_phase",
+  scenario: "parallel_in_service",
+  duration_ms: 200.0, prefault_pct: 30.0, sampling_rate_hz: 200000.0, oversample: 1,
+  ends: "local", in_channel: "INp",
+  vt_primary: 400000.0, vt_secondary: 110.0, ct_primary: 2000.0, ct_secondary: 1.0,
+  comtrade_format: "ascii", comtrade_rev: 2013, comtrade_layout: "cfg_dat",
+  negative_mode_r: "clamp", station_name: "DCLINE_SIM",
+};
+const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
+  "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel"]);
+
+const ALIASES = {
+  source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
+  source_z0_z1: ["local_z0_z1", "remote_z0_z1"], rf: ["fault_resistance"],
+  angle: ["inception_angle_deg"], switching_angle: ["inception_angle_deg"],
+  location: ["fault_location_km"],
+};
+
+const SCENARIOS = {
+  parallel_in_service: "Parallel circuit in service",
+  parallel_out_grounded: "Parallel circuit out of service, earthed at both ends",
+  parallel_out_open: "Parallel circuit out of service, isolated",
+};
+const SCEN_SHORT = { parallel_in_service: "PIS", parallel_out_grounded: "POG", parallel_out_open: "POO" };
+const FAULT_TYPES = ["AG", "BG", "CG", "AB", "BC", "CA", "ABG", "BCG", "CAG", "ABC", "ABCG"];
+const FAULT_ALIASES = { BA: "AB", CB: "BC", AC: "CA", BAG: "ABG", CBG: "BCG", ACG: "CAG",
+  ABCN: "ABCG", LLL: "ABC", LLLG: "ABCG" };
+const R_ON = 1e-3;
+
+function normaliseFault(ft) {
+  let f = String(ft).toUpperCase().replace(/[-_ ]/g, "");
+  f = FAULT_ALIASES[f] || f;
+  if (!FAULT_TYPES.includes(f)) throw new Error(`unknown fault type ${ft}`);
+  return f;
+}
+
+function resolveParams(ov) {
+  const p = Object.assign({}, DEFAULTS);
+  for (const [k, v] of Object.entries(ov || {})) {
+    if (k === "fault_location_pct" || k.startsWith("_")) continue;
+    if (ALIASES[k]) for (const kk of ALIASES[k]) p[kk] = v;
+    else if (k in DEFAULTS) p[k] = v;
+    else throw new Error(`unknown parameter ${k}`);
+  }
+  for (const k of Object.keys(DEFAULTS)) {
+    if (!STRING_KEYS.has(k)) {
+      const x = Number(p[k]);
+      if (!isFinite(x)) throw new Error(`parameter ${k} must be a number (got ${p[k]})`);
+      p[k] = x;
+    } else p[k] = String(p[k]);
+  }
+  if (ov && ov.fault_location_pct !== undefined)
+    p.fault_location_km = Number(ov.fault_location_pct) / 100 * p.line_length_km;
+  p.fault_type = normaliseFault(p.fault_type);
+  p.oversample = Math.max(1, Math.round(p.oversample));
+  if (!SCENARIOS[p.scenario]) throw new Error(`unknown scenario ${p.scenario}`);
+  if (!["IN", "INP"].includes(p.in_channel.toUpperCase())) throw new Error("in_channel must be IN or INp");
+  p.in_channel = p.in_channel.toUpperCase() === "IN" ? "IN" : "INp";
+  p.comtrade_rev = Math.round(p.comtrade_rev);
+  if (![1999, 2013].includes(p.comtrade_rev)) throw new Error("comtrade_rev must be 1999 or 2013");
+  p.comtrade_layout = p.comtrade_layout.toLowerCase();
+  if (!["cfg_dat", "cff"].includes(p.comtrade_layout)) throw new Error("comtrade_layout must be cfg_dat or cff");
+  if (p.comtrade_layout === "cff") p.comtrade_rev = 2013;
+  return p;
+}
+
+// ---------------------------------------------------------------- complex utils
+const C = {
+  mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]],
+  div: (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; },
+  add: (a, b) => [a[0] + b[0], a[1] + b[1]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1]],
+  exp: (th) => [Math.cos(th), Math.sin(th)],
+  abs: (a) => Math.hypot(a[0], a[1]),
+  arg: (a) => Math.atan2(a[1], a[0]),
+};
+
+function csolve(A, b) { // A: n x n array of [re,im]; b: n of [re,im]  (Gauss, partial pivot)
+  const n = b.length;
+  const M = A.map((r, i) => r.map((x) => [x[0], x[1]]).concat([[b[i][0], b[i][1]]]));
+  for (let c = 0; c < n; c++) {
+    let piv = c, best = C.abs(M[c][c]);
+    for (let r = c + 1; r < n; r++) { const v = C.abs(M[r][c]); if (v > best) { best = v; piv = r; } }
+    if (best === 0) throw new Error("singular network matrix");
+    [M[c], M[piv]] = [M[piv], M[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = C.div(M[r][c], M[c][c]);
+      if (f[0] === 0 && f[1] === 0) continue;
+      for (let k = c; k <= n; k++) M[r][k] = C.sub(M[r][k], C.mul(f, M[c][k]));
+    }
+  }
+  const x = new Array(n);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = M[r][n];
+    for (let k = r + 1; k < n; k++) s = C.sub(s, C.mul(M[r][k], x[k]));
+    x[r] = C.div(s, M[r][r]);
+  }
+  return x;
+}
+
+function rinv(A) { // real matrix inverse (Gauss-Jordan)
+  const n = A.length;
+  const M = A.map((r, i) => r.slice().concat(Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))));
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    if (M[piv][c] === 0) throw new Error("singular matrix");
+    [M[c], M[piv]] = [M[piv], M[c]];
+    const d = M[c][c];
+    for (let k = 0; k < 2 * n; k++) M[c][k] /= d;
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c];
+      if (f === 0) continue;
+      for (let k = 0; k < 2 * n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r) => r.slice(n));
+}
+
+function cinv3(Z) { // 3x3 complex inverse via solving with identity columns
+  const cols = [0, 1, 2].map((j) => csolve(Z, [0, 1, 2].map((i) => [i === j ? 1 : 0, 0])));
+  return [0, 1, 2].map((i) => [0, 1, 2].map((j) => cols[j][i]));
+}
+
+// ---------------------------------------------------------------- line model
+function modalT() {
+  const s2 = Math.sqrt(2), s6 = Math.sqrt(6);
+  const cols = [[1, 1, 1, 1, 1, 1].map((x) => x / s6), [1, 1, 1, -1, -1, -1].map((x) => x / s6),
+    [1, -1, 0, 0, 0, 0].map((x) => x / s2), [1, 1, -2, 0, 0, 0].map((x) => x / s6),
+    [0, 0, 0, 1, -1, 0].map((x) => x / s2), [0, 0, 0, 1, 1, -2].map((x) => x / s6)];
+  const T = [];
+  for (let i = 0; i < 6; i++) T.push(cols.map((c) => c[i]));
+  return T; // T[i][q]
+}
+
+function modeParams(p) {
+  const w = 2 * Math.PI * p.frequency_hz;
+  const zr = [p.r0_ohm_km + p.r0m_ohm_km, p.r0_ohm_km - p.r0m_ohm_km, p.r1_ohm_km, p.r1_ohm_km, p.r1_ohm_km, p.r1_ohm_km];
+  const zx = [p.x0_ohm_km + p.x0m_ohm_km, p.x0_ohm_km - p.x0m_ohm_km, p.x1_ohm_km, p.x1_ohm_km, p.x1_ohm_km, p.x1_ohm_km];
+  const b = [p.b0_us_km - p.b0m_us_km, p.b0_us_km + p.b0m_us_km, p.b1_us_km, p.b1_us_km, p.b1_us_km, p.b1_us_km].map((x) => x * 1e-6);
+  const L = zx.map((x) => x / w), Cc = b.map((x) => x / w);
+  if (L.some((x) => x <= 0) || Cc.some((x) => x <= 0)) throw new Error("non-physical modal line parameters (check X0M < X0, B0M < B0)");
+  let r = zr;
+  if (r.some((x) => x < 0)) {
+    if (p.negative_mode_r === "error") throw new Error("negative modal resistance (R0M > R0)");
+    r = r.map((x) => Math.max(x, 0));
+  }
+  return { r, L, C: Cc };
+}
+
+function modeConductance(p) {
+  const g = [p.g0_us_km - p.g0m_us_km, p.g0_us_km + p.g0m_us_km, p.g1_us_km, p.g1_us_km, p.g1_us_km, p.g1_us_km].map((x) => x * 1e-6);
+  if (g.some((x) => x < 0)) throw new Error("negative modal shunt conductance (check G0M <= G0)");
+  return g;
+}
+
+function makeSection(p, k, m, len) {
+  const { r, L, C: Cc } = modeParams(p);
+  return { k, m, len, R: r.map((x) => x * len), Zc: L.map((l, q) => Math.sqrt(l / Cc[q])),
+    tau: L.map((l, q) => len * Math.sqrt(l * Cc[q])), Gh: modeConductance(p).map((g) => g * len / 2) };
+}
+
+function sectionYPhasor(sec, w) {
+  const y11 = [], y12 = [];
+  const mm = (A, B) => [[C.add(C.mul(A[0][0], B[0][0]), C.mul(A[0][1], B[1][0])), C.add(C.mul(A[0][0], B[0][1]), C.mul(A[0][1], B[1][1]))],
+    [C.add(C.mul(A[1][0], B[0][0]), C.mul(A[1][1], B[1][0])), C.add(C.mul(A[1][0], B[0][1]), C.mul(A[1][1], B[1][1]))]];
+  for (let q = 0; q < 6; q++) {
+    const th = w * sec.tau[q] / 2, Zc = sec.Zc[q], R = sec.R[q];
+    const Lh = [[[Math.cos(th), 0], [0, Zc * Math.sin(th)]], [[0, Math.sin(th) / Zc], [Math.cos(th), 0]]];
+    const S = (x) => [[[1, 0], [x, 0]], [[0, 0], [1, 0]]];
+    const M = mm(mm(mm(mm(S(R / 4), Lh), S(R / 2)), Lh), S(R / 4));
+    y11.push(C.div(M[1][1], M[0][1]));
+    y12.push(C.div([-1, 0], M[0][1]));
+  }
+  return { y11, y12 };
+}
+
+function phaseShifts(seq) {
+  seq = seq.toUpperCase();
+  if (seq === "ABC") return [0, -120, 120].map((d) => d * Math.PI / 180);
+  if (seq === "ACB") return [0, 120, -120].map((d) => d * Math.PI / 180);
+  throw new Error("phase_sequence must be ABC or ACB");
+}
+
+function sourceRL(mva, z0z1, xr, kv, w) {
+  const z1m = kv * kv / mva;
+  const ang = xr > 0 ? Math.atan(xr) : Math.PI / 2;
+  const z1 = [z1m * Math.cos(ang), z1m * Math.sin(ang)];
+  const z0 = [z1[0] * z0z1, z1[1] * z0z1];
+  const zs = [(z0[0] + 2 * z1[0]) / 3, (z0[1] + 2 * z1[1]) / 3];
+  const zm = [(z0[0] - z1[0]) / 3, (z0[1] - z1[1]) / 3];
+  const R = [], L = [];
+  for (let i = 0; i < 3; i++) {
+    R.push([]); L.push([]);
+    for (let j = 0; j < 3; j++) { const z = i === j ? zs : zm; R[i].push(z[0]); L[i].push(z[1] / w); }
+  }
+  return { R, L };
+}
+
+function faultY(ftype, rf) {
+  const ft = normaliseFault(ftype);
+  let grounded = ft.endsWith("G");
+  const phases = ft === "ABCG" ? [0, 1, 2] : ft.replace(/G$/, "").split("").map((c) => "ABC".indexOf(c));
+  const y = [0, 0, 0];
+  let yg;
+  if (grounded) { for (const ph of phases) y[ph] = 1 / R_ON; yg = 1 / Math.max(rf, R_ON); }
+  else { for (const ph of phases) y[ph] = 1 / Math.max(rf / 2, R_ON); yg = 0; }
+  const sy = y[0] + y[1] + y[2] + yg;
+  return [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? y[i] : 0) - y[i] * y[j] / sy));
+}
+
+function buildNetwork(p, dt) {
+  const w = 2 * Math.PI * p.frequency_hz;
+  const Ll = p.line_length_km, d = p.fault_location_km;
+  if (!(d >= 0 && d <= Ll)) throw new Error("fault location outside the line");
+  const alias = {};
+  if (p.scenario === "parallel_in_service") { alias.L2L = "LB"; alias.L2R = "RB"; }
+  else if (p.scenario === "parallel_out_grounded") { alias.L2L = "GND"; alias.L2R = "GND"; }
+  const mp = modeParams(p);
+  let vmax = 0;
+  for (let q = 0; q < 6; q++) vmax = Math.max(vmax, 1 / Math.sqrt(mp.L[q] * mp.C[q]));
+  const lmin = 1.05 * vmax * dt;
+  let endFault = null;
+  if (d < lmin) { alias.F1 = "LB"; alias.F2 = "L2L"; endFault = "local"; }
+  else if (Ll - d < lmin) { alias.F1 = "RB"; alias.F2 = "L2R"; endFault = "remote"; }
+  if (Ll < lmin) throw new Error("line too short for the time step");
+  const res = (g) => { let n = 0; while (alias[g] && n++ < 10) g = alias[g]; return g; };
+  const groups = ["LB", "RB", "F1", "F2", "L2L", "L2R"];
+  const idx = {}; let nn = 0;
+  for (const g of groups) { if (res(g) === g) { idx[g] = [nn, nn + 1, nn + 2]; nn += 3; } }
+  for (const g of groups) { const r = res(g); idx[g] = r === "GND" ? [-1, -1, -1] : idx[r]; }
+  const cat = (a, b) => idx[a].concat(idx[b]);
+  const sections = endFault === null
+    ? [makeSection(p, cat("LB", "L2L"), cat("F1", "F2"), d), makeSection(p, cat("F1", "F2"), cat("RB", "L2R"), Ll - d)]
+    : [makeSection(p, cat("LB", "L2L"), cat("RB", "L2R"), Ll)];
+  for (const s of sections) {
+    const y = sectionYPhasor(s, w);
+    s.y11b = y.y11; s.y12 = y.y12;
+    s.y11 = y.y11.map((v, q) => [v[0] + s.Gh[q], v[1]]);   // Bergeron + lumped shunt G
+  }
+  const kv = p.voltage_kv * 1e3;
+  const src = [];
+  for (const [side, bus] of [["local", "LB"], ["remote", "RB"]]) {
+    const { R, L } = sourceRL(p[side + "_mva"] * 1e6, p[side + "_z0_z1"], p[side + "_xr"], kv, w);
+    const Em = p[side + "_v_pu"] * kv / Math.sqrt(3);
+    const sh = phaseShifts(p.phase_sequence);
+    const E = sh.map((s) => { const a = p[side + "_angle_deg"] * Math.PI / 180 + s; return [Em * Math.cos(a), Em * Math.sin(a)]; });
+    src.push({ bus: idx[bus], R, L, E });
+  }
+  return { p, dt, w, nn, idx, sections, T: modalT(), src, Yf: faultY(p.fault_type, p.fault_resistance), fnodes: idx.F1, endFault };
+}
+
+function phasorSolve(net, withFault, rot) {
+  const n = net.nn, T = net.T;
+  const Y = Array.from({ length: n }, () => Array.from({ length: n }, () => [0, 0]));
+  const I = Array.from({ length: n }, () => [0, 0]);
+  const stampC = (a, b, M) => { for (let i = 0; i < a.length; i++) if (a[i] >= 0) for (let j = 0; j < b.length; j++) if (b[j] >= 0) Y[a[i]][b[j]] = C.add(Y[a[i]][b[j]], M[i][j]); };
+  const TdT = (diag) => { const M = []; for (let i = 0; i < 6; i++) { M.push([]); for (let j = 0; j < 6; j++) { let s = [0, 0]; for (let q = 0; q < 6; q++) s = C.add(s, [T[i][q] * T[j][q] * diag[q][0], T[i][q] * T[j][q] * diag[q][1]]); M[i].push(s); } } return M; };
+  for (const s of net.sections) {
+    const M11 = TdT(s.y11), M12 = TdT(s.y12);
+    stampC(s.k, s.k, M11); stampC(s.m, s.m, M11); stampC(s.k, s.m, M12); stampC(s.m, s.k, M12);
+  }
+  const er = C.exp(rot);
+  for (const sr of net.src) {
+    const Z = sr.R.map((r, i) => r.map((x, j) => [x, net.w * sr.L[i][j]]));
+    const Ys = cinv3(Z);
+    stampC(sr.bus, sr.bus, Ys);
+    const E = sr.E.map((e) => C.mul(e, er));
+    for (let i = 0; i < 3; i++) {
+      if (sr.bus[i] < 0) continue;
+      let s = [0, 0];
+      for (let j = 0; j < 3; j++) s = C.add(s, C.mul(Ys[i][j], E[j]));
+      I[sr.bus[i]] = C.add(I[sr.bus[i]], s);
+    }
+  }
+  if (withFault) stampC(net.fnodes, net.fnodes, net.Yf.map((r) => r.map((x) => [x, 0])));
+  return csolve(Y, I);
+}
+const nodeV = (V, nodes) => nodes.map((a) => (a >= 0 ? V[a] : [0, 0]));
+const toModal = (T, v) => { const out = []; for (let q = 0; q < 6; q++) { let s = [0, 0]; for (let i = 0; i < 6; i++) s = C.add(s, [T[i][q] * v[i][0], T[i][q] * v[i][1]]); out.push(s); } return out; };
+const toPhase = (T, v) => { const out = []; for (let i = 0; i < 6; i++) { let s = [0, 0]; for (let q = 0; q < 6; q++) s = C.add(s, [T[i][q] * v[q][0], T[i][q] * v[q][1]]); out.push(s); } return out; };
+
+// ---------------------------------------------------------------- steady state (50 Hz phasors)
+// Returns RMS phasors [re,im] referenced to the local source phase-A EMF (0 deg).
+function steadyState(p) {
+  const dt = 1 / (p.sampling_rate_hz * Math.max(1, p.oversample | 0));
+  const net = buildNetwork(p, dt), T = net.T;
+  const s0 = net.sections[0], sL = net.sections[net.sections.length - 1];
+  const one = (V) => {
+    const Vk0 = toModal(T, nodeV(V, s0.k)), Vm0 = toModal(T, nodeV(V, s0.m));
+    const Ik = toPhase(T, Vk0.map((v, q) => C.add(C.mul(s0.y11[q], v), C.mul(s0.y12[q], Vm0[q]))));
+    const VkL = toModal(T, nodeV(V, sL.k)), VmL = toModal(T, nodeV(V, sL.m));
+    const Im = toPhase(T, VmL.map((v, q) => C.add(C.mul(sL.y11[q], v), C.mul(sL.y12[q], VkL[q]))));
+    const sum3 = (a) => C.add(C.add(a[0], a[1]), a[2]);
+    const end = (Vb, I) => ({ V: Vb, I: I.slice(0, 3), IN: sum3(I.slice(0, 3)), INp: sum3(I.slice(3, 6)) });
+    const VF = nodeV(V, net.fnodes);
+    const IF = [0, 1, 2].map((i) => { let s = [0, 0]; for (let j = 0; j < 3; j++) s = C.add(s, [net.Yf[i][j] * VF[j][0], net.Yf[i][j] * VF[j][1]]); return s; });
+    return { local: end(nodeV(V, net.idx.LB), Ik), remote: end(nodeV(V, net.idx.RB), Im), VF, IF };
+  };
+  const mp = modeParams(p);
+  const modes = ["Common ground", "Inter-circuit", "Aerial"].map((name, i) => {
+    const q = i === 2 ? 2 : i;
+    return { name, v_kms: 1 / Math.sqrt(mp.L[q] * mp.C[q]), Zc: Math.sqrt(mp.L[q] / mp.C[q]), r: mp.r[q], g: modeConductance(p)[q] };
+  });
+  return { pre: one(phasorSolve(net, false, 0)), post: one(phasorSolve(net, true, 0)), modes, endFault: net.endFault };
+}
+
+// ---------------------------------------------------------------- simulation
+function simulate(p, onProgress) {
+  const fs = p.sampling_rate_hz, os = Math.max(1, p.oversample | 0);
+  const dt = 1 / (fs * os);
+  const Tdur = p.duration_ms * 1e-3;
+  const Nout = Math.round(Tdur * fs), N = Nout * os;
+  let nf = Math.round(p.prefault_pct / 100 * Tdur / dt);
+  nf = Math.min(Math.max(nf, 1), N - 1);
+  const tf = nf * dt;
+  const net = buildNetwork(p, dt);
+  const w = net.w, T = net.T;
+
+  let V0 = phasorSolve(net, false, 0);
+  let ref;
+  if (p.angle_reference === "bus_A") ref = nodeV(V0, net.idx.LB)[0];
+  else if (p.angle_reference === "faulted_phase") ref = nodeV(V0, net.fnodes)["ABC".indexOf(p.fault_type[0])];
+  else throw new Error("angle_reference must be faulted_phase or bus_A");
+  const theta = p.inception_angle_deg * Math.PI / 180;
+  const rot = theta - Math.PI / 2 - C.arg(ref) - w * tf;
+  V0 = phasorSolve(net, false, rot);
+
+  const S = net.sections.length, nn = net.nn;
+  const kn = new Int32Array(S * 6), mn = new Int32Array(S * 6);
+  const Zinv = new Float64Array(S * 6), hh = new Float64Array(S * 6), n0 = new Int32Array(S * 6), fr = new Float64Array(S * 6);
+  net.sections.forEach((s, si) => {
+    for (let i = 0; i < 6; i++) { kn[si * 6 + i] = s.k[i]; mn[si * 6 + i] = s.m[i]; }
+    for (let q = 0; q < 6; q++) {
+      const Z = s.Zc[q] + s.R[q] / 4;
+      Zinv[si * 6 + q] = 1 / Z;
+      hh[si * 6 + q] = (s.Zc[q] - s.R[q] / 4) / (s.Zc[q] + s.R[q] / 4);
+      const nt = s.tau[q] / dt;
+      n0[si * 6 + q] = Math.floor(nt); fr[si * 6 + q] = nt - Math.floor(nt);
+      if (n0[si * 6 + q] < 1) throw new Error("section travel time shorter than time step");
+    }
+  });
+  let NB = 0; for (const x of n0) NB = Math.max(NB, x); NB += 4;
+
+  const Gmat = (withFault) => {
+    const G = Array.from({ length: nn }, () => new Array(nn).fill(0));
+    const stamp = (a, b, M) => { for (let i = 0; i < a.length; i++) if (a[i] >= 0) for (let j = 0; j < b.length; j++) if (b[j] >= 0) G[a[i]][b[j]] += M[i][j]; };
+    net.sections.forEach((s, si) => {
+      const M = []; for (let i = 0; i < 6; i++) { M.push([]); for (let j = 0; j < 6; j++) { let x = 0; for (let q = 0; q < 6; q++) x += T[i][q] * T[j][q] * (Zinv[si * 6 + q] + s.Gh[q]); M[i].push(x); } }
+      stamp(s.k, s.k, M); stamp(s.m, s.m, M);
+    });
+    for (const sr of net.src) stamp(sr.bus, sr.bus, rinv(sr.R.map((r, i) => r.map((x, j) => x + 2 * sr.L[i][j] / dt))));
+    if (withFault) stamp(net.fnodes, net.fnodes, net.Yf);
+    return G;
+  };
+  const flat = (M) => { const a = new Float64Array(nn * nn); M.forEach((r, i) => r.forEach((x, j) => { a[i * nn + j] = x; })); return a; };
+  const Gpre = flat(rinv(Gmat(false))), Gpost = flat(rinv(Gmat(true)));
+
+  // history buffers [s][q][NB]
+  const bvk = new Float64Array(S * 6 * NB), bvm = new Float64Array(S * 6 * NB), bik = new Float64Array(S * 6 * NB), bim = new Float64Array(S * 6 * NB);
+  const sq2 = Math.SQRT2;
+  const re = (X, t) => sq2 * (X[0] * Math.cos(w * t) - X[1] * Math.sin(w * t));
+  const mod = (a, b) => ((a % b) + b) % b;
+  net.sections.forEach((s, si) => {
+    const Vk = toModal(T, nodeV(V0, s.k)), Vm = toModal(T, nodeV(V0, s.m));
+    for (let q = 0; q < 6; q++) {
+      const Ik = C.add(C.mul(s.y11b[q], Vk[q]), C.mul(s.y12[q], Vm[q]));
+      const Im = C.add(C.mul(s.y11b[q], Vm[q]), C.mul(s.y12[q], Vk[q]));
+      for (let j = -NB + 1; j <= 0; j++) {
+        const t = j * dt, o = (si * 6 + q) * NB + mod(j, NB);
+        bvk[o] = re(Vk[q], t); bvm[o] = re(Vm[q], t); bik[o] = re(Ik, t); bim[o] = re(Im, t);
+      }
+    }
+  });
+  // sources
+  const sbus = new Int32Array(6), Gs = new Float64Array(18), Bs = new Float64Array(18);
+  const Ere = [], iprev = new Float64Array(6), uprev = new Float64Array(6), Eph = [];
+  net.src.forEach((sr, k) => {
+    const g = rinv(sr.R.map((r, i) => r.map((x, j) => x + 2 * sr.L[i][j] / dt)));
+    for (let i = 0; i < 3; i++) {
+      sbus[k * 3 + i] = sr.bus[i];
+      for (let j = 0; j < 3; j++) { Gs[k * 9 + i * 3 + j] = g[i][j]; Bs[k * 9 + i * 3 + j] = 2 * sr.L[i][j] / dt - sr.R[i][j]; }
+    }
+    const Er = sr.E.map((e) => C.mul(e, C.exp(rot)));
+    Eph.push(Er);
+    const Vb = nodeV(V0, sr.bus);
+    const U = Er.map((e, i) => C.sub(e, Vb[i]));
+    const Is = csolve(sr.R.map((r, i) => r.map((x, j) => [x, w * sr.L[i][j]])), U);
+    for (let i = 0; i < 3; i++) { iprev[k * 3 + i] = re(Is[i], 0); uprev[k * 3 + i] = re(U[i], 0); }
+  });
+  // EMF samples via rotation recurrence (cos/sin of w*n*dt)
+  const Emag = [], Eang = [];
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) { Emag.push(sq2 * C.abs(Eph[k][i])); Eang.push(C.arg(Eph[k][i])); }
+
+  // outputs (decimated by os)
+  const nOut = Nout;
+  const out = { VL: [0, 1, 2].map(() => new Float64Array(nOut)), VR: [0, 1, 2].map(() => new Float64Array(nOut)),
+    IK: [0, 1, 2, 3, 4, 5].map(() => new Float64Array(nOut)), IM: [0, 1, 2, 3, 4, 5].map(() => new Float64Array(nOut)) };
+  const LB = net.idx.LB, RB = net.idx.RB;
+  const sL = net.sections[S - 1], s0 = net.sections[0];
+  { // sample 0 from phasor
+    const vl = nodeV(V0, LB), vr = nodeV(V0, RB);
+    for (let i = 0; i < 3; i++) { out.VL[i][0] = re(vl[i], 0); out.VR[i][0] = re(vr[i], 0); }
+    const Vk0 = toModal(T, nodeV(V0, s0.k)), Vm0 = toModal(T, nodeV(V0, s0.m));
+    const Ik = toPhase(T, Vk0.map((v, q) => C.add(C.mul(s0.y11[q], v), C.mul(s0.y12[q], Vm0[q]))));
+    const VkL = toModal(T, nodeV(V0, sL.k)), VmL = toModal(T, nodeV(V0, sL.m));
+    const Im = toPhase(T, VmL.map((v, q) => C.add(C.mul(sL.y11[q], v), C.mul(sL.y12[q], VkL[q]))));
+    for (let i = 0; i < 6; i++) { out.IK[i][0] = re(Ik[i], 0); out.IM[i][0] = re(Im[i], 0); }
+  }
+
+  const Hk = new Float64Array(S * 6), Hm = new Float64Array(S * 6), Iinj = new Float64Array(nn), v = new Float64Array(nn);
+  const hs = new Float64Array(6), En = new Float64Array(6);
+  const progEvery = Math.max(1, Math.floor(N / 50));
+  for (let n = 1; n < N; n++) {
+    const t = n * dt;
+    for (let k = 0; k < 6; k++) En[k] = Emag[k] * Math.cos(w * t + Eang[k]);
+    for (let sq = 0; sq < S * 6; sq++) {
+      const nq = n0[sq], base = sq * NB;
+      const j0 = base + mod(n - nq, NB), j1 = base + mod(n - nq - 1, NB);
+      const a = 1 - fr[sq], b = fr[sq];
+      const vk = a * bvk[j0] + b * bvk[j1], vm = a * bvm[j0] + b * bvm[j1];
+      const ik = a * bik[j0] + b * bik[j1], im = a * bim[j0] + b * bim[j1];
+      const h = hh[sq], z = Zinv[sq];
+      const fm = -vm * z - h * im, fk = -vk * z - h * ik;
+      Hk[sq] = 0.5 * (1 + h) * fm + 0.5 * (1 - h) * fk;
+      Hm[sq] = 0.5 * (1 + h) * fk + 0.5 * (1 - h) * fm;
+    }
+    Iinj.fill(0);
+    for (let s = 0; s < S; s++) {
+      for (let i = 0; i < 6; i++) {
+        let acck = 0, accm = 0;
+        const Ti = T[i];
+        for (let q = 0; q < 6; q++) { acck += Ti[q] * Hk[s * 6 + q]; accm += Ti[q] * Hm[s * 6 + q]; }
+        const a = kn[s * 6 + i], b = mn[s * 6 + i];
+        if (a >= 0) Iinj[a] -= acck;
+        if (b >= 0) Iinj[b] -= accm;
+      }
+    }
+    for (let k = 0; k < 2; k++) {
+      for (let i = 0; i < 3; i++) {
+        let acc = 0;
+        for (let j = 0; j < 3; j++) {
+          let t2 = 0;
+          for (let l = 0; l < 3; l++) t2 += Bs[k * 9 + j * 3 + l] * iprev[k * 3 + l];
+          acc += Gs[k * 9 + i * 3 + j] * (uprev[k * 3 + j] + t2);
+        }
+        hs[k * 3 + i] = acc;
+      }
+      for (let i = 0; i < 3; i++) {
+        let acc = hs[k * 3 + i];
+        for (let j = 0; j < 3; j++) acc += Gs[k * 9 + i * 3 + j] * En[k * 3 + j];
+        const bn = sbus[k * 3 + i];
+        if (bn >= 0) Iinj[bn] += acc;
+      }
+    }
+    const G = n < nf ? Gpre : Gpost;
+    for (let i = 0; i < nn; i++) { let acc = 0; const r = i * nn; for (let j = 0; j < nn; j++) acc += G[r + j] * Iinj[j]; v[i] = acc; }
+    const pidx = n % NB;
+    for (let s = 0; s < S; s++) {
+      for (let q = 0; q < 6; q++) {
+        let vk = 0, vm = 0;
+        for (let i = 0; i < 6; i++) {
+          const a = kn[s * 6 + i], b = mn[s * 6 + i];
+          if (a >= 0) vk += T[i][q] * v[a];
+          if (b >= 0) vm += T[i][q] * v[b];
+        }
+        const o = (s * 6 + q) * NB + pidx, sq = s * 6 + q;
+        bvk[o] = vk; bvm[o] = vm;
+        bik[o] = vk * Zinv[sq] + Hk[sq];
+        bim[o] = vm * Zinv[sq] + Hm[sq];
+      }
+    }
+    for (let k = 0; k < 2; k++) {
+      for (let i = 0; i < 3; i++) { const bn = sbus[k * 3 + i]; uprev[k * 3 + i] = En[k * 3 + i] - (bn >= 0 ? v[bn] : 0); }
+      for (let i = 0; i < 3; i++) { let acc = hs[k * 3 + i]; for (let j = 0; j < 3; j++) acc += Gs[k * 9 + i * 3 + j] * uprev[k * 3 + j]; iprev[k * 3 + i] = acc; }
+    }
+    if (n % os === 0) {
+      const m = n / os;
+      for (let i = 0; i < 3; i++) { out.VL[i][m] = LB[i] >= 0 ? v[LB[i]] : 0; out.VR[i][m] = RB[i] >= 0 ? v[RB[i]] : 0; }
+      const p0 = pidx, pL = (S - 1) * 6 * NB + pidx;
+      for (let i = 0; i < 6; i++) {
+        let a1 = 0, a2 = 0;
+        for (let q = 0; q < 6; q++) {
+          a1 += T[i][q] * (bik[q * NB + p0] + s0.Gh[q] * bvk[q * NB + p0]);
+          a2 += T[i][q] * (bim[pL + q * NB] + sL.Gh[q] * bvm[pL + q * NB]);
+        }
+        out.IK[i][m] = a1; out.IM[i][m] = a2;
+      }
+    }
+    if (onProgress && n % progEvery === 0) onProgress(n / N);
+  }
+  return { p, fs, N: nOut, tf, nFault: Math.floor(nf / os), net,
+    V_local: out.VL, V_remote: out.VR,
+    I1_local: out.IK.slice(0, 3), I2_local: out.IK.slice(3, 6),
+    I1_remote: out.IM.slice(0, 3), I2_remote: out.IM.slice(3, 6) };
+}
+
+// ---------------------------------------------------------------- COMTRADE
+function pad(n, w) { return String(n).padStart(w, "0"); }
+function fmtG(x) { // like Python %g (6 significant)
+  if (x === 0) return "0";
+  const s = Number(x.toPrecision(6));
+  return String(s);
+}
+function fmtE(x) { return x.toExponential(9).replace(/e([+-])(\d)$/, "e$10$2"); }
+
+function writeComtrade(station, dev, fs, freq, channels, trigS, fmt, rev) {
+  fmt = String(fmt).toLowerCase();
+  if (!["ascii", "binary", "binary32", "float32"].includes(fmt)) throw new Error("bad COMTRADE format");
+  rev = (fmt === "binary32" || fmt === "float32") ? 2013 : (Number(rev) === 1999 ? 1999 : 2013);
+  const N = channels[0].data.length, nA = channels.length;
+  const timemult = fs <= 1e6 ? 1.0 : 1e6 / fs;
+  const ts = (n) => (fs <= 1e6 ? Math.round(n * 1e6 / fs) : n);
+  const lim = fmt === "binary32" ? 2147483647 : fmt === "ascii" ? 99998 : 32767;
+  const rows = [], scaled = [];
+  channels = channels.slice();
+  channels.forEach((ch, i) => {
+    let a = 1, mn = 0, mx = 0;
+    if (fmt !== "float32") {
+      let peak = 0; for (let k = 0; k < N; k++) peak = Math.max(peak, Math.abs(ch.data[k]));
+      if (peak < 1e-6) { ch = Object.assign({}, ch, { data: new Float64Array(N) }); channels[i] = ch; peak = 0; }  // numerically zero channel
+      a = peak > 0 ? peak / lim : 1; mn = -lim; mx = lim;
+    }
+    scaled.push(a);
+    rows.push(`${i + 1},${ch.name},${ch.ph},,${ch.unit},${fmtE(a)},0.000000,0,${mn},${mx},${fmtG(ch.pri)},${fmtG(ch.sec)},P`);
+  });
+  const t0 = Date.UTC(2026, 0, 1);
+  const tstr = (sec) => {
+    const d = new Date(t0 + Math.floor(sec * 1000));
+    const us = Math.round(sec * 1e6) % 1000000;
+    return `${pad(d.getUTCDate(), 2)}/${pad(d.getUTCMonth() + 1, 2)}/${d.getUTCFullYear()},${pad(d.getUTCHours(), 2)}:${pad(d.getUTCMinutes(), 2)}:${pad(d.getUTCSeconds(), 2)}.${pad(us, 6)}`;
+  };
+  const lines = [`${station},${dev},${rev}`, `${nA},${nA}A,0D`, ...rows, fmtG(freq), "1",
+    `${fs.toFixed(6)},${N}`, tstr(0), tstr(trigS), fmt.toUpperCase(), String(Number(timemult.toPrecision(9)))];
+  if (rev === 2013) lines.push("+0h00,+0h00", "0,0");
+  const cfg = lines.join("\r\n") + "\r\n";
+  let dat;
+  if (fmt === "ascii") {
+    const parts = [];
+    for (let n = 0; n < N; n++) {
+      let s = `${n + 1},${ts(n)}`;
+      for (let c = 0; c < nA; c++) s += "," + Math.round(channels[c].data[n] / scaled[c]);
+      parts.push(s);
+    }
+    dat = new TextEncoder().encode(parts.join("\r\n") + "\r\n");
+  } else {
+    const vb = fmt === "binary" ? 2 : 4, rec = 8 + vb * nA;
+    const buf = new ArrayBuffer(rec * N), dv = new DataView(buf);
+    for (let n = 0; n < N; n++) {
+      let o = n * rec;
+      dv.setUint32(o, n + 1, true); dv.setUint32(o + 4, ts(n), true); o += 8;
+      for (let c = 0; c < nA; c++) {
+        const x = channels[c].data[n];
+        if (fmt === "binary") dv.setInt16(o, Math.round(x / scaled[c]), true);
+        else if (fmt === "binary32") dv.setInt32(o, Math.round(x / scaled[c]), true);
+        else dv.setFloat32(o, x, true);
+        o += vb;
+      }
+    }
+    dat = new Uint8Array(buf);
+  }
+  return { cfg, dat };
+}
+
+function packCff(cfg, dat, fmt, hdr) {
+  let h = (hdr || "").replace(/\r\n/g, "\n").replace(/\n/g, "\r\n");
+  if (h && !h.endsWith("\r\n")) h += "\r\n";
+  let head = "--- file type: CFG ---\r\n" + cfg + "--- file type: INF ---\r\n" + "--- file type: HDR ---\r\n" + h;
+  head += fmt.toLowerCase() === "ascii" ? "--- file type: DAT ASCII ---\r\n" : `--- file type: DAT ${fmt.toUpperCase()}: ${dat.length} ---\r\n`;
+  const hb = new TextEncoder().encode(head);
+  const out = new Uint8Array(hb.length + dat.length);
+  out.set(hb, 0); out.set(dat, hb.length);
+  return out;
+}
+
+function headerText(p, end) {
+  const keys = ["fault_type", "fault_resistance", "fault_location_km", "inception_angle_deg", "angle_reference", "scenario",
+    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "sampling_rate_hz", "duration_ms", "prefault_pct", "in_channel"];
+  const fmtv = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toFixed(1) : String(v)) : String(v));
+  return [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of the faulted circuit (L1)`]
+    .concat(keys.map((k) => `${k} = ${fmtv(p[k])}`)).join("\n") + "\n";
+}
+
+function caseName(idx, p) {
+  const g = (x) => fmtG(x).replace(".", "p");
+  const mva = p.local_mva === p.remote_mva ? fmtG(p.local_mva) : `${fmtG(p.local_mva)}-${fmtG(p.remote_mva)}`;
+  return `C${pad(idx, 5)}_${p.fault_type}_${fmtG(p.inception_angle_deg)}deg_Rf${g(p.fault_resistance)}_${SCEN_SHORT[p.scenario]}_${mva}MVA_${g(p.fault_location_km)}km`;
+}
+
+function caseChannels(r, end) {
+  const p = r.p;
+  const V = end === "local" ? r.V_local : r.V_remote;
+  const I1 = end === "local" ? r.I1_local : r.I1_remote;
+  const I2 = end === "local" ? r.I2_local : r.I2_remote;
+  const useIN = String(p.in_channel).toUpperCase() === "IN";
+  const Ires = useIN ? I1 : I2;
+  const inres = new Float64Array(r.N);
+  for (let k = 0; k < r.N; k++) inres[k] = Ires[0][k] + Ires[1][k] + Ires[2][k];
+  const vt = [p.vt_primary, p.vt_secondary], ct = [p.ct_primary, p.ct_secondary];
+  const mk = (name, ph, unit, data, rr) => ({ name, ph, unit, data, pri: rr[0], sec: rr[1] });
+  return [mk("VA", "A", "V", V[0], vt), mk("VB", "B", "V", V[1], vt), mk("VC", "C", "V", V[2], vt),
+    mk("IA", "A", "A", I1[0], ct), mk("IB", "B", "A", I1[1], ct), mk("IC", "C", "A", I1[2], ct),
+    useIN ? mk("IN", "N", "A", inres, ct) : mk("INp", "N", "A", inres, ct)];
+}
+
+// Simulates one case and returns the COMTRADE files: [{name, cfg, dat}]
+function exportCase(idx, overrides, onProgress) {
+  const p = resolveParams(overrides);
+  const name = caseName(idx, p);
+  const r = simulate(p, onProgress);
+  const files = [];
+  const ends = String(p.ends).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  for (const end of ends) {
+    if (end !== "local" && end !== "remote") throw new Error("ends must be local and/or remote");
+    const { cfg, dat } = writeComtrade(p.station_name, `L1_${end.toUpperCase()}`, r.fs, p.frequency_hz,
+      caseChannels(r, end), r.tf, p.comtrade_format, p.comtrade_rev);
+    const base = `${name}_${end[0].toUpperCase()}`;
+    if (p.comtrade_layout === "cff") files.push({ base, parts: [{ ext: "cff", data: packCff(cfg, dat, p.comtrade_format, headerText(p, end)) }] });
+    else files.push({ base, parts: [{ ext: "cfg", data: new TextEncoder().encode(cfg) }, { ext: "dat", data: dat }] });
+  }
+  return { name, p, r, files };
+}
+
+// ---------------------------------------------------------------- sweeps
+function buildCases(base, sweep, mode) {
+  const keys = Object.keys(sweep || {});
+  const vals = keys.map((k) => (Array.isArray(sweep[k]) ? sweep[k] : [sweep[k]]));
+  if (!keys.length) return [Object.assign({}, base)];
+  let combos = [];
+  if (mode === "oat") {
+    const rb = resolveParams(base);
+    const baseVal = (kk) => {
+      if (kk in base) return base[kk];
+      if (kk === "fault_location_pct") return 100 * rb.fault_location_km / rb.line_length_km;
+      return ALIASES[kk] ? rb[ALIASES[kk][0]] : rb[kk];
+    };
+    const seen = new Set();
+    keys.forEach((k, i) => {
+      for (const v of vals[i]) {
+        const c = keys.map(baseVal);
+        c[i] = v;
+        const key = JSON.stringify(c.map((x) => (typeof x === "number" || (typeof x === "string" && x.trim() !== "" && !isNaN(Number(x))) ? Number(x) : x)));
+        if (!seen.has(key)) { seen.add(key); combos.push(c); }
+      }
+    });
+  } else {
+    combos = [[]];
+    for (const vs of vals) { const nx = []; for (const c of combos) for (const v of vs) nx.push(c.concat([v])); combos = nx; }
+  }
+  return combos.map((c) => { const d = Object.assign({}, base); keys.forEach((k, i) => { d[k] = c[i]; }); return d; });
+}
+
+const DCLineEngine = { ENGINE_VERSION, DEFAULTS, ALIASES, SCENARIOS, SCEN_SHORT, FAULT_TYPES, resolveParams,
+  simulate, steadyState, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams };
+if (typeof module !== "undefined" && module.exports) module.exports = DCLineEngine;
+if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;
+
+</script>
+<script>
+"use strict";
+const E = DCLineEngine;
+const $ = (id) => document.getElementById(id);
+$("ver").textContent = "engine v" + E.ENGINE_VERSION;
+
+// ------------------------------------------------------------------ theme
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("dcl-theme", t); } catch (e) { /* file:// without storage */ }
+  $("themeBtn").innerHTML = t === "dark" ? ICON_SUN : ICON_MOON;
+  $("themeBtn").title = t === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  draw(); renderNetwork();
+}
+const ICON_SUN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+const ICON_MOON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>`;
+$("helpBtn").onclick = () => $("help").showModal();
+$("helpClose").onclick = () => $("help").close();
+$("help").addEventListener("click", (ev) => { if (ev.target === $("help")) $("help").close(); });
+$("themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+const cssv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ------------------------------------------------------------------ tabs
+$("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  $("tabs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
+  if (b.dataset.t === "wave") draw();
+});
+
+// ------------------------------------------------------------------ parameter panel
+const fsTxt = (f) => (f >= 1e6 ? f / 1e6 + " MHz" : f / 1e3 + " kHz");
+const PANEL = [
+  ["System", false, [
+    ["voltage_kv", "Voltage", "kV"], ["frequency_hz", "Frequency", "Hz"],
+    ["phase_sequence", "Phase sequence", "", ["ABC", "ACB"]]], (p) => `${p.voltage_kv} kV · ${p.frequency_hz} Hz · ${p.phase_sequence}`],
+  ["Local source", false, [
+    ["local_v_pu", "Voltage", "pu"], ["local_angle_deg", "Angle", "°"],
+    ["local_mva", "Short-circuit power", "MVA"], ["local_z0_z1", "Z0/Z1", ""],
+    ["local_xr", "X/R", ""]], (p) => `${p.local_v_pu}∠${p.local_angle_deg}° · ${p.local_mva} MVA`],
+  ["Remote source", false, [
+    ["remote_v_pu", "Voltage", "pu"], ["remote_angle_deg", "Angle", "°"],
+    ["remote_mva", "Short-circuit power", "MVA"], ["remote_z0_z1", "Z0/Z1", ""],
+    ["remote_xr", "X/R", ""]], (p) => `${p.remote_v_pu}∠${p.remote_angle_deg}° · ${p.remote_mva} MVA`],
+  ["Line", false, [
+    ["line_length_km", "Length", "km"], null,
+    ["r1_ohm_km", "R1", "Ω/km"], ["x1_ohm_km", "X1", "Ω/km"],
+    ["r0_ohm_km", "R0", "Ω/km"], ["x0_ohm_km", "X0", "Ω/km"],
+    ["r0m_ohm_km", "R0M (mutual)", "Ω/km"], ["x0m_ohm_km", "X0M (mutual)", "Ω/km"],
+    ["b1_us_km", "B1 (C1)", "µS/km"], ["b0_us_km", "B0 (C0)", "µS/km"],
+    ["b0m_us_km", "B0M (inter-circuit)", "µS/km"], null,
+    ["g1_us_km", "G1 (leakage)", "µS/km"], ["g0_us_km", "G0 (leakage)", "µS/km"],
+    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km · B0M ${p.b0m_us_km} µS/km`],
+  ["Base case", true, [
+    ["fault_type", "Fault type", "", E.FAULT_TYPES],
+    ["fault_resistance", "Fault resistance", "Ω"],
+    ["fault_location_km", "Fault location from local end", "km", "loc"],
+    ["inception_angle_deg", "Switching angle", "°"],
+    ["angle_reference", "Angle reference", "", [["faulted_phase", "Faulted phase at fault point"], ["bus_A", "Phase A at local bus"]]],
+    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)]], (p) => `${p.fault_type} · ${p.fault_resistance} Ω · ${p.inception_angle_deg}°`],
+  ["Recording", true, [
+    ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "% of record"],
+    ["sampling_rate_hz", "Sampling rate", "Hz", "fs"], ["oversample", "Internal oversampling", "×"],
+    ["ends", "Record at", "", "ends"],
+    ["in_channel", "Residual current channel (7th channel)", "", [["INp", "INp: residual current of the parallel line"], ["IN", "IN: residual current of the faulted line"]]],
+    ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
+    ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
+    ["comtrade_layout", "File layout", "", [["cfg_dat", ".cfg + .dat pair"], ["cff", "Single .cff file (2013)"]]],
+    ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
+    ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
+    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)} · ${p.comtrade_format.toUpperCase()} ${p.comtrade_rev} · ${p.in_channel}`],
+];
+const FULL = new Set(["scenario", "angle_reference", "fault_location_km", "ends", "in_channel"]);
+const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
+const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
+
+function buildPanel() {
+  const root = $("params"); root.innerHTML = "";
+  PANEL.forEach(([title, open, fields], gi) => {
+    const d = document.createElement("details");
+    d.className = "card"; d.open = open;
+    d.innerHTML = `<summary>${chev}${title}<span class="sumv" id="sum_${gi}"></span></summary><div class="body"><div class="grid"></div></div>`;
+    const g = d.querySelector(".grid");
+    for (const f of fields) {
+      if (!f) { g.appendChild(document.createElement("div")); continue; }
+      const [key, label, unit, opts] = f;
+      const lab = document.createElement("label");
+      lab.className = "f" + (FULL.has(key) ? " full" : "");
+      lab.innerHTML = `<span>${label}${unit ? ` <span class="u">[${unit}]</span>` : ""}</span>`;
+      let el;
+      if (opts === "fs" || opts === "loc") {
+        el = document.createElement("input"); el.type = "number"; el.step = "any";
+        if (opts === "fs") { el.setAttribute("list", "fsList"); el.min = "1000"; }
+      } else if (opts === "ends") {
+        el = document.createElement("div"); el.className = "chips";
+        el.innerHTML = `<label><input type="checkbox" value="local"> Local end</label><label><input type="checkbox" value="remote"> Remote end</label>`;
+        el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
+      } else if (Array.isArray(opts)) {
+        el = document.createElement("select");
+        for (const o of opts) { const op = document.createElement("option"); if (Array.isArray(o)) { op.value = o[0]; op.textContent = o[1]; } else { op.value = op.textContent = o; } el.appendChild(op); }
+        el.addEventListener("change", onChange);
+      } else if (key === "station_name") { el = document.createElement("input"); el.type = "text"; }
+      else { el = document.createElement("input"); el.type = "number"; el.step = "any"; }
+      el.id = "p_" + key; el.dataset.key = key;
+      if (el.tagName !== "DIV") el.addEventListener("input", onChange);
+      lab.appendChild(el);
+      if (opts === "loc") { const h = document.createElement("span"); h.className = "hint2"; h.id = "locPct"; lab.appendChild(h); }
+      g.appendChild(lab);
+    }
+    root.appendChild(d);
+  });
+  const dl = document.createElement("datalist"); dl.id = "fsList";
+  for (const f of FS_OPTIONS) { const o = document.createElement("option"); o.value = f; o.label = fsTxt(f); dl.appendChild(o); }
+  root.appendChild(dl);
+  const btns = document.createElement("div");
+  btns.className = "row"; btns.style.marginBottom = "14px";
+  btns.innerHTML = `<button id="btnDefaults">Reset defaults</button><button id="btnLoad">Load settings…</button><button id="btnSave">Save settings</button><input type="file" id="fileLoad" accept=".json" style="display:none">`;
+  root.appendChild(btns);
+  $("btnDefaults").onclick = () => applySettings({ base: {}, sweep: {} });
+  $("btnSave").onclick = () => downloadBlob(new Blob([JSON.stringify(collectSettings(), null, 2)], { type: "application/json" }), "settings.json");
+  $("btnLoad").onclick = () => $("fileLoad").click();
+  $("fileLoad").onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { applySettings(JSON.parse(await f.text())); log(`Loaded settings from ${f.name}`, "ok"); }
+    catch (e) { log("Could not load settings: " + e.message, "e"); }
+    ev.target.value = "";
+  };
+}
+function syncChips(el) { el.querySelectorAll("label").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked)); }
+function setPanelValues(p) {
+  for (const key of Object.keys(E.DEFAULTS)) {
+    const el = $("p_" + key); if (!el) continue;
+    if (key === "ends") { const ends = String(p.ends).split(",").map((s) => s.trim()); el.querySelectorAll("input").forEach((c) => { c.checked = ends.includes(c.value); }); syncChips(el); }
+    else el.value = String(p[key]);
+  }
+}
+function readPanel() {
+  const base = {}; const errs = [];
+  for (const key of Object.keys(E.DEFAULTS)) {
+    const el = $("p_" + key); if (!el) continue;
+    if (key === "ends") {
+      const v = [...el.querySelectorAll("input:checked")].map((c) => c.value);
+      if (!v.length) errs.push("Pick at least one recording end");
+      base.ends = v.join(",") || "local";
+    } else if (key === "comtrade_rev") base[key] = Number(el.value);
+    else if (el.tagName === "SELECT" || el.type === "text") base[key] = el.value;
+    else {
+      const x = Number(el.value); const bad = el.value === "" || !isFinite(x);
+      el.classList.toggle("bad", bad); if (bad) errs.push(`${key} is not a number`);
+      base[key] = x;
+    }
+  }
+  return { base, errs };
+}
+
+// ------------------------------------------------------------------ sweep table
+const SWEEPS = [
+  { key: "fault_type", label: "Fault type", kind: "chips", opts: E.FAULT_TYPES, def: E.FAULT_TYPES },
+  { key: "inception_angle_deg", label: "Switching angle [°]", kind: "list", def: "0:30:150", hint: "List or start:step:end" },
+  { key: "scenario", label: "Operation scenario", kind: "chips", opts: Object.keys(E.SCENARIOS), labels: { parallel_in_service: "Parallel in service", parallel_out_grounded: "Parallel out, earthed", parallel_out_open: "Parallel out, isolated" }, def: Object.keys(E.SCENARIOS) },
+  { key: "fault_resistance", label: "Fault resistance [Ω]", kind: "list", def: "0, 10, 50, 100", hint: "e.g. 0, 10, 50, 100" },
+  { key: "source_mva", label: "Source strength [MVA]", kind: "list", def: "1000, 5000, 20000", hint: "Applied to both sources" },
+  { key: "fault_location_km", label: "Fault location [km]", kind: "list", def: "10:20:90", hint: "From local end" },
+];
+const SWEEP_ALIASES = { rf: "fault_resistance", angle: "inception_angle_deg", switching_angle: "inception_angle_deg", location: "fault_location_km" };
+function buildSweepTable() {
+  const t = $("sweepTable"); t.innerHTML = "";
+  for (const s of SWEEPS) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl">${s.label}</td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
+    t.appendChild(tr);
+    const cell = tr.querySelector(`#sw_cell_${s.key}`);
+    if (s.kind === "chips") {
+      const c = document.createElement("div"); c.className = "chips"; c.id = "sw_" + s.key;
+      for (const o of s.opts) {
+        const l = document.createElement("label");
+        l.innerHTML = `<input type="checkbox" value="${o}"> ${s.labels ? s.labels[o] : o}`;
+        l.querySelector("input").addEventListener("change", () => { syncChips(c); onChange(); });
+        c.appendChild(l);
+      }
+      if (s.key === "fault_type") {
+        const b = document.createElement("span"); b.className = "links";
+        b.innerHTML = `<a href="#" data-a="all">all</a><a href="#" data-a="lg">1-ph</a><a href="#" data-a="none">none</a>`;
+        b.querySelectorAll("a").forEach((a) => a.onclick = (ev) => {
+          ev.preventDefault();
+          c.querySelectorAll("input").forEach((i) => { i.checked = a.dataset.a === "all" ? true : a.dataset.a === "lg" ? ["AG", "BG", "CG"].includes(i.value) : false; });
+          syncChips(c); onChange();
+        });
+        c.appendChild(b);
+      }
+      cell.appendChild(c);
+    } else {
+      const i = document.createElement("input"); i.type = "text"; i.id = "sw_" + s.key; i.addEventListener("input", onChange); cell.appendChild(i);
+    }
+    $("sw_on_" + s.key).addEventListener("change", onChange);
+  }
+}
+function setSweepValues(sweep) {
+  for (const s of SWEEPS) {
+    const v = sweep[s.key];
+    $("sw_on_" + s.key).checked = v !== undefined;
+    const vals = v !== undefined ? (Array.isArray(v) ? v : [v]) : s.def;
+    if (s.kind === "chips") { const c = $("sw_" + s.key); c.querySelectorAll("input").forEach((i) => { i.checked = vals.map(String).includes(i.value); }); syncChips(c); }
+    else $("sw_" + s.key).value = Array.isArray(vals) ? vals.join(", ") : vals;
+  }
+}
+function parseList(str) {
+  const out = [];
+  for (const tok of String(str).split(/[,;\s]+/).filter(Boolean)) {
+    const m = tok.split(":");
+    if (m.length === 3) {
+      const [a, st, b] = m.map(Number);
+      if (![a, st, b].every(isFinite) || st === 0 || (b - a) / st < 0) throw new Error(`bad range ${tok}`);
+      const n = Math.floor((b - a) / st + 1e-9);
+      if (n > 10000) throw new Error(`range ${tok} too long`);
+      for (let k = 0; k <= n; k++) out.push(Number((a + k * st).toPrecision(12)));
+    } else { const x = Number(tok); if (!isFinite(x)) throw new Error(`"${tok}" is not a number`); out.push(x); }
+  }
+  if (!out.length) throw new Error("empty list");
+  return out;
+}
+let sweepMode = "product";
+function readSweep() {
+  const sweep = {}; const errs = [];
+  for (const s of SWEEPS) {
+    const on = $("sw_on_" + s.key).checked, el = $("sw_" + s.key);
+    if (s.kind !== "chips") el.classList.remove("bad");
+    if (!on) continue;
+    if (s.kind === "chips") { const v = [...el.querySelectorAll("input:checked")].map((i) => i.value); if (!v.length) errs.push(`${s.label}: pick at least one`); else sweep[s.key] = v; }
+    else { try { sweep[s.key] = parseList(el.value); } catch (e) { el.classList.add("bad"); errs.push(`${s.label}: ${e.message}`); } }
+  }
+  const ex = $("extraSweep").value.trim(); $("extraSweep").classList.remove("bad");
+  if (ex) { try { for (const [k, v] of Object.entries(JSON.parse(ex))) sweep[k] = Array.isArray(v) ? v : [v]; } catch (e) { $("extraSweep").classList.add("bad"); errs.push("Extra sweep JSON: " + e.message); } }
+  return { sweep, errs };
+}
+
+// ------------------------------------------------------------------ settings & change handling
+let CASES = [], SWEEP = {}, BASEP = null;
+function collectSettings() {
+  const { base } = readPanel(); const { sweep } = readSweep();
+  return { _comment: "Parallel Line Analysis Studio settings (also usable with dcline_comtrade.py --config)", base, sweep, sweep_mode: sweepMode };
+}
+function applySettings(cfg) {
+  const base = Object.assign({}, cfg.base || {});
+  if (base.source_mva !== undefined) { base.local_mva = base.remote_mva = base.source_mva; delete base.source_mva; }
+  setPanelValues(E.resolveParams(base));
+  const sweep = {}, extra = {};
+  for (const [k0, v] of Object.entries(cfg.sweep || {})) { const k = SWEEP_ALIASES[k0] || k0; if (SWEEPS.some((s) => s.key === k)) sweep[k] = v; else extra[k] = v; }
+  setSweepValues(sweep);
+  $("extraSweep").value = Object.keys(extra).length ? JSON.stringify(extra) : "";
+  setMode(cfg.sweep_mode || "product");
+  onChange();
+}
+function setMode(m) { sweepMode = m; $("modeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); }
+$("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMode(b.dataset.m); onChange(); });
+function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
+let secPerMsample = null, netTimer = null;
+function onChange() {
+  const a = readPanel(), b = readSweep();
+  const errs = a.errs.concat(b.errs);
+  let cases = [];
+  try { BASEP = a.errs.length ? null : E.resolveParams(a.base); } catch (e) { BASEP = null; errs.push(e.message); }
+  if (!errs.length) {
+    try {
+      cases = E.buildCases(a.base, b.sweep, sweepMode);
+      if (cases.length > 200000) throw new Error(`${cases.length} cases is too many (max 200000)`);
+      cases.forEach((c) => E.resolveParams(c));
+    } catch (e) { errs.push(e.message); cases = []; }
+  }
+  $("sweepErr").textContent = errs.join(" · ");
+  CASES = cases; SWEEP = b.sweep;
+  $("btnRun").disabled = !cases.length || running;
+  $("btnPreview").disabled = !cases.length;
+  $("tabCnt").textContent = cases.length.toLocaleString();
+  if (BASEP) {
+    PANEL.forEach((g, gi) => { const el = $("sum_" + gi); if (el) el.textContent = g[3](BASEP); });
+    $("locPct").textContent = `${(100 * BASEP.fault_location_km / BASEP.line_length_km).toFixed(1)} % of the line`;
+  }
+  let bytes = 0, samples = 0, dtus = "-";
+  if (cases.length) {
+    const p = E.resolveParams(cases[0]);
+    const N = Math.round(p.duration_ms * 1e-3 * p.sampling_rate_hz);
+    const nEnds = String(p.ends).split(",").filter(Boolean).length;
+    const per = { binary: 22, binary32: 36, float32: 36, ascii: 62 }[p.comtrade_format] || 22;
+    bytes = N * per * nEnds * cases.length; samples = N * p.oversample * cases.length;
+    dtus = (1e6 / (p.sampling_rate_hz * p.oversample)).toPrecision(3) + " µs";
+  }
+  const est = secPerMsample ? samples / 1e6 * secPerMsample / Math.max(1, nWorkers()) : null;
+  $("stat").innerHTML = [["Cases", cases.length.toLocaleString()], ["Output size", "≈ " + fmtBytes(bytes)], ["Time step", dtus],
+    ["Estimated run time", est === null ? "<span class='small muted'>run a preview first</span>" : est < 90 ? Math.ceil(est) + " s" : (est / 60).toFixed(1) + " min"]]
+    .map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  const sel = $("caseSel"); const prev = sel.value; sel.innerHTML = "";
+  cases.slice(0, 2000).forEach((c, i) => { const o = document.createElement("option"); o.value = i; o.textContent = E.caseName(i + 1, E.resolveParams(c)); sel.appendChild(o); });
+  if (cases.length > 2000) { const o = document.createElement("option"); o.disabled = true; o.textContent = `… ${cases.length - 2000} more`; sel.appendChild(o); }
+  if (prev !== "" && Number(prev) < Math.min(cases.length, 2000)) sel.value = prev;
+  clearTimeout(netTimer); netTimer = setTimeout(renderNetwork, 60);
+}
+
+// ------------------------------------------------------------------ display helpers
+const cabs = (c) => Math.hypot(c[0], c[1]);
+const cang = (c) => Math.atan2(c[1], c[0]) * 180 / Math.PI;
+const fx = (x, d) => Number(x).toFixed(d);
+const g3 = (x) => String(Number(Number(x).toPrecision(3)));
+
+// ------------------------------------------------------------------ single-line diagram
+let SS = null, ssEnd = "local";
+$("ssEndSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { ssEnd = b.dataset.e; $("ssEndSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderPhasors(); });
+const earth = (x, y, st) => `<path class="earth" ${st ? `style="${st}"` : ""} d="M${x} ${y}v8M${x - 10} ${y + 8}h20M${x - 6} ${y + 12}h12M${x - 2} ${y + 16}h4"/>`;
+function renderNetwork() {
+  if (!BASEP) return;
+  const p = BASEP;
+  try { SS = E.steadyState(p); } catch (e) { SS = null; $("sld").innerHTML = `<text x="20" y="40" class="flt">${e.message}</text>`; return; }
+  const L1y = 140, L2y = 240, xb1 = 230, xb2 = 770, xa = 270, xz = 730;
+  const scen = p.scenario, inSvc = scen === "parallel_in_service";
+  const d = p.fault_location_km, Ll = p.line_length_km;
+  const xf = xa + 20 + (xz - xa - 40) * Math.min(1, Math.max(0, d / Ll));
+  const zs = (mva, xr) => { const z = (p.voltage_kv ** 2) / mva, a = Math.atan(xr); return `${g3(z * Math.cos(a))}+j${g3(z * Math.sin(a))} Ω`; };
+  const pq = (e) => { let P = 0, Q = 0; for (let i = 0; i < 3; i++) { P += e.V[i][0] * e.I[i][0] + e.V[i][1] * e.I[i][1]; Q += e.V[i][1] * e.I[i][0] - e.V[i][0] * e.I[i][1]; } return [P / 1e6, Q / 1e6]; };
+  const [P1, Q1] = pq(SS.pre.local);
+  const ends = String(p.ends).split(",");
+  const useIN = p.in_channel === "IN";
+  const cb = (x, y, closed) => `<rect class="cb ${closed ? "closed" : "open"}" x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2"/>`;
+  const ct = (x, y) => `<circle class="ct" cx="${x - 4}" cy="${y}" r="7"/><circle class="ct" cx="${x + 4}" cy="${y}" r="7"/>`;
+  let s = `<text class="ttl" x="500" y="20" text-anchor="middle">${p.voltage_kv} kV · ${p.frequency_hz} Hz · ${p.phase_sequence}</text>`;
+  // sources
+  for (const [side, cx, bx] of [["local", 70, xb1], ["remote", 930, xb2]]) {
+    const dir = side === "local" ? 1 : -1, ys = 190;
+    s += `<line class="w" x1="${cx + 26 * dir}" y1="${ys}" x2="${bx}" y2="${ys}"/>`;
+    const zx = (cx + 26 * dir + bx) / 2;
+    s += `<rect class="zbox" x="${zx - 22}" y="${ys - 9}" width="44" height="18" rx="3"/><text class="lbl" x="${zx}" y="${ys + 4}" text-anchor="middle" style="font-size:10.5px">Zs</text>`;
+    s += `<circle class="src" cx="${cx}" cy="${ys}" r="26"/><path d="M${cx - 12} ${ys} q6 -12 12 0 t12 0" fill="none" stroke-width="2" style="stroke:var(--ink2)"/>`;
+    s += `<line class="w" x1="${cx}" y1="${ys + 26}" x2="${cx}" y2="${ys + 36}"/>${earth(cx, ys + 36)}`;
+    const ta = side === "local" ? "start" : "end", tx = side === "local" ? 14 : 986;
+    s += `<text class="ttl" x="${tx}" y="104" text-anchor="${ta}">${side === "local" ? "Local source" : "Remote source"}</text>`;
+    s += `<text class="val" x="${tx}" y="122" text-anchor="${ta}">${fx(p[side + "_v_pu"], 2)} pu ∠${p[side + "_angle_deg"]}°</text>`;
+    s += `<text class="lbl" x="${tx}" y="138" text-anchor="${ta}">${p[side + "_mva"]} MVA · X/R ${p[side + "_xr"]}</text>`;
+    s += `<text class="lbl" x="${tx}" y="268" text-anchor="${ta}">Z0/Z1 ${p[side + "_z0_z1"]}</text>`;
+    s += `<text class="lbl" x="${tx}" y="284" text-anchor="${ta}">Zs1 ${zs(p[side + "_mva"], p[side + "_xr"])}</text>`;
+  }
+  // buses
+  s += `<line class="bus" x1="${xb1}" y1="110" x2="${xb1}" y2="270"/><line class="bus" x1="${xb2}" y1="110" x2="${xb2}" y2="270"/>`;
+  s += `<text class="lbl" x="${xb1}" y="292" text-anchor="middle">Local bus</text><text class="lbl" x="${xb2}" y="292" text-anchor="middle">Remote bus</text>`;
+  // L1 (faulted)
+  s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 18, L1y, true) + cb(xb2 - 18, L1y, true) + ct(xa - 2, L1y) + ct(xz + 2, L1y);
+  s += `<text class="val" x="${xf > 500 ? 300 : 700}" y="${L1y - 10}" text-anchor="${xf > 500 ? "start" : "end"}">L1 · faulted circuit · P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar →</text>`;
+  // L2 (parallel)
+  const l2cls = inSvc ? "w" : scen === "parallel_out_open" ? "w dim dash" : "w dim";
+  s += `<line class="w" x1="${xb1}" y1="${L2y}" x2="${xb1 + 11}" y2="${L2y}"/><line class="w" x1="${xb2 - 11}" y1="${L2y}" x2="${xb2}" y2="${L2y}"/>`;
+  s += `<line class="${l2cls}" x1="${xb1 + 25}" y1="${L2y}" x2="${xb2 - 25}" y2="${L2y}"/>` + cb(xb1 + 18, L2y, inSvc) + cb(xb2 - 18, L2y, inSvc) + ct(xa - 2, L2y) + ct(xz + 2, L2y);
+  if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 10}"/>${earth(xa + 22, L2y + 10)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 10}"/>${earth(xz - 22, L2y + 10)}`;
+  s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 22}" text-anchor="middle">L2 · parallel circuit · ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
+  // mutual coupling
+  const xm = xf < 500 ? 590 : 310, ym = (L1y + L2y) / 2;
+  s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 14} ${ym} ${xm - 14} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 8} ${L1y + 8} C ${xm + 22} ${ym} ${xm + 22} ${ym} ${xm + 8} ${L2y - 8}"/>`;
+  s += `<text class="coupt" x="${xm + 26}" y="${L2y - 32}">Z0M ${p.r0m_ohm_km}+j${p.x0m_ohm_km} Ω/km</text><text class="coupt" x="${xm + 26}" y="${L2y - 17}">B0M ${p.b0m_us_km} µS/km</text>`;
+  // fault
+  s += `<path class="bolt" d="M${xf + 4} ${L1y + 2} l-12 22 h9 l-7 20 l17 -26 h-9 l8 -16 z"/>`;
+  if (p.fault_type.endsWith("G")) s += `<line class="w" x1="${xf - 2}" y1="${L1y + 42}" x2="${xf - 2}" y2="${L1y + 48}" style="stroke:var(--fault)"/>${earth(xf - 2, L1y + 48, "stroke:var(--fault)")}`;
+  const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 18 : xf + 18;
+  const ifmax = Math.max(...SS.post.IF.map(cabs));
+  s += `<text class="flt" x="${fxo}" y="${L1y + 24}" text-anchor="${fa}">${p.fault_type} · Rf ${p.fault_resistance} Ω · ${p.inception_angle_deg}°</text>`;
+  s += `<text class="lbl" x="${fxo}" y="${L1y + 40}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %) · If ${fx(ifmax / 1e3, 2)} kA</text>`;
+  // recorders
+  const fsT = fsTxt(p.sampling_rate_hz);
+  for (const [end, x] of [["local", xa - 2], ["remote", xz + 2]]) {
+    if (!ends.includes(end)) continue;
+    const dir = end === "local" ? 1 : -1;
+    s += `<path class="sig" d="M${x} ${L1y - 7} V68"/>`;
+    s += `<path class="sig" d="M${x + 11 * dir} ${L2y} h${16 * dir} V${L1y + 14} H${x + 27 * dir} V${L1y - 26} H${x + 10 * dir} V68" style="${useIN ? "opacity:.25" : ""}"/>`;
+    s += `<rect class="relay" x="${x - 66}" y="30" width="132" height="38" rx="8"/><text class="acc" x="${x}" y="46" text-anchor="middle">Recorder ${end === "local" ? "L" : "R"}</text>`;
+    s += `<text class="lbl" x="${x}" y="61" text-anchor="middle" style="font-size:10.5px">3V + 3I + ${useIN ? "IN" : "INp"} · ${fsT}</text>`;
+  }
+  // line data
+  s += `<rect class="pill" x="230" y="318" width="540" height="50" rx="10"/>`;
+  s += `<text class="val" x="500" y="338" text-anchor="middle">${Ll} km · Z1 ${p.r1_ohm_km}+j${p.x1_ohm_km} · Z0 ${p.r0_ohm_km}+j${p.x0_ohm_km} Ω/km</text>`;
+  s += `<text class="lbl" x="500" y="356" text-anchor="middle">B1 ${p.b1_us_km} µS/km · B0 ${p.b0_us_km} µS/km · record ${p.duration_ms} ms, ${p.prefault_pct} % prefault, ${fsT}</text>`;
+  $("sld").innerHTML = s;
+  renderPhasors();
+}
+
+// ------------------------------------------------------------------ phasor diagrams + table
+function phasorSVG(items, title, unit, scaleTxt) {
+  const R = 74, c = 100;
+  const mx = Math.max(1e-12, ...items.map((it) => cabs(it.v)));
+  let s = `<svg viewBox="0 0 200 200"><circle class="ring" cx="${c}" cy="${c}" r="${R}"/><circle class="ring" cx="${c}" cy="${c}" r="${R / 2}"/>`;
+  s += `<line class="ax" x1="${c - R - 6}" y1="${c}" x2="${c + R + 6}" y2="${c}"/><line class="ax" x1="${c}" y1="${c - R - 6}" x2="${c}" y2="${c + R + 6}"/>`;
+  const placed = [];
+  for (const it of items) {
+    const m = cabs(it.v) / mx * R, a = Math.atan2(it.v[1], it.v[0]);
+    if (m < 1) continue;
+    const x = c + m * Math.cos(a), y = c - m * Math.sin(a), col = cssv(it.col);
+    const ah = Math.min(9, m * 0.35), aw = 0.42;
+    s += `<line x1="${c}" y1="${c}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="2.2" ${it.dash ? 'stroke-dasharray="4 3"' : ""}/>`;
+    s += `<path d="M${x} ${y} L${x - ah * Math.cos(a - aw)} ${y + ah * Math.sin(a - aw)} L${x - ah * Math.cos(a + aw)} ${y + ah * Math.sin(a + aw)} Z" fill="${col}"/>`;
+    let rr = m + 12, lx = c + rr * Math.cos(a), ly = c - rr * Math.sin(a);
+    for (let k = 0; k < 6 && placed.some(([px, py]) => Math.hypot(px - lx, py - ly) < 14); k++) { rr += 13; lx = c + rr * Math.cos(a); ly = c - rr * Math.sin(a); }
+    if (lx < 8 || lx > 192 || ly < 10 || ly > 196) { rr = m * 0.55; lx = c + rr * Math.cos(a) + 9 * Math.sin(a); ly = c - rr * Math.sin(a) + 9 * Math.cos(a); }
+    placed.push([lx, ly]);
+    s += `<text x="${lx}" y="${ly + 3}" text-anchor="middle" style="fill:${col};font-weight:650">${it.n}</text>`;
+  }
+  s += `</svg>`;
+  return `<div class="ph"><div class="t">${title}<span style="float:right;font-weight:400;color:var(--faint)">max ${scaleTxt(mx)} ${unit}</span></div>${s}</div>`;
+}
+function renderPhasors() {
+  if (!SS) return;
+  const pre = SS.pre[ssEnd], post = SS.post[ssEnd];
+  const V = (e) => [{ n: "A", v: e.V[0], col: "--pa" }, { n: "B", v: e.V[1], col: "--pb" }, { n: "C", v: e.V[2], col: "--pc" }];
+  const I = (e) => [{ n: "A", v: e.I[0], col: "--pa" }, { n: "B", v: e.I[1], col: "--pb" }, { n: "C", v: e.I[2], col: "--pc" }, { n: "IN", v: e.IN, col: "--pn2", dash: 1 }, { n: "INp", v: e.INp, col: "--pn", dash: 1 }];
+  const kv = (x) => fx(x / 1e3, 1), ka = (x) => fx(x / 1e3, 2);
+  const endT = ssEnd === "local" ? "local end" : "remote end";
+  $("phWrap").innerHTML = phasorSVG(V(pre), `Prefault voltages · ${endT}`, "kV", kv) + phasorSVG(I(pre), `Prefault currents · ${endT}`, "kA", ka) +
+    phasorSVG(V(post), `Fault voltages · ${endT}`, "kV", kv) + phasorSVG(I(post), `Fault currents · ${endT}`, "kA", ka);
+  const row = (name, col, a, b, u, d) => `<tr><td><span class="dot" style="background:var(${col})"></span><span class="q">${name}</span></td><td>${fx(cabs(a) * u, d)}</td><td>${fx(cang(a), 1)}°</td><td>${fx(cabs(b) * u, d)}</td><td>${fx(cang(b), 1)}°</td></tr>`;
+  const exp = BASEP.in_channel;
+  let t = `<tr><th></th><th>Prefault</th><th>∠</th><th>Fault</th><th>∠</th></tr>`;
+  t += `<tr class="grp"><td colspan="5">Bus voltages, ${endT} [kV]</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], pre.V[i], post.V[i], 1e-3, 2); });
+  t += `<tr class="grp"><td colspan="5">Currents into the line, ${endT} [A]</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], pre.I[i], post.I[i], 1, 0); });
+  t += row(`IN, faulted line${exp === "IN" ? " ★" : ""}`, "--pn2", pre.IN, post.IN, 1, 0) + row(`INp, parallel line${exp === "INp" ? " ★" : ""}`, "--pn", pre.INp, post.INp, 1, 0);
+  t += `<tr class="grp"><td colspan="5">Fault current at the fault point [A]</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("If" + ph, ["--pa", "--pb", "--pc"][i], SS.pre.IF[i], SS.post.IF[i], 1, 0); });
+  t += `<tr class="grp"><td colspan="5">★ = residual channel that is exported</td></tr>`;
+  $("viTable").innerHTML = t;
+  let m = `<tr><th>Line mode</th><th>Speed [km/s]</th><th>Zc [Ω]</th><th>R [Ω/km]</th><th>G [µS/km]</th></tr>`;
+  for (const md of SS.modes) m += `<tr><td>${md.name}</td><td>${Math.round(md.v_kms).toLocaleString()}</td><td>${fx(md.Zc, 0)}</td><td>${fx(md.r, 3)}</td><td>${fx(md.g * 1e6, 3)}</td></tr>`;
+  const tt = (km) => `${fx(km / SS.modes[2].v_kms * 1e6, 1)} µs`;
+  m += `<tr class="grp"><td colspan="5">Aerial travel time: to fault ${tt(BASEP.fault_location_km)}, whole line ${tt(BASEP.line_length_km)}</td></tr>`;
+  $("modeTable").innerHTML = m;
+  const warns = [];
+  if (SS.modes.some((md) => md.v_kms > 299792.458)) warns.push("At least one line mode travels faster than light (299,792 km/s), so check B1, B0 and B0M.");
+  if (BASEP.r0m_ohm_km > BASEP.r0_ohm_km) warns.push("R0M > R0, so the inter-circuit mode resistance is clamped to 0.");
+  if (BASEP.comtrade_layout === "cfg_dat" && /Windows/.test(navigator.userAgent) && typeof window.showDirectoryPicker === "function") warns.push("Chrome and Edge on Windows don't let web pages save .cfg files into a folder. The app tries upper-case .CFG first, then falls back to a ZIP. The single .cff layout always writes straight to the folder.");
+  if (SS.endFault) warns.push(`The fault is at the ${SS.endFault} bus terminal.`);
+  $("ssWarn").style.display = warns.length ? "block" : "none"; $("ssWarn").textContent = warns.join(" ");
+}
+
+// ------------------------------------------------------------------ workers
+const WORKER_SRC = $("engine").textContent + `
+function packEnd(r, end) {
+  const V = end === "local" ? r.V_local : r.V_remote, I1 = end === "local" ? r.I1_local : r.I1_remote, I2 = end === "local" ? r.I2_local : r.I2_remote;
+  const inp = new Float64Array(r.N), in1 = new Float64Array(r.N);
+  for (let k = 0; k < r.N; k++) { inp[k] = I2[0][k] + I2[1][k] + I2[2][k]; in1[k] = I1[0][k] + I1[1][k] + I1[2][k]; }
+  return { V, I: I1, INp: inp, IN1: in1 };
+}
+function handle(m, post) {
+  try {
+    if (m.type === "run") {
+      let last = 0;
+      const ex = DCLineEngine.exportCase(m.idx, m.ov, (f) => { const now = Date.now(); if (now - last > 150) { last = now; post({ type: "progress", id: m.id, f }); } });
+      const files = ex.files.map((f) => ({ base: f.base, parts: f.parts.map((p) => ({ ext: p.ext, data: p.data.buffer })) }));
+      const tr = []; files.forEach((f) => f.parts.forEach((p) => tr.push(p.data)));
+      post({ type: "done", id: m.id, idx: m.idx, name: ex.name, files, msamples: ex.r.N * ex.p.oversample / 1e6 }, tr);
+    } else if (m.type === "preview") {
+      const t0 = Date.now();
+      const p = DCLineEngine.resolveParams(m.ov);
+      const r = DCLineEngine.simulate(p, (f) => post({ type: "progress", id: m.id, f }));
+      const data = { local: packEnd(r, "local"), remote: packEnd(r, "remote") };
+      const bufs = [];
+      for (const e of ["local", "remote"]) { const d = data[e]; d.V.concat(d.I, [d.INp, d.IN1]).forEach((a) => bufs.push(a.buffer)); }
+      post({ type: "preview", id: m.id, fs: r.fs, N: r.N, tf: r.tf, data, secs: (Date.now() - t0) / 1000, msamples: r.N * p.oversample / 1e6, p }, bufs);
+    }
+  } catch (e) { post({ type: "error", id: m.id, idx: m.idx, message: String(e && e.message || e) }); }
+}
+if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) self.onmessage = (ev) => handle(ev.data, (msg, tr) => self.postMessage(msg, tr || []));`;
+let workerURL = null, workerOK = true;
+function makeWorker() {
+  if (!workerOK) return null;
+  try { if (!workerURL) workerURL = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })); return new Worker(workerURL); }
+  catch (e) { workerOK = false; log("Background workers are not available, so cases will run on the main thread.", "e"); return null; }
+}
+let mainHandle = null;
+function fakeWorker() {
+  if (!mainHandle) mainHandle = new Function(WORKER_SRC + "\nreturn handle;")();
+  const w = { onmessage: null, terminate() { this.dead = true; } };
+  w.postMessage = (m) => setTimeout(() => { if (!w.dead) mainHandle(m, (msg) => { if (!w.dead && w.onmessage) w.onmessage({ data: msg }); }); }, 10);
+  return w;
+}
+const getWorker = () => makeWorker() || fakeWorker();
+function nWorkers() { return Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)); }
+function log(msg, cls) {
+  const d = document.createElement("div"); if (cls) d.className = cls;
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  const L = $("log"); L.appendChild(d); L.scrollTop = L.scrollHeight;
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+// ------------------------------------------------------------------ waveform preview
+let PV = null, view = null, endSel = "local", pvWorker = null;
+$("endSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { endSel = b.dataset.e; $("endSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); draw(); });
+$("btnPreview").onclick = () => {
+  const i = Number($("caseSel").value || 0); const ov = CASES[i]; if (!ov) return;
+  if (pvWorker) pvWorker.terminate();
+  pvWorker = getWorker();
+  $("btnPreview").disabled = true; $("prevInfo").textContent = "Simulating…";
+  pvWorker.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
+    else if (m.type === "preview") {
+      PV = m; secPerMsample = m.secs / m.msamples;
+      $("prevInfo").textContent = `${E.caseName(i + 1, m.p)} · ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)} · ${m.secs.toFixed(2)} s`;
+      if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
+      $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw();
+    } else if (m.type === "error") { $("prevInfo").textContent = "Error: " + m.message; $("btnPreview").disabled = false; }
+  };
+  pvWorker.postMessage({ type: "preview", id: 0, ov });
+};
+$("caseSel").ondblclick = () => $("btnPreview").click();
+$("zoomSeg").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  if (!PV) return; const T = PV.N / PV.fs;
+  if (b.dataset.z === "full") view = { N: PV.N, t0: 0, t1: T };
+  else if (b.dataset.z === "fault") view = { N: PV.N, t0: Math.max(0, PV.tf - 0.01), t1: Math.min(T, PV.tf + 0.01) };
+  else view = { N: PV.N, t0: Math.max(0, PV.tf - 0.0001), t1: Math.min(T, PV.tf + 0.001) };
+  draw();
+});
+function niceTicks(a, b, n) {
+  const span = b - a; if (!(span > 0)) return [a];
+  const mag = Math.pow(10, Math.floor(Math.log10(span / n)));
+  const step = [1, 2, 2.5, 5, 10].map((x) => x * mag).find((s) => span / s <= n) || 10 * mag;
+  const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-12 * span; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return out;
+}
+function plotSpecs() {
+  const d = PV.data[endSel], useIN = PV.p.in_channel === "IN";
+  return [
+    { title: `Voltages · ${endSel} bus`, unit: "kV", series: [[d.V[0], "--pa"], [d.V[1], "--pb"], [d.V[2], "--pc"]] },
+    { title: `Currents · faulted circuit, ${endSel} end`, unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
+    { title: `Residual currents · exported: ${useIN ? "IN" : "INp"}`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.8 : 1], [d.INp, "--pn", useIN ? 1 : 1.8]] },
+  ];
+}
+function legendHTML() {
+  const useIN = PV ? PV.p.in_channel === "IN" : BASEP && BASEP.in_channel === "IN";
+  return `<span><i style="background:var(--pa)"></i>A</span><span><i style="background:var(--pb)"></i>B</span><span><i style="background:var(--pc)"></i>C</span>` +
+    `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>`;
+}
+const PAD = { l: 54, r: 12, t: 22, b: 22 };
+function draw() {
+  $("legend").innerHTML = legendHTML();
+  const font = "11px " + cssv("--font");
+  for (let k = 0; k < 3; k++) {
+    const cv = $("cv" + k); if (!cv.clientWidth) continue;
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.font = font;
+    if (!PV) { g.fillStyle = cssv("--faint"); if (k === 0) g.fillText("Choose a case and press “Simulate and plot”.", PAD.l, 44); continue; }
+    const spec = plotSpecs()[k], fs = PV.fs, N = PV.N;
+    const i0 = Math.max(0, Math.floor(view.t0 * fs)), i1 = Math.min(N - 1, Math.ceil(view.t1 * fs));
+    const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
+    let ymin = Infinity, ymax = -Infinity;
+    for (const [a] of spec.series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
+    ymin *= 1e-3; ymax *= 1e-3;
+    if (!(ymax > ymin)) { ymin -= 1; ymax += 1; }
+    const padY = (ymax - ymin) * 0.07; ymin -= padY; ymax += padY;
+    const X = (t) => PAD.l + (t - view.t0) / (view.t1 - view.t0) * pw;
+    const Y = (v) => PAD.t + (1 - (v - ymin) / (ymax - ymin)) * ph;
+    g.strokeStyle = cssv("--grid"); g.lineWidth = 1; g.fillStyle = cssv("--muted");
+    for (const tv of niceTicks(view.t0 * 1e3, view.t1 * 1e3, 10)) {
+      const x = X(tv / 1e3); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, PAD.t + ph); g.stroke();
+      const s = String(Number(tv.toPrecision(7))), tw = g.measureText(s).width; if (x + tw / 2 <= W - 2) g.fillText(s, x - tw / 2, H - 6);
+    }
+    for (const yv of niceTicks(ymin, ymax, 5)) { const y = Y(yv); g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(PAD.l + pw, y); g.stroke(); g.fillText(String(Number(yv.toPrecision(4))), 6, y + 4); }
+    g.fillStyle = cssv("--ink2"); g.font = "600 " + font; g.fillText(`${spec.title}  [${spec.unit}]`, PAD.l, 14); g.font = font;
+    g.fillStyle = cssv("--faint"); g.fillText("time [ms]", W - 62, 14);
+    if (PV.tf >= view.t0 && PV.tf <= view.t1) { g.strokeStyle = cssv("--fault"); g.globalAlpha = 0.6; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(PV.tf), PAD.t); g.lineTo(X(PV.tf), PAD.t + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    g.save(); g.beginPath(); g.rect(PAD.l, PAD.t, pw, ph); g.clip();
+    for (const [a, c, lw] of spec.series) {
+      g.strokeStyle = cssv(c); g.lineWidth = lw || 1.2; g.beginPath();
+      const n = i1 - i0 + 1;
+      if (n <= pw * 2) { for (let i = i0; i <= i1; i++) { const x = X(i / fs), y = Y(a[i] * 1e-3); if (i === i0) g.moveTo(x, y); else g.lineTo(x, y); } }
+      else {
+        const per = n / pw;
+        for (let px = 0; px < pw; px++) {
+          const s = i0 + Math.floor(px * per), e = Math.min(i1, i0 + Math.floor((px + 1) * per));
+          let mn = Infinity, mx = -Infinity; for (let i = s; i <= e; i++) { const v = a[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+          const x = PAD.l + px + 0.5; if (px === 0) g.moveTo(x, Y(mn * 1e-3)); else g.lineTo(x, Y(mn * 1e-3)); g.lineTo(x, Y(mx * 1e-3));
+        }
+      }
+      g.stroke();
+    }
+    g.restore(); g.strokeStyle = cssv("--line"); g.strokeRect(PAD.l + 0.5, PAD.t + 0.5, pw, ph);
+  }
+}
+window.addEventListener("resize", () => draw());
+(function () {
+  let drag = null;
+  const tAt = (cv, ev) => { const r = cv.getBoundingClientRect(); const pw = r.width - PAD.l - PAD.r; return view.t0 + Math.min(1, Math.max(0, (ev.clientX - r.left - PAD.l) / pw)) * (view.t1 - view.t0); };
+  for (let k = 0; k < 3; k++) {
+    const cv = $("cv" + k);
+    cv.addEventListener("mousedown", (ev) => { if (PV) drag = { cv, t: tAt(cv, ev), x: ev.clientX }; });
+    cv.addEventListener("mousemove", (ev) => {
+      if (!PV) return;
+      const t = tAt(cv, ev), i = Math.min(PV.N - 1, Math.max(0, Math.round(t * PV.fs))), d = PV.data[endSel], f = (x) => (x * 1e-3).toFixed(2);
+      $("readout").textContent = `t ${(t * 1e3).toFixed(4)} ms (${((t - PV.tf) * 1e6).toFixed(1)} µs after fault) | V ${f(d.V[0][i])} ${f(d.V[1][i])} ${f(d.V[2][i])} kV | I ${f(d.I[0][i])} ${f(d.I[1][i])} ${f(d.I[2][i])} kA | IN ${f(d.IN1[i])} INp ${f(d.INp[i])} kA`;
+      if (drag) { draw(); const g = drag.cv.getContext("2d"), r = drag.cv.getBoundingClientRect(), x0 = drag.x - r.left, x1 = ev.clientX - r.left; g.fillStyle = cssv("--accent-soft"); g.fillRect(Math.min(x0, x1), PAD.t, Math.abs(x1 - x0), r.height - PAD.t - PAD.b); }
+    });
+    cv.addEventListener("dblclick", () => { if (PV) { view = { N: PV.N, t0: 0, t1: PV.N / PV.fs }; draw(); } });
+  }
+  window.addEventListener("mouseup", (ev) => {
+    if (!drag) return; const t1 = tAt(drag.cv, ev), t0 = drag.t, dx = Math.abs(ev.clientX - drag.x); drag = null;
+    if (dx > 4) { view = { N: PV.N, t0: Math.min(t0, t1), t1: Math.max(t0, t1) }; if (view.t1 - view.t0 < 3 / PV.fs) view.t1 = view.t0 + 3 / PV.fs; }
+    draw();
+  });
+})();
+
+// ------------------------------------------------------------------ export
+let dirHandle = null, running = false, cancelFlag = false, pool = [], cancelResolve = null;
+const canPickDir = typeof window.showDirectoryPicker === "function";
+if (!canPickDir) { $("btnFolder").disabled = true; $("folderName").textContent = "(folder export needs Edge or Chrome; a ZIP will be downloaded)"; $("useZip").checked = true; $("useZip").disabled = true; }
+$("btnFolder").onclick = async () => {
+  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); $("folderName").textContent = "→ " + dirHandle.name; $("useZip").checked = false; }
+  catch (e) { if (e.name !== "AbortError") log("Folder access failed: " + e.message + " (use ZIP download)", "e"); }
+};
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+class ZipWriter {
+  constructor() { this.parts = []; this.cd = []; this.offset = 0; }
+  add(name, u8) {
+    const nm = new TextEncoder().encode(name), crc = crc32(u8), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x5c21, true);
+    h.setUint32(14, crc, true); h.setUint32(18, u8.length, true); h.setUint32(22, u8.length, true); h.setUint16(26, nm.length, true);
+    this.parts.push(new Blob([h.buffer, nm, u8])); this.cd.push({ nm, crc, size: u8.length, off: this.offset });
+    this.offset += 30 + nm.length + u8.length;
+    if (this.offset > 4.2e9) throw new Error("ZIP larger than 4 GB, please export to a folder instead");
+  }
+  finish() {
+    const cds = []; let cdSize = 0;
+    for (const e of this.cd) {
+      const h = new DataView(new ArrayBuffer(46));
+      h.setUint32(0, 0x02014b50, true); h.setUint16(4, 20, true); h.setUint16(6, 20, true); h.setUint16(8, 0x0800, true); h.setUint16(14, 0x5c21, true);
+      h.setUint32(16, e.crc, true); h.setUint32(20, e.size, true); h.setUint32(24, e.size, true); h.setUint16(28, e.nm.length, true); h.setUint32(42, e.off, true);
+      cds.push(new Blob([h.buffer, e.nm])); cdSize += 46 + e.nm.length;
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, this.cd.length, true); end.setUint16(10, this.cd.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, this.offset, true);
+    return new Blob([...this.parts, ...cds, end.buffer], { type: "application/zip" });
+  }
+}
+async function probeExt(dir) {
+  for (const ext of ["cfg", "CFG"]) {
+    const n = `__plas_probe_${Date.now()}.${ext}`;
+    try { await dir.getFileHandle(n, { create: true }); try { await dir.removeEntry(n); } catch (e) { /* ignore */ } return ext; }
+    catch (e) { if (!(e instanceof TypeError) && e.name !== "TypeError") throw e; }
+  }
+  return null;
+}
+async function writeOut(sink, name, data) {
+  const u8 = typeof data === "string" ? new TextEncoder().encode(data) : (data instanceof Uint8Array ? data : new Uint8Array(data));
+  if (sink.zip) sink.zip.add(name, u8);
+  else { const fh = await sink.dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(u8); await w.close(); }
+}
+function csvEsc(v) { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+$("btnRun").onclick = async () => {
+  if (!CASES.length || running) return;
+  const useZip = $("useZip").checked || !canPickDir;
+  if (!useZip && !dirHandle) { await $("btnFolder").onclick(); if (!dirHandle) return; }
+  if (!useZip) {
+    try { if ((await dirHandle.queryPermission({ mode: "readwrite" })) !== "granted" && (await dirHandle.requestPermission({ mode: "readwrite" })) !== "granted") throw new Error("permission denied"); }
+    catch (e) { log("No write access to the folder: " + e.message, "e"); return; }
+  }
+  const cases = CASES.slice(), settings = collectSettings();
+  let sink = useZip ? { zip: new ZipWriter() } : { dir: dirHandle };
+  const extMap = {};
+  if (!useZip && cases.some((c) => E.resolveParams(c).comtrade_layout === "cfg_dat")) {
+    // Chrome/Edge on Windows refuse to create *.cfg files from a web page (Chromium issue 380857453).
+    const ok = await probeExt(dirHandle);
+    if (ok === "CFG") { extMap.cfg = "CFG"; extMap.dat = "DAT"; log("This browser blocks “.cfg” names, so the files are saved with upper-case .CFG/.DAT extensions (valid COMTRADE).", "ok"); }
+    else if (ok === null) {
+      sink = { zip: new ZipWriter() };
+      log("This browser does not allow web pages to save .cfg files into a folder (Chrome/Edge on Windows). The CFG+DAT files will be downloaded as a ZIP instead. To write straight into the folder, choose “Single .cff file” under Recording → File layout.", "e");
+    }
+  }
+  running = true; cancelFlag = false; $("btnRun").disabled = true; $("btnCancel").disabled = false;
+  const nW = Math.min(nWorkers(), cases.length);
+  log(`Starting ${cases.length} case(s) on ${nW} worker(s) → ${sink.zip ? "ZIP download" : "folder " + dirHandle.name}`);
+  const t0 = performance.now();
+  let next = 0, done = 0, failed = 0, msTotal = 0; const rows = [], partial = new Array(nW).fill(0);
+  let writeChain = Promise.resolve();
+  const upd = () => {
+    const frac = (done + partial.reduce((a, b) => a + b, 0)) / cases.length;
+    $("bar").style.width = (100 * frac).toFixed(1) + "%";
+    const el = (performance.now() - t0) / 1000, eta = frac > 0.01 ? el / frac - el : NaN;
+    $("progTxt").textContent = `${done}/${cases.length} cases · ${el.toFixed(0)} s elapsed${isFinite(eta) ? ` · about ${eta < 90 ? Math.ceil(eta) + " s" : (eta / 60).toFixed(1) + " min"} left` : ""}`;
+  };
+  await new Promise((resolveAll) => {
+    cancelResolve = resolveAll; pool = [];
+    const dispatch = (w, slot) => {
+      if (cancelFlag || next >= cases.length) { w.terminate(); w.dead = true; if (pool.every((x) => x.dead)) resolveAll(); return; }
+      const i = next++; partial[slot] = 0; w.postMessage({ type: "run", id: i, idx: i + 1, ov: cases[i] });
+    };
+    for (let s = 0; s < nW; s++) {
+      const w = getWorker(); pool.push(w);
+      w.onmessage = (ev) => {
+        const m = ev.data;
+        if (m.type === "progress") { partial[s] = m.f; upd(); return; }
+        if (m.type === "done") {
+          msTotal += m.msamples;
+          const p = E.resolveParams(cases[m.idx - 1]);
+          const row = { case: m.name, files: m.files.map((f) => f.base).join(";"), fault_type: p.fault_type, inception_angle_deg: p.inception_angle_deg, scenario: p.scenario,
+            fault_resistance: p.fault_resistance, local_mva: p.local_mva, remote_mva: p.remote_mva, fault_location_km: p.fault_location_km, sampling_rate_hz: p.sampling_rate_hz, in_channel: p.in_channel, error: "" };
+          for (const k of Object.keys(SWEEP)) if (!(k in row)) row[k] = cases[m.idx - 1][k];
+          rows[m.idx - 1] = row;
+          writeChain = writeChain.then(async () => { for (const f of m.files) for (const pt of f.parts) await writeOut(sink, `${f.base}.${extMap[pt.ext] || pt.ext}`, pt.data); })
+            .catch((e) => { log("Write failed: " + e.message, "e"); cancelFlag = true; });
+          if (cases.length <= 50 || m.idx % Math.ceil(cases.length / 50) === 0) log(`✓ ${m.name}`);
+        } else if (m.type === "error") { failed++; rows[m.idx - 1] = { case: `C${String(m.idx).padStart(5, "0")}`, error: m.message }; log(`✗ case ${m.idx}: ${m.message}`, "e"); }
+        done++; partial[s] = 0; upd(); dispatch(w, s);
+      };
+      dispatch(w, s);
+    }
+  });
+  await writeChain;
+  const secs = (performance.now() - t0) / 1000;
+  if (done) secPerMsample = secs * nW / Math.max(msTotal, 1e-9);
+  const keys = []; rows.forEach((r) => r && Object.keys(r).forEach((k) => { if (!keys.includes(k)) keys.push(k); }));
+  const csv = [keys.join(",")].concat(rows.filter(Boolean).map((r) => keys.map((k) => csvEsc(r[k])).join(","))).join("\r\n") + "\r\n";
+  try {
+    await writeOut(sink, "index.csv", csv);
+    await writeOut(sink, "settings.json", JSON.stringify(Object.assign({ app: "Parallel Line Analysis Studio", engine_version: E.ENGINE_VERSION }, settings), null, 2));
+    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(); downloadBlob(blob, `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
+  } catch (e) { log("Write failed: " + e.message, "e"); }
+  log(`${cancelFlag ? "Cancelled" : "Finished"}: ${done - failed} ok, ${failed} failed, ${secs.toFixed(1)} s.`, failed || cancelFlag ? "e" : "ok");
+  running = false; $("btnCancel").disabled = true; onChange();
+};
+$("btnCancel").onclick = () => { cancelFlag = true; pool.forEach((w) => { w.terminate(); w.dead = true; }); log("Cancelling…", "e"); if (cancelResolve) cancelResolve(); };
+
+// ------------------------------------------------------------------ init
+buildPanel(); buildSweepTable();
+applySettings({ base: {}, sweep: {}, sweep_mode: "product" });
+setTheme(document.documentElement.dataset.theme || "dark");
+
+</script>
+</body>
+</html>

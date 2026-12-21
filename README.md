@@ -1,1 +1,126 @@
-# PLAnalysis
+# Parallel Line Analysis Studio
+
+**Live app: https://saungram.github.io/PLAnalysis/**
+
+Parallel Line Analysis Studio simulates faults on a double-circuit (parallel) transmission line with a
+travelling-wave line model. It exports **COMTRADE** records sampled at up to **2 MHz**, either one case or
+many cases swept over fault type, switching angle, operating scenario, fault resistance, source strength and
+fault location.
+
+It runs entirely in your browser, with nothing to install and nothing uploaded. It also works offline from a
+downloaded copy of `index.html`. The same model is available as a Python command-line tool for scripted
+batch runs.
+
+![Network and steady-state view (dark theme)](docs/screenshot-dark.png)
+
+## Features
+
+* **Network view**: a live single-line diagram with every parameter, the prefault power flow, the fault, the
+  breakers and CTs, and the recorders. It also shows prefault and sustained-fault phasor diagrams and a V/I
+  table (VA–VC, IA–IC, IN, INp, fault current) for either end, plus modal speeds, surge impedances and travel times.
+* **Sweeps**: fault type (AG … ABCG), switching angle, scenario (parallel line in service, out of service and
+  earthed, out of service and isolated), Rf, source MVA, fault location, and any other parameter through JSON.
+  Run every combination or one condition at a time.
+* **Waveform preview**: V, I, IN and INp at the local or remote end, with zoom down to single samples for
+  travelling-wave work.
+* **COMTRADE export**: IEEE C37.111-**2013** (default) or 1999, in ASCII (default), binary16, binary32 or
+  float32, as a `.cfg`/`.dat` pair or a single `.cff` file. Every export includes `index.csv` and `settings.json`.
+* **Channels**: VA, VB, VC, IA, IB, IC of the faulted circuit, and a 7th residual channel, either **INp**
+  (parallel line, the default) or **IN** (faulted line).
+* Dark theme by default, with a light theme. Cases run in parallel on all CPU cores in Web Workers.
+
+![Waveforms](docs/screenshot-waveforms.png)
+
+## Default system
+
+| | |
+|---|---|
+| System | 400 kV, 50 Hz, ABC |
+| Local source | 1.00 pu ∠0°, 5000 MVA, Z0/Z1 = 1, X/R = 10 |
+| Remote source | 1.05 pu ∠−15°, 5000 MVA, Z0/Z1 = 1, X/R = 10 |
+| Line | 100 km; Z1 = 0.015 + j0.25, Z0 = 0.20 + j0.75, Z0M = 0.10 + j0.50 Ω/km |
+| Line shunt | B1 = 5, B0 = 3, B0M = 2 µS/km; G1 = 0.1, G0 = 0.1, G0M = 0 µS/km |
+| Fault | AG, 0 Ω, 30 km (30 %) from the local end, 60° switching angle, parallel line in service |
+| Record | 200 ms, 30 % prefault, 200 kHz, COMTRADE 2013 ASCII, channels 3V + 3I + INp |
+
+The shunt conductance default of 0.1 µS/km matches the PSCAD/EMTDC default (1×10⁻⁷ S/km). Published
+EMTP defaults and measurements range from about 10⁻¹² to 10⁻⁷ S/km. With these defaults all line modes
+travel at about 281,000 km/s.
+
+## Using the web app
+
+1. Open https://saungram.github.io/PLAnalysis/ in Edge or Chrome.
+2. Set the system, sources, line, base case and recording in the left panel.
+3. Check the **Network & steady state** tab.
+4. Under **Sweep & export**, tick the conditions to sweep. Lists accept `0, 30, 60` or `start:step:end`.
+5. Preview any case in **Waveforms**.
+6. Choose an output folder, or download a ZIP, and press **Run sweep and export**.
+
+The **?** button in the header opens the built-in help.
+
+### Windows note on `.cfg` files
+
+Chrome and Edge on Windows do not let web pages create files ending in `.cfg` inside a folder
+([Chromium issue 380857453](https://issues.chromium.org/issues/380857453)). When exporting to a folder, the
+app first tries upper-case `.CFG`/`.DAT` names. If those are also blocked, it downloads the files as a ZIP
+instead. The **Single .cff file** layout (COMTRADE 2013) always writes straight into the folder.
+
+## Python command-line tool
+
+`python/dcline_comtrade.py` runs the same model; its output matches the web app's to floating-point rounding.
+
+```bash
+pip install -r python/requirements.txt
+python python/dcline_comtrade.py --out out_default                       # default case
+python python/dcline_comtrade.py --config python/examples/sweep_oat.json --jobs 4 --plot
+python python/dcline_comtrade.py --sweep fault_type=AG,BC,ABCG --sweep inception_angle_deg=0,45,90 \
+       --set sampling_rate_hz=2000000 --set comtrade_layout=cff --out tw_2MHz
+python python/dcline_comtrade.py --list-params
+python python/validate.py                                                # model checks
+```
+
+You can also pass the `settings.json` the web app writes to `--config`.
+
+## Model
+
+* Both circuits form one 6-conductor, constant-parameter Bergeron line with EMTP lumped losses (R/4, R/2, R/4).
+  A constant real orthogonal transformation decouples it exactly into a common ground mode
+  (Z0+Z0M, B0−B0M), an inter-circuit mode (Z0−Z0M, B0+B0M) and four aerial modes (Z1, B1). Shunt
+  conductance is lumped as G/2 at each end of each section.
+* The line is split at the fault point, so the mutual coupling is kept on both sides of the fault.
+* Each source is an EMF behind a coupled R-L impedance (Z1 from the short-circuit MVA and X/R, Z0 from Z0/Z1).
+* Integration is trapezoidal with a time step of 1/fs, or finer with oversampling. The model starts from an
+  exact phasor steady state, so the prefault record is clean from the first sample.
+* **Switching angle**: the prefault voltage of the reference phase, written Vpk·sin(ωt+θ), has θ equal to the
+  set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the positive peak.
+* **Fault resistance**: for ground faults, Rf runs from the star point to earth. For phase faults, Rf is the
+  phase-to-phase loop resistance.
+* Limitation: the line constants are fixed at the system frequency, so there is no frequency-dependent
+  attenuation. Wavefronts are sharp, and high-frequency ringing decays more slowly than on a real line.
+
+## Validation
+
+`python/validate.py` runs 45 checks:
+
+* The prefault waveform matches the phasor steady state with an error below 1e-5.
+* The post-fault 50 Hz phasors from 1 s runs match an independent phasor short-circuit solution with an
+  error below 1e-5, across the fault types, Rf values, all three scenarios and fault locations.
+* No growth over 1 s.
+* The lumped-loss line agrees with the exact distributed line at 50 Hz to within 2e-4.
+* At 2 MHz, the first travelling-wave arrival is within half a sample of d/v.
+* Every COMTRADE variant reads back correctly in the [`comtrade`](https://pypi.org/project/comtrade/) package.
+
+## Repository layout
+
+```
+index.html            the app (built single file, served by GitHub Pages)
+src/engine.js         simulation engine and COMTRADE writer (browser, Web Worker, Node)
+src/app.js            user interface
+src/template.html     page layout and styles
+src/build.py          python src/build.py  ->  regenerates index.html
+python/               command-line tool, validation, example sweep configs
+docs/                 screenshots
+CHANGELOG.md          release notes
+```
+
+After editing anything in `src/`, run `python src/build.py` and commit the regenerated `index.html`.

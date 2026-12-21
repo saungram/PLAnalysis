@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
+shown in the app header and in `dcline_comtrade.py --version`.
+
+## [1.2.0] - 2026-12-21
+
+### Added
+- Renamed the app to **Parallel Line Analysis Studio**, with a new icon and favicon.
+- Help dialog, opened with the **?** button in the header.
+- Icon-only theme toggle: a sun shows in the dark theme, a moon in the light theme.
+- Line shunt (leakage) conductance G1, G0 and G0M (µS/km), lumped as G/2 at each section end.
+- COMTRADE **IEEE C37.111-2013** output, now the default, with a choice of the 1999 revision.
+- **Single `.cff` file** layout (2013 combined CFG, INF, HDR and DAT). The HDR section records the case parameters.
+- Line-mode table now shows shunt conductance.
+
+### Changed
+- Default COMTRADE data format is now **ASCII**. ASCII values use the full ±99998 range.
+- New default line data: R0 = 0.20 Ω/km, R0M = 0.10 Ω/km, B1 = 5 µS/km, B0 = 3 µS/km, B0M = 2 µS/km,
+  G1 = G0 = 0.1 µS/km, G0M = 0. All modes now travel at about 281,000 km/s, and no modal resistance is negative.
+- A channel that is numerically zero (for example INp of an isolated parallel line) is now written as exact zeros.
+
+### Fixed
+- Export to a folder failed on Windows with "Name is not allowed". Chrome and Edge block web pages from
+  creating `.cfg` files. The app now tests the folder first. It then uses upper-case `.CFG/.DAT` names, or
+  falls back to a ZIP download. The `.cff` layout always writes straight into the folder.
+
+## [1.1.0] - 2026-12-21
+
+### Added
+- Redesigned interface with dark (default) and light themes, and tabs for Network, Sweep & export, and Waveforms.
+- Live single-line diagram with parameters, prefault power flow, fault and recorders.
+- Steady-state prefault and fault phasor diagrams, and a V/I table for either line end.
+- Choice of the 7th channel: **INp** (parallel line residual current) or **IN** (faulted line residual current).
+
+### Changed
+- Defaults: B0M = 1.5 µS/km, source X/R = 10, fault location 30 %.
+
+## [1.0.0] - 2026-12-21
+
+### Added
+- Double-circuit travelling-wave (Bergeron) fault simulator with phasor-exact initialisation.
+- Sweeps of fault type, switching angle, operating scenario, fault resistance, source strength and fault location.
+- COMTRADE export (1999 ASCII/binary; 2013 binary32/float32) at up to 2 MHz, from a single-file browser app
+  and a Python command-line tool that give matching results.
+- Validation suite: steady state, post-fault phasors, stability, travelling-wave arrival times and COMTRADE read-back.

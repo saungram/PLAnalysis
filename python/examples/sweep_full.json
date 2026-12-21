@@ -1,0 +1,15 @@
+{
+  "_comment": "Full factorial sweep (every combination): 11 x 4 x 3 x 3 x 3 = 1188 cases, ~1 GB at 200 kHz binary. Run with --jobs N.",
+  "base": {
+    "sampling_rate_hz": 200000,
+    "ends": "local"
+  },
+  "sweep_mode": "product",
+  "sweep": {
+    "fault_type": ["AG", "BG", "CG", "AB", "BC", "CA", "ABG", "BCG", "CAG", "ABC", "ABCG"],
+    "inception_angle_deg": [0, 30, 60, 90],
+    "scenario": ["parallel_in_service", "parallel_out_grounded", "parallel_out_open"],
+    "fault_resistance": [0, 10, 100],
+    "source_mva": [1000, 5000, 20000]
+  }
+}

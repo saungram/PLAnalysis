@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Line Analysis Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%234d8dff'/><stop offset='1' stop-color='%237c4dff'/></linearGradient></defs><rect width='24' height='24' rx='5' fill='url(%23g)'/><path d='M3 8.5h18M3 15.5h18' stroke='white' stroke-width='2' stroke-linecap='round'/><path d='M13.6 2.5 9.8 10h3.1l-2.2 6.8 5.2-8.6h-3.2l2.4-5.7z' fill='%23ffd166'/></svg>">
+<meta name="description" content="Parallel Line Analysis Studio: double-circuit line fault transients and COMTRADE export with parameter sweeps.">
+<script>try{const t=localStorage.getItem("dcl-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+:root{
+  --font: "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --mono: "Cascadia Mono",Consolas,Menlo,monospace;
+  --r:10px;
+}
+:root[data-theme=dark]{
+  --bg:#0b0f15; --bg2:#0f141c; --panel:#141a23; --panel2:#18202b; --line:#253041; --line2:#1d2633;
+  --ink:#e6edf5; --ink2:#c3cedb; --muted:#8392a6; --faint:#5b687a;
+  --accent:#4d8dff; --accent2:#2f6fe0; --accent-soft:rgba(77,141,255,.14); --accent-ink:#fff;
+  --warn:#f0a83c; --warn-soft:rgba(240,168,60,.14); --err:#ff6b6b; --ok:#3ccf8e; --fault:#ff5a4f;
+  --pa:#ff6b5e; --pb:#f2c14e; --pc:#5aa9ff; --pn:#e6edf5; --pn2:#7f8ea3;
+  --grid:#1c2532; --plotbg:#10161f; --shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.25);
+  --input:#0f141c; --input-line:#2a3647; --log:#070a0f;
+}
+:root[data-theme=light]{
+  --bg:#eef1f5; --bg2:#e7ebf1; --panel:#ffffff; --panel2:#f7f9fc; --line:#dbe1e9; --line2:#e9edf2;
+  --ink:#16202c; --ink2:#2d3a4a; --muted:#5f6d7f; --faint:#9aa6b5;
+  --accent:#1f5fbf; --accent2:#184f9f; --accent-soft:rgba(31,95,191,.10); --accent-ink:#fff;
+  --warn:#b25e00; --warn-soft:#fff3e0; --err:#c0322b; --ok:#0b7a4b; --fault:#d92d20;
+  --pa:#d0392b; --pb:#c08a00; --pc:#1f66c4; --pn:#16202c; --pn2:#8a94a3;
+  --grid:#edf0f4; --plotbg:#ffffff; --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 18px rgba(16,24,40,.06);
+  --input:#ffffff; --input-line:#c8d0db; --log:#0f172a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13px}
+::selection{background:var(--accent-soft)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,var(--panel),var(--bg2));border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#4d8dff,#7c4dff);display:grid;place-items:center;box-shadow:0 4px 14px rgba(77,141,255,.35)}
+.icon-btn.sq{width:34px;height:34px;padding:0;justify-content:center}
+dialog#help{max-width:860px;width:92vw;max-height:86vh;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0;box-shadow:0 24px 64px rgba(0,0,0,.45)}
+dialog#help::backdrop{background:rgba(5,8,12,.55);backdrop-filter:blur(2px)}
+dialog#help .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--panel)}
+dialog#help .hd h3{margin:0;font-size:15px}
+dialog#help .bd{padding:6px 20px 18px;overflow:auto;max-height:calc(86vh - 60px);line-height:1.6;font-size:13px;color:var(--ink2)}
+dialog#help h4{margin:16px 0 4px;font-size:13px;color:var(--ink)}
+dialog#help code{background:var(--panel2);border:1px solid var(--line2);padding:0 4px;border-radius:4px}
+dialog#help a{color:var(--accent)}
+dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:12px}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.ver{color:var(--faint);font-size:11px}
+.icon-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink2);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+.icon-btn:hover{border-color:var(--accent)}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;padding:16px;align-items:start}
+.col-left{position:sticky;top:66px;max-height:calc(100vh - 82px);overflow:auto;padding-right:4px;scrollbar-width:thin}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;box-shadow:var(--shadow)}
+.card>h2{font-size:13px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:10px;font-weight:620;flex-wrap:wrap}
+.card>.body{padding:12px 14px}
+details.card>summary{list-style:none;cursor:pointer;font-weight:620;padding:9px 14px;font-size:12.5px;display:flex;align-items:center;gap:8px;user-select:none;color:var(--ink2)}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary .chev{transition:transform .15s;color:var(--faint)}
+details.card[open]>summary .chev{transform:rotate(90deg)}
+details.card[open]>summary{border-bottom:1px solid var(--line2)}
+details.card>summary .sumv{margin-left:auto;font-weight:400;color:var(--faint);font-size:11.5px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.grid .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+label.f .u{color:var(--faint)}
+input[type=number],input[type=text],select,textarea{font:inherit;color:var(--ink);border:1px solid var(--input-line);border-radius:6px;padding:5px 7px;background:var(--input);width:100%}
+select option{background:var(--panel);color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+input.bad{border-color:var(--err)}
+.hint2{font-size:10.5px;color:var(--faint)}
+button{font:inherit;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{background:var(--accent2)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)} .small{font-size:11.5px}
+.tabs{display:flex;gap:4px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:4px;box-shadow:var(--shadow)}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:8px 16px;border-radius:7px;font-weight:600;display:flex;align-items:center;gap:8px}
+.tabs button.on{background:var(--accent-soft);color:var(--accent)}
+.tabs .cnt{font-size:11px;background:var(--line);color:var(--ink2);border-radius:10px;padding:0 7px;font-weight:500}
+.tab{display:none} .tab.on{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line);background:transparent;color:var(--muted);padding:5px 11px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+table.sw{width:100%;border-collapse:collapse}
+table.sw td{padding:7px 4px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.sw td:first-child{width:26px}
+table.sw td.lbl{width:190px;font-weight:600;color:var(--ink2)}
+table.sw td.hint{color:var(--faint);font-size:11px;width:160px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chips label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--panel2);cursor:pointer;font-size:12px;color:var(--ink2)}
+.chips label.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.chips input{margin:0}
+input[type=checkbox]{accent-color:var(--accent)}
+.links a{color:var(--accent);text-decoration:none;margin-right:8px;font-size:11.5px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 12px}
+.kpi .k{font-size:11px;color:var(--muted)} .kpi .v{font-size:17px;font-weight:650;margin-top:2px}
+.plots canvas{display:block;width:100%;height:200px;border:1px solid var(--line2);border-radius:8px;margin-bottom:8px;background:var(--plotbg);cursor:crosshair}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.progress{height:8px;background:var(--line);border-radius:5px;overflow:hidden;flex:1;min-width:160px}
+.progress>div{height:100%;background:linear-gradient(90deg,var(--accent),#7c4dff);width:0%;transition:width .15s}
+#log{font-family:var(--mono);font-size:11.5px;background:var(--log);color:#cfd9e8;border:1px solid var(--line2);border-radius:8px;padding:9px;height:180px;overflow:auto;white-space:pre-wrap;margin-top:10px}
+#log .e{color:#ff9b91} #log .ok{color:#7ee2b0}
+.msg-err{color:var(--err);font-size:12px;margin-top:6px}
+.readout{font-family:var(--mono);font-size:11px;color:var(--muted);min-height:16px}
+.note{font-size:12px;color:var(--muted);line-height:1.55}
+.note code{background:var(--panel2);border:1px solid var(--line2);padding:0 4px;border-radius:4px;color:var(--ink2)}
+.note b{color:var(--ink2)}
+#sld{width:100%;height:auto;display:block}
+#sld text{font-family:var(--font)}
+#sld .w{stroke:var(--ink2);stroke-width:2;fill:none}
+#sld .bus{stroke:var(--ink);stroke-width:6;stroke-linecap:round}
+#sld .lbl{fill:var(--muted);font-size:12px}
+#sld .ttl{fill:var(--ink);font-size:13px;font-weight:650}
+#sld .val{fill:var(--ink2);font-size:12px}
+#sld .acc{fill:var(--accent);font-size:12px;font-weight:600}
+#sld .flt{fill:var(--fault);font-size:12.5px;font-weight:650}
+#sld .cb{stroke:var(--ink2);stroke-width:1.6}
+#sld .cb.closed{fill:var(--ink2)} #sld .cb.open{fill:var(--panel)}
+#sld .ct{stroke:var(--accent);stroke-width:1.8;fill:none}
+#sld .sig{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+#sld .relay{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4}
+#sld .src{fill:var(--panel2);stroke:var(--ink2);stroke-width:2}
+#sld .zbox{fill:var(--panel2);stroke:var(--ink2);stroke-width:1.5}
+#sld .dim{opacity:.45}
+#sld .dash{stroke-dasharray:7 6}
+#sld .bolt{fill:var(--fault)}
+#sld .earth{stroke:var(--ink2);stroke-width:1.8}
+#sld .coup{stroke:var(--warn);stroke-width:1.4;fill:none;stroke-dasharray:3 3}
+#sld .coupt{fill:var(--warn);font-size:11.5px}
+#sld .pill{fill:var(--panel2);stroke:var(--line)}
+.ph-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ph{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px}
+.ph .t{font-size:11.5px;font-weight:600;color:var(--ink2);padding:2px 4px}
+.ph svg{width:100%;height:auto;display:block}
+.ph svg .ring{stroke:var(--grid);fill:none} .ph svg .ax{stroke:var(--line)}
+.ph svg text{font-size:10px;fill:var(--muted);font-family:var(--font)}
+table.vi{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+table.vi th,table.vi td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.vi th{color:var(--muted);font-weight:600;font-size:11.5px}
+table.vi td:first-child,table.vi th:first-child{text-align:left}
+table.vi tr.grp td{color:var(--faint);font-size:11px;text-align:left;padding-top:10px;border-bottom:0}
+table.vi .q{font-weight:650}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.warnbox{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12px;display:none}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media (max-width:1250px){.two{grid-template-columns:1fr}.ph-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M2.5 8.5h19M2.5 15.5h19" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="8.5" r="1.6" fill="#fff"/><circle cx="19" cy="8.5" r="1.6" fill="#fff"/><circle cx="5" cy="15.5" r="1.6" fill="#fff"/><circle cx="19" cy="15.5" r="1.6" fill="#fff"/><path d="M13.6 2.5 9.8 10h3.1l-2.2 6.8 5.2-8.6h-3.2l2.4-5.7z" fill="#ffd166" stroke="#14213d" stroke-width=".6" stroke-linejoin="round"/></svg></div>
+  <div><h1>Parallel Line Analysis Studio</h1><div class="sub">Double-circuit line fault transients → COMTRADE · up to 2 MHz · parameter sweeps</div></div>
+  <div class="hdr-right"><span class="ver" id="ver"></span>
+    <button class="icon-btn sq" id="helpBtn" title="Help" aria-label="Help"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.1"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg></button>
+    <button class="icon-btn sq" id="themeBtn" title="Switch theme" aria-label="Switch theme"></button></div>
+</header>
+<main>
+<div class="col-left" id="params"></div>
+
+<div class="col-right">
+  <nav class="tabs" id="tabs">
+    <button data-t="net" class="on">Network &amp; steady state</button>
+    <button data-t="sweep">Sweep &amp; export <span class="cnt" id="tabCnt">1</span></button>
+    <button data-t="wave">Waveforms</button>
+  </nav>
+
+  <section class="tab on" id="tab-net">
+    <section class="card">
+      <h2>Power system <span class="muted small" style="font-weight:400">Base case. The diagram updates as you edit parameters.</span></h2>
+      <div class="body"><svg id="sld" viewBox="0 0 1000 380" role="img" aria-label="Single-line diagram"></svg></div>
+    </section>
+    <section class="card">
+      <h2>Steady-state phasors (system frequency, RMS)
+        <span style="margin-left:auto" class="seg" id="ssEndSeg"><button data-e="local" class="on">Local end</button><button data-e="remote">Remote end</button></span>
+      </h2>
+      <div class="body">
+        <div class="ph-wrap" id="phWrap"></div>
+        <div class="two">
+          <table class="vi" id="viTable"></table>
+          <div>
+            <table class="vi" id="modeTable"></table>
+            <div class="warnbox" id="ssWarn"></div>
+            <p class="note" style="margin-top:10px">Angles are referenced to the local source phase-A EMF (0°). Currents flow from the bus into the line.
+              “Fault” is the sustained fault steady state, which the waveform settles to after the transient.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="tab" id="tab-sweep">
+    <section class="card">
+      <h2>Sweep conditions <span class="muted small" style="font-weight:400">Tick a condition to sweep it. Unticked conditions use the base case.</span></h2>
+      <div class="body">
+        <table class="sw" id="sweepTable"></table>
+        <div class="row" style="margin-top:10px">
+          <span class="muted">Combine</span>
+          <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One condition at a time</button></span>
+          <details style="margin-left:auto"><summary class="small muted" style="cursor:pointer">Extra sweep parameters (JSON)</summary>
+            <textarea id="extraSweep" rows="3" style="width:420px;margin-top:6px" placeholder='{"local_xr":[5,10,20], "remote_angle_deg":[-30,-15]}'></textarea>
+            <div class="note">Sweep any other parameter, given as name: list of values.</div>
+          </details>
+        </div>
+        <div class="kpis" id="stat"></div>
+        <div id="sweepErr" class="msg-err"></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Export COMTRADE</h2>
+      <div class="body">
+        <div class="row">
+          <button id="btnFolder">📁 Choose output folder…</button>
+          <span id="folderName" class="muted"></span>
+          <span class="muted">or</span>
+          <label class="row" style="gap:5px"><input type="checkbox" id="useZip"> Download a ZIP instead</label>
+          <button class="primary" id="btnRun" style="margin-left:auto">Run sweep and export</button>
+          <button id="btnCancel" disabled>Cancel</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div class="progress"><div id="bar"></div></div>
+          <span id="progTxt" class="muted small" style="min-width:230px"></span>
+        </div>
+        <div id="log"></div>
+        <p class="note">Each case gives a <code>.cfg</code>/<code>.dat</code> pair per recorded end, named like
+          <code>C00001_AG_60deg_Rf0_PIS_5000MVA_30km_L.cfg/.dat</code> (or one <code>.cff</code>). The channels are VA VB VC, IA IB IC and either <b>INp</b> (parallel line) or <b>IN</b> (faulted line), as chosen under Recording.
+          <code>index.csv</code> lists every case. <code>settings.json</code> also works with the Python tool (<code>--config</code>).</p>
+      </div>
+    </section>
+  </section>
+
+  <section class="tab" id="tab-wave">
+    <section class="card">
+      <h2>Waveform preview
+        <span style="margin-left:auto;font-weight:400" class="row">
+          <select id="caseSel" style="width:360px"></select>
+          <span class="seg" id="endSeg"><button data-e="local" class="on">Local end</button><button data-e="remote">Remote end</button></span>
+          <button class="primary" id="btnPreview">Simulate and plot</button>
+        </span>
+      </h2>
+      <div class="body">
+        <div class="row" style="margin-bottom:8px">
+          <span class="seg" id="zoomSeg"><button data-z="full">Full record</button><button data-z="fault">Fault ±10 ms</button><button data-z="tw">First 1 ms after fault</button></span>
+          <span class="muted small">Drag to zoom · double-click to reset</span>
+          <span id="prevInfo" class="muted small" style="margin-left:auto"></span>
+        </div>
+        <div class="plots" id="plots"><canvas id="cv0"></canvas><canvas id="cv1"></canvas><canvas id="cv2"></canvas></div>
+        <div class="row" style="justify-content:space-between">
+          <div class="legend" id="legend"></div>
+          <div class="readout" id="readout"></div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="card"><h2>Model notes</h2><div class="body note">
+    Both circuits form one 6-conductor travelling-wave line (constant-parameter Bergeron model with EMTP lumped losses R/4, R/2, R/4). It is decoupled exactly into a common ground mode (Z0+Z0M, B0−B0M), an inter-circuit mode (Z0−Z0M, B0+B0M) and four aerial modes (Z1, B1). The line is split at the fault point, so the mutual coupling is kept on both sides of the fault.
+    Each source is an EMF behind a coupled R-L impedance. Integration is trapezoidal with a time step of 1/fs, and the model starts from an exact phasor steady state.
+    For ground faults, Rf runs from the star point to earth. For phase faults, Rf is the phase-to-phase loop resistance.
+    <b>Switching angle:</b> the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the peak.
+    Shunt leakage conductance (G1, G0, G0M) is lumped as G/2 at each end of every line section.
+    The results match the validated Python tool <code>dcline_comtrade.py</code> sample for sample.
+  </div></section>
+</div>
+</main>
+
+<dialog id="help">
+  <div class="hd"><h3>Help · Parallel Line Analysis Studio</h3><button class="icon-btn" id="helpClose" style="margin-left:auto">Close</button></div>
+  <div class="bd">
+    <h4>What it does</h4>
+    Simulates faults on circuit L1 of a double-circuit (parallel) line with a travelling-wave line model, and exports COMTRADE records at up to 2 MHz. Exports can cover a single case or a sweep of many cases.
+    <h4>Quick start</h4>
+    <ol>
+      <li>Set the system, sources, line and recording in the left panel. The <b>Base case</b> group holds the fault and the scenario.</li>
+      <li>Check the <b>Network &amp; steady state</b> tab. It shows the single-line diagram, the prefault and fault phasors at either end, and the line modes.</li>
+      <li>In <b>Sweep &amp; export</b>, tick the conditions to sweep: fault type, switching angle, scenario, Rf, source MVA or fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>.</li>
+      <li>In <b>Waveforms</b>, pick any case and press <b>Simulate and plot</b>. Drag to zoom. <i>First 1 ms after fault</i> shows the travelling waves.</li>
+      <li>Choose an output folder or tick <b>Download a ZIP</b>, then press <b>Run sweep and export</b>.</li>
+    </ol>
+    <h4>COMTRADE output</h4>
+    <ul>
+      <li>Default: IEEE C37.111-2013 (the latest revision), ASCII data, as a .cfg + .dat pair. Binary 16/32-bit, Float32 and the 1999 revision are also available.</li>
+      <li>Channels: VA, VB, VC at the bus; IA, IB, IC of the faulted circuit, flowing into the line; and a 7th residual channel, either <b>INp</b> (parallel line) or <b>IN</b> (faulted line). All values are primary, and the VT and CT ratios are written to the .cfg file.</li>
+      <li><b>Single .cff file</b> layout: the 2013 combined format, holding the CFG, INF, HDR (case parameters) and DAT in one file.</li>
+      <li><b>Windows note:</b> Chrome and Edge do not let web pages create <code>.cfg</code> files in a folder. The app first tries upper-case <code>.CFG/.DAT</code>. If that is also blocked, it downloads a ZIP instead. The .cff layout always writes straight into the folder.</li>
+      <li>Every export includes <code>index.csv</code>, which lists all cases, and <code>settings.json</code>. You can reload <code>settings.json</code> with <b>Load settings…</b>, or pass it to the Python tool with <code>python dcline_comtrade.py --config settings.json</code>.</li>
+    </ul>
+    <h4>Definitions</h4>
+    <ul>
+      <li><b>Switching angle</b>: the prefault voltage of the reference phase, written Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>
+      <li><b>Fault resistance</b>: for ground faults, Rf runs from the fault star point to earth. For phase faults, Rf is the phase-to-phase loop resistance.</li>
+      <li><b>Scenarios</b>: parallel line in service; out of service and earthed at both ends; or out of service and isolated.</li>
+      <li><b>Line data</b>: B and G are per-km susceptance and conductance in µS/km. B0M and G0M couple the two circuits in zero sequence.</li>
+    </ul>
+    <h4>Model</h4>
+    The model is a 6-conductor constant-parameter Bergeron line with EMTP lumped losses, decoupled exactly into common-ground, inter-circuit and aerial modes, and split at the fault. Each source is an EMF behind a coupled R-L impedance. Integration is trapezoidal with a time step of 1/fs, starting from an exact phasor steady state. The results match the validated Python tool. Because the line constants are fixed at the system frequency, high-frequency ringing decays more slowly than on a real line.
+    <h4>Source and updates</h4>
+    <a href="https://github.com/saungram/PLAnalysis" target="_blank" rel="noopener">github.com/saungram/PLAnalysis</a> · live app: <a href="https://saungram.github.io/PLAnalysis/" target="_blank" rel="noopener">saungram.github.io/PLAnalysis</a>. The app runs entirely in your browser, with nothing uploaded, and it also works offline from a downloaded copy of <code>index.html</code>.
+  </div>
+</dialog>
+
+<script id="engine">
+/*__ENGINE__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>
