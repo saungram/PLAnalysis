@@ -460,7 +460,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
     For ground faults, Rf runs from the star point to earth. For phase faults, Rf is the phase-to-phase loop resistance.
     <b>Switching angle:</b> the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the peak.
     Shunt leakage conductance (G1, G0, G0M) is lumped as G/2 at each end of every line section.
-    The results match the validated Python tool <code>dcline_comtrade.py</code> sample for sample.
+    With line data from tower geometry, an untransposed line is decoupled into six modes with a constant real transformation from the full 6 × 6 matrices. The <b>frequency-dependent</b> option replaces the Bergeron sections with a modal model of the J. Marti type: the surge impedance and the propagation function of each mode are fitted with real poles from 0.5 Hz to beyond the Nyquist frequency, using Carson / Deri earth return at every frequency, and solved by recursive convolution. High-frequency ringing then dies away as on a real line.
+    With the constant-parameter model and sequence data, and no breakers, instrument transformers or nonlinear faults, the results match the validated Python tool <code>dcline_comtrade.py</code> sample for sample.
   </div></section>
 </main>
 </div>

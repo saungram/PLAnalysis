@@ -3,6 +3,21 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.0.0] - 2026-12-21
+
+### Added
+- **Frequency-dependent line model** (Line group, needs line data from tower geometry). Each mode's surge
+  impedance and propagation function are fitted with real poles over 0.5 Hz to beyond the Nyquist frequency
+  from Carson / Deri line constants at every frequency, and solved by recursive convolution (J. Marti type,
+  constant real transformation). Works for transposed and untransposed lines, with breakers, faults and
+  everything else. High-frequency ringing after a fault now dies out within a few milliseconds instead of
+  about 100 ms, and wavefronts are attenuated and dispersed with distance.
+
+This release completes the v2 feature set: TW analysis with the Bewley lattice, phasors over time, new fault
+cases, breakers and auto-reclose, series compensation, channel picker, COMTRADE import, instrument
+transformers, presets, share links, reports, Monte Carlo sweeps, tower geometry and the frequency-dependent
+line.
+
 ## [1.9.0] - 2026-12-21
 
 ### Added

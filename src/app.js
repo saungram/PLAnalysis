@@ -49,13 +49,14 @@ const PANEL = [
   ["Line", false, [
     ["line_length_km", "Length", "km"], null,
     ["line_input", "Line data from", "", [["sequence", "Sequence data (below)"], ["geometry_transposed", "Tower geometry, transposed"], ["geometry_untransposed", "Tower geometry, untransposed"]]],
+    ["line_model", "Line model", "", [["constant", "Constant parameter (Bergeron)"], ["fd", "Frequency dependent (needs geometry)"]]],
     ["r1_ohm_km", "R1", "Ω/km"], ["x1_ohm_km", "X1", "Ω/km"],
     ["r0_ohm_km", "R0", "Ω/km"], ["x0_ohm_km", "X0", "Ω/km"],
     ["r0m_ohm_km", "R0M (mutual)", "Ω/km"], ["x0m_ohm_km", "X0M (mutual)", "Ω/km"],
     ["b1_us_km", "B1 (C1)", "µS/km"], ["b0_us_km", "B0 (C0)", "µS/km"],
     ["b0m_us_km", "B0M (inter-circuit)", "µS/km"], null,
     ["g1_us_km", "G1 (leakage)", "µS/km"], ["g0_us_km", "G0 (leakage)", "µS/km"],
-    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km${p.line_input === "sequence" ? "" : ", from geometry"}`],
+    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km${p.line_input === "sequence" ? "" : ", from geometry"}${p.line_model === "fd" ? ", FD" : ""}`],
   ["Tower geometry", false, [
     ["geo_phase_xy", "Phase positions x y (m): A1; B1; C1; A2; B2; C2", ""], ["geo_ew_xy", "Earth wires x y (m), empty for none", ""],
     ["geo_sag_m", "Phase conductor sag", "m"], ["geo_ew_sag_m", "Earth wire sag", "m"],
@@ -122,7 +123,7 @@ const PANEL = [
     ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
     (p) => { const t = []; if (p.ct_model !== "ideal") t.push("CT sat"); if (p.vt_model !== "ideal") t.push("CVT"); if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
 ];
-const FULL = new Set(["geo_phase_xy", "geo_ew_xy", "line_input", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
+const FULL = new Set(["geo_phase_xy", "geo_ew_xy", "line_input", "line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 

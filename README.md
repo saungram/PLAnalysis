@@ -37,7 +37,8 @@ available as a Python command-line tool for scripted batch runs.
   is listed in the waveform view and in the COMTRADE header file.
 * **Series compensation** at either or both line ends, with MOV protection.
 * **Line constants from tower geometry** (Carson / Deri complex depth, bundles, earth wires), for a
-  transposed line (gives the sequence data) or an untransposed line (full 6 × 6 modal model).
+  transposed line (gives the sequence data) or an untransposed line (full 6 × 6 modal model), and an
+  optional **frequency-dependent line model** with realistic attenuation and dispersion of travelling waves.
 * **Convenience**: example and named presets, share links, Monte Carlo sweeps, PNG or PDF case reports, and
   the phone share sheet for exports.
 * **Instrument transformers**: saturating CT, CVT, anti-alias filter, recorder decimation, ADC quantisation
@@ -136,8 +137,14 @@ You can also pass the `settings.json` the web app writes to `--config`.
   connected shows a realistic recovery voltage. Cases without breaker operation are unchanged.
 * Arcing and high-impedance faults and MOVs are solved with the compensation method (Newton iteration on the
   nonlinear branches at each time step).
-* Limitation: the line constants are fixed at the system frequency, so there is no frequency-dependent
-  attenuation. Wavefronts are sharp, and high-frequency ringing decays more slowly than on a real line.
+* **Frequency-dependent line** (needs tower geometry): a modal model of the J. Marti type. For each mode the
+  surge impedance Zc(s) and the propagation function A(s) = e^(−γℓ) are fitted with fixed real poles from
+  0.5 Hz to beyond the Nyquist frequency (least squares, A with a delay taken at the top of the band), using
+  Carson / Deri earth return at each frequency, and solved by recursive convolution. The transformation is
+  the constant real one of the line model.
+* With the constant-parameter model the line constants are fixed at the system frequency, so wavefronts are
+  sharp and high-frequency ringing decays more slowly than on a real line. Use the frequency-dependent model
+  for realistic attenuation and dispersion.
 
 ## Validation
 

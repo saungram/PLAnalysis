@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.9.0";
+const ENGINE_VERSION = "2.0.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -41,7 +41,7 @@ const DEFAULTS = {
   aa_filter: "none", aa_fc_hz: 0.0, rec_decimate: 1,
   adc_bits: 0, adc_v_fs_pu: 2.0, adc_i_fs_pu: 40.0, noise_snr_db: 0.0, noise_seed: 1,
   // v2: line constants from tower geometry (sequence data is used unless line_input says otherwise)
-  line_input: "sequence",
+  line_input: "sequence", line_model: "constant",
   geo_phase_xy: "-7.5 38; -9.5 29; -7.5 20; 7.5 38; 9.5 29; 7.5 20", geo_ew_xy: "0 47",
   geo_sag_m: 12.0, geo_bundle: 4, geo_bundle_spacing_m: 0.45,
   geo_cond_diam_mm: 31.8, geo_cond_r_ohm_km: 0.068, geo_cond_gmr_ratio: 0.81,
@@ -51,7 +51,7 @@ const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", 
   "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel",
   "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "cb_trip", "cb_poles", "ar_mode",
   "sc_location", "sc_mov", "channels", "ct_model", "vt_model", "aa_filter",
-  "line_input", "geo_phase_xy", "geo_ew_xy"]);
+  "line_input", "geo_phase_xy", "geo_ew_xy", "line_model"]);
 
 const ALIASES = {
   source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
@@ -108,6 +108,8 @@ function resolveParams(ov) {
   if (p.comtrade_layout === "cff") p.comtrade_rev = 2013;
   if (!["sequence", "geometry_transposed", "geometry_untransposed"].includes(p.line_input)) throw new Error("line_input must be sequence, geometry_transposed or geometry_untransposed");
   if (p.line_input !== "sequence") applyGeometry(p);
+  if (!["constant", "fd"].includes(p.line_model)) throw new Error("line_model must be constant or fd");
+  if (p.line_model === "fd" && p.line_input === "sequence") throw new Error("The frequency-dependent line model needs line data from tower geometry (Line data from: tower geometry)");
   if (!(p.voltage_kv > 0)) throw new Error("System voltage must be > 0 (got " + p.voltage_kv + ")");
   if (!(p.frequency_hz > 0)) throw new Error("Frequency must be > 0 (got " + p.frequency_hz + ")");
   if (!(p.line_length_km > 0)) throw new Error("Line length must be > 0 (got " + p.line_length_km + ")");
@@ -240,8 +242,8 @@ function cmatInv(A) { const n = A.length, cols = []; for (let j = 0; j < n; j++)
 function cmatMul(A, B) { return A.map((r) => B[0].map((_, j) => r.reduce((s, a, k) => C.add(s, C.mul(a, B[k][j])), [0, 0]))); }
 const clog = (z) => [Math.log(C.abs(z)), C.arg(z)];
 const csqrt = (z) => { const r = Math.sqrt(C.abs(z)), t = C.arg(z) / 2; return [r * Math.cos(t), r * Math.sin(t)]; };
-function lineConstants(p) {
-  const w = 2 * Math.PI * p.frequency_hz, mu0 = 4e-7 * Math.PI, eps0 = 8.854187817e-12;
+function lineConstants(p, wAt) {
+  const w = wAt || 2 * Math.PI * p.frequency_hz, mu0 = 4e-7 * Math.PI, eps0 = 8.854187817e-12;
   const ph = parseXY(p.geo_phase_xy, 6), ew = parseXY(p.geo_ew_xy);
   const n = Math.max(1, Math.round(p.geo_bundle));
   const rc = p.geo_cond_diam_mm / 2000, A = n > 1 ? p.geo_bundle_spacing_m / (2 * Math.sin(Math.PI / n)) : 0;
@@ -343,6 +345,77 @@ function geometryLineModel(p) {
     names: ["Ground (untransposed)", "Inter-circuit (untransposed)", "Aerial 1", "Aerial 2", "Aerial 3", "Aerial 4"] };
 }
 
+// ---------------------------------------------------------------- frequency-dependent line (modal, J. Marti type)
+// Each mode q: Zc(s) ≈ k0 + Σ k_j / (s + p_j) and A(s) = e^{-γℓ} ≈ e^{-sτ} (c0 + Σ c_i / (s + a_i)), both with
+// fixed real poles spread over the band (0.5 Hz to a few times the Nyquist frequency) and least-squares residues.
+// The direct term c0 is allowed because the delayed input is already known when it is needed. The transformation stays the constant real T of the line model.
+function lsq(Ar, b) { // least squares by Householder QR; Ar: rows × cols
+  const m = Ar.length, n = Ar[0].length, A = Ar.map((r) => r.slice()), y = b.slice();
+  for (let k = 0; k < n; k++) {
+    let nrm = 0; for (let i = k; i < m; i++) nrm += A[i][k] * A[i][k]; nrm = Math.sqrt(nrm); if (nrm === 0) continue;
+    const al = A[k][k] > 0 ? -nrm : nrm, v = new Float64Array(m); for (let i = k; i < m; i++) v[i] = A[i][k]; v[k] -= al;
+    let vv = 0; for (let i = k; i < m; i++) vv += v[i] * v[i]; if (vv === 0) continue;
+    for (let j = k; j < n; j++) { let d = 0; for (let i = k; i < m; i++) d += v[i] * A[i][j]; d = 2 * d / vv; for (let i = k; i < m; i++) A[i][j] -= d * v[i]; }
+    let d = 0; for (let i = k; i < m; i++) d += v[i] * y[i]; d = 2 * d / vv; for (let i = k; i < m; i++) y[i] -= d * v[i];
+  }
+  const x = new Array(n).fill(0);
+  for (let k = n - 1; k >= 0; k--) { let t = y[k]; for (let j = k + 1; j < n; j++) t -= A[k][j] * x[j]; x[k] = Math.abs(A[k][k]) > 1e-14 * Math.abs(A[0][0]) ? t / A[k][k] : 0; }
+  return x;
+}
+const logspace = (a, b, n) => Array.from({ length: n }, (_, i) => Math.pow(10, Math.log10(a) + (Math.log10(b) - Math.log10(a)) * i / (n - 1)));
+// fit H(jω) ≈ d + Σ r_j / (jω + p_j) at the given frequencies, with fixed real poles (linear least squares)
+function rationalFit(freqs, H, poles, withConst, wts) {
+  const rows = [], rhs = [];
+  freqs.forEach((f, i) => {
+    const w = 2 * Math.PI * f, wt = wts ? wts[i] : 1, re = [], im = [];
+    if (withConst) { re.push(1 * wt); im.push(0); }
+    for (const pp of poles) { const d = pp * pp + w * w; re.push(pp / d * wt); im.push(-w / d * wt); }
+    rows.push(re, im); rhs.push(H[i][0] * wt, H[i][1] * wt);
+  });
+  const n = rows[0].length, sc = []; for (let j = 0; j < n; j++) { let s2 = 0; for (const r of rows) s2 += r[j] * r[j]; sc.push(Math.sqrt(s2) || 1); }
+  const As = rows.map((r) => r.map((x, j) => x / sc[j]));
+  const x = lsq(As, rhs).map((v, j) => v / sc[j]);
+  return withConst ? { d: x[0], r: x.slice(1), p: poles.slice() } : { d: 0, r: x, p: poles.slice() };
+}
+const ratEval = (F, w) => { let s2 = [F.d, 0]; F.r.forEach((r, j) => { s2 = C.add(s2, C.div([r, 0], [F.p[j], w])); }); return s2; };
+// modal series impedance per km at angular frequency w, using the constant T of the line model
+function fdModalZ(p, LM, w) {
+  const LC = lineConstants(p, w); let Z = LC.Z;
+  if (p.line_input === "geometry_transposed") {
+    const same = (i, j) => Math.floor(i / 3) === Math.floor(j / 3);
+    const avg = (f) => { let s0 = [0, 0], n = 0; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if (f(i, j)) { s0 = C.add(s0, Z[i][j]); n++; } return [s0[0] / n, s0[1] / n]; };
+    const Zs = avg((i, j) => i === j), Zm = avg((i, j) => i !== j && same(i, j)), Zmm = avg((i, j) => !same(i, j));
+    Z = Z.map((r, i) => r.map((_, j) => (i === j ? Zs : same(i, j) ? Zm : Zmm)));
+  }
+  const T = LM.T;
+  return [0, 1, 2, 3, 4, 5].map((q) => { let s2 = [0, 0]; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) s2 = C.add(s2, [T[i][q] * Z[i][j][0] * T[j][q], T[i][q] * Z[i][j][1] * T[j][q]]); return s2; });
+}
+function fdPrepare(p, LM, fmax) {
+  const fmin = 0.5, freqs = logspace(fmin, fmax, 160);
+  const zq = freqs.map((f) => fdModalZ(p, LM, 2 * Math.PI * f));
+  const yq = (q, w) => [LM.g[q], w * LM.C[q]];
+  const zcPoles = logspace(fmin * 2 * Math.PI, fmax * 2 * Math.PI * 3, Math.round(3 * Math.log10(3 * fmax / fmin)) + 1);
+  const modes = [];
+  for (let q = 0; q < 6; q++) {
+    const gam = freqs.map((f, i) => csqrt(C.mul(zq[i][q], yq(q, 2 * Math.PI * f))));
+    const Zc = freqs.map((f, i) => csqrt(C.div(zq[i][q], yq(q, 2 * Math.PI * f))));
+    const zf = rationalFit(freqs, Zc, zcPoles, true, Zc.map((z) => 1 / C.abs(z)));
+    let err = 0; freqs.forEach((f, i) => { err = Math.max(err, C.abs(C.sub(ratEval(zf, 2 * Math.PI * f), Zc[i])) / C.abs(Zc[i])); });
+    modes.push({ freqs, gam, Zc: zf, zcErr: err });
+  }
+  return { modes, fmin, fmax };
+}
+// propagation fit for one section length (km)
+function fdSection(FD, q, len) {
+  const md = FD.modes[q], freqs = md.freqs, wmax = 2 * Math.PI * FD.fmax;
+  const tau = len * md.gam[md.gam.length - 1][1] / wmax;          // phase delay at the top of the band
+  const P = freqs.map((f, i) => { const w = 2 * Math.PI * f, g = md.gam[i]; const A = C.mul([Math.exp(-g[0] * len), 0], C.exp(-g[1] * len)); return C.mul(A, C.exp(w * tau)); });
+  const poles = logspace(FD.fmin * 2 * Math.PI, FD.fmax * 2 * Math.PI * 4, Math.round(5 * Math.log10(4 * FD.fmax / FD.fmin)) + 1);
+  const F = rationalFit(freqs, P, poles, true, null);
+  let err = 0; freqs.forEach((f, i) => { err = Math.max(err, C.abs(C.sub(ratEval(F, 2 * Math.PI * f), P[i]))); });
+  return { tau, A: F, aErr: err };
+}
+
 // ---------------------------------------------------------------- line model
 function modalT() {
   const s2 = Math.sqrt(2), s6 = Math.sqrt(6);
@@ -375,8 +448,16 @@ function modeConductance(p) {
   return g;
 }
 
-function sectionYPhasor(sec, w) {
+function sectionYPhasor(sec, w, LM) {
   const y11 = [], y12 = [];
+  if (sec.fd) {
+    for (let q = 0; q < 6; q++) {
+      const Zc = ratEval(LM.fd.modes[q].Zc, w), A = C.mul(ratEval(sec.fd[q].A, w), C.exp(-w * sec.fd[q].tau));
+      const A2 = C.mul(A, A), den = C.mul(Zc, C.sub([1, 0], A2));
+      y11.push(C.div(C.add([1, 0], A2), den)); y12.push(C.div(C.mul([-2, 0], A), den));
+    }
+    return { y11, y12 };
+  }
   const mm = (A, B) => [[C.add(C.mul(A[0][0], B[0][0]), C.mul(A[0][1], B[1][0])), C.add(C.mul(A[0][0], B[0][1]), C.mul(A[0][1], B[1][1]))],
     [C.add(C.mul(A[1][0], B[0][0]), C.mul(A[1][1], B[1][0])), C.add(C.mul(A[1][0], B[0][1]), C.mul(A[1][1], B[1][1]))]];
   for (let q = 0; q < 6; q++) {
@@ -435,8 +516,13 @@ function lineModel(p) {
 }
 
 function makeSection(LM, k, m, len) {
-  return { k, m, len, R: LM.r.map((x) => x * len), Zc: LM.L.map((l, q) => Math.sqrt(l / LM.C[q])),
+  const sec = { k, m, len, R: LM.r.map((x) => x * len), Zc: LM.L.map((l, q) => Math.sqrt(l / LM.C[q])),
     tau: LM.L.map((l, q) => len * Math.sqrt(l * LM.C[q])), Gh: LM.g.map((g) => g * len / 2) };
+  if (LM.fd) {
+    sec.fd = [0, 1, 2, 3, 4, 5].map((q) => fdSection(LM.fd, q, len));
+    sec.tau = sec.fd.map((x) => x.tau); sec.Gh = [0, 0, 0, 0, 0, 0]; sec.R = [0, 0, 0, 0, 0, 0];
+  }
+  return sec;
 }
 
 // ---------------------------------------------------------------- faults, breakers, series capacitors
@@ -459,6 +545,7 @@ function buildNetwork(p, dt) {
   const w = 2 * Math.PI * p.frequency_hz;
   const Ll = p.line_length_km;
   const LM = lineModel(p);
+  if (p.line_model === "fd") LM.fd = fdPrepare(p, LM, Math.min(2e6, 0.5 / dt));
   let vmax = 0;
   for (let q = 0; q < 6; q++) vmax = Math.max(vmax, 1 / Math.sqrt(LM.L[q] * LM.C[q]));
   const lmin = 1.05 * vmax * dt;
@@ -509,7 +596,7 @@ function buildNetwork(p, dt) {
   const sections = [];
   for (let j = 0; j + 1 < xs.length; j++) sections.push(makeSection(LM, ends[j], ends[j + 1], xs[j + 1] - xs[j]));
   for (const s of sections) {
-    const y = sectionYPhasor(s, w);
+    const y = sectionYPhasor(s, w, LM);
     s.y11b = y.y11; s.y12 = y.y12;
     s.y11 = y.y11.map((v, q) => [v[0] + s.Gh[q], v[1]]);   // Bergeron + lumped shunt G
   }
@@ -668,6 +755,22 @@ function simulate(p, onProgress) {
   });
   let NB = 0; for (const x of n0) NB = Math.max(NB, x); NB += 4;
 
+  // ---- frequency-dependent line: per pole exponential recursive convolution (input linear over a step)
+  const FDL = net.LM.fd ? { } : null;
+  if (FDL) {
+    const disc = (pp) => { const a = pp * dt, al = Math.exp(-a); return { al, k1: ((1 - al) / a - al) / pp, k2: (1 - (1 - al) / a) / pp }; };
+    const z = net.LM.fd.modes.map((md) => { const F = md.Zc, d = F.p.map(disc); return { d: F.d, r: F.r, dd: d, Zeq: F.d + F.r.reduce((a, r, j) => a + r * d[j].k2, 0) }; });
+    const a = []; net.sections.forEach((sec) => sec.fd.forEach((x) => { a.push({ c0: x.A.d, c: x.A.r, dd: x.A.p.map(disc) }); }));
+    FDL.z = z; FDL.a = a;
+    const nz = z[0].r.length, na = a[0].c.length;
+    FDL.nz = nz; FDL.na = na;
+    FDL.wk = new Float64Array(S * 6 * nz); FDL.wm = new Float64Array(S * 6 * nz); FDL.ikp = new Float64Array(S * 6); FDL.imp = new Float64Array(S * 6);
+    FDL.yk = new Float64Array(S * 6 * na); FDL.ym = new Float64Array(S * 6 * na); FDL.ukp = new Float64Array(S * 6); FDL.ump = new Float64Array(S * 6);
+    FDL.ehk = new Float64Array(S * 6); FDL.ehm = new Float64Array(S * 6);
+    FDL.bFk = new Float64Array(S * 6 * NB); FDL.bFm = new Float64Array(S * 6 * NB);
+    for (let si = 0; si < S; si++) for (let q = 0; q < 6; q++) Zinv[si * 6 + q] = 1 / z[q].Zeq;
+  }
+
   // ---- switching state: breaker poles + linear faults on/off
   const nF = net.faults.length;
   const fModel = String(p.fault_model || "linear").toLowerCase();
@@ -748,6 +851,19 @@ function simulate(p, onProgress) {
       for (let j = -NB + 1; j <= 0; j++) {
         const t = j * dt, o = (si * 6 + q) * NB + mod(j, NB);
         bvk[o] = re(Vk[q], t); bvm[o] = re(Vm[q], t); bik[o] = re(Ik, t); bim[o] = re(Im, t);
+      }
+      if (FDL) {
+        // discrete steady state of the convolution states: x_n = al x_{n-1} + r (k1 u_{n-1} + k2 u_n)
+        const sq = si * 6 + q, zq = FDL.z[q], aq = FDL.a[sq], ejw = C.exp(-w * dt);
+        const H = (d) => C.div(C.add([d.k2, 0], C.mul([d.k1, 0], ejw)), C.sub([1, 0], C.mul([d.al, 0], ejw)));
+        const Zc = ratEval(net.LM.fd.modes[q].Zc, w);
+        const Fk = C.add(Vk[q], C.mul(Zc, Ik)), Fm = C.add(Vm[q], C.mul(Zc, Im));
+        for (let j = -NB + 1; j <= 0; j++) { const o = sq * NB + mod(j, NB); FDL.bFk[o] = re(Fk, j * dt); FDL.bFm[o] = re(Fm, j * dt); }
+        zq.dd.forEach((d, j) => { const h = H(d); FDL.wk[sq * FDL.nz + j] = re(C.mul([zq.r[j], 0], C.mul(h, Ik)), 0); FDL.wm[sq * FDL.nz + j] = re(C.mul([zq.r[j], 0], C.mul(h, Im)), 0); });
+        FDL.ikp[sq] = re(Ik, 0); FDL.imp[sq] = re(Im, 0);
+        const tq = net.sections[si].fd[q].tau, Uk = C.mul(Fm, C.exp(-w * tq)), Um = C.mul(Fk, C.exp(-w * tq));
+        aq.dd.forEach((d, i) => { const h = H(d); FDL.yk[sq * FDL.na + i] = re(C.mul([aq.c[i], 0], C.mul(h, Uk)), 0); FDL.ym[sq * FDL.na + i] = re(C.mul([aq.c[i], 0], C.mul(h, Um)), 0); });
+        FDL.ukp[sq] = re(Uk, 0); FDL.ump[sq] = re(Um, 0);
       }
     }
   });
@@ -847,7 +963,24 @@ function simulate(p, onProgress) {
     }
     if (changed) selectG();
     for (let k = 0; k < 6; k++) En[k] = Emag[k] * Math.cos(w * t + Eang[k]);
-    for (let sq = 0; sq < S * 6; sq++) {
+    if (FDL) for (let sq = 0; sq < S * 6; sq++) {
+      const nq = n0[sq], base = sq * NB, q = sq % 6;
+      const j0 = base + mod(n - nq, NB), j1 = base + mod(n - nq - 1, NB), fa = 1 - fr[sq], fb = fr[sq];
+      const uk = fa * FDL.bFm[j0] + fb * FDL.bFm[j1], um = fa * FDL.bFk[j0] + fb * FDL.bFk[j1];
+      const aq = FDL.a[sq], zq = FDL.z[q], na = FDL.na, nz = FDL.nz;
+      let Bk = aq.c0 * uk, Bm = aq.c0 * um;
+      for (let i = 0; i < na; i++) {
+        const d = aq.dd[i], ci = aq.c[i], o = sq * na + i;
+        FDL.yk[o] = d.al * FDL.yk[o] + ci * (d.k1 * FDL.ukp[sq] + d.k2 * uk); Bk += FDL.yk[o];
+        FDL.ym[o] = d.al * FDL.ym[o] + ci * (d.k1 * FDL.ump[sq] + d.k2 * um); Bm += FDL.ym[o];
+      }
+      FDL.ukp[sq] = uk; FDL.ump[sq] = um;
+      let ek = 0, em = 0;
+      for (let j = 0; j < nz; j++) { const d = zq.dd[j], o = sq * nz + j; ek += d.al * FDL.wk[o] + zq.r[j] * d.k1 * FDL.ikp[sq]; em += d.al * FDL.wm[o] + zq.r[j] * d.k1 * FDL.imp[sq]; }
+      FDL.ehk[sq] = ek; FDL.ehm[sq] = em;
+      Hk[sq] = -(ek + Bk) * Zinv[sq]; Hm[sq] = -(em + Bm) * Zinv[sq];
+    }
+    else for (let sq = 0; sq < S * 6; sq++) {
       const nq = n0[sq], base = sq * NB;
       const j0 = base + mod(n - nq, NB), j1 = base + mod(n - nq - 1, NB);
       const a = 1 - fr[sq], b = fr[sq];
@@ -941,6 +1074,12 @@ function simulate(p, onProgress) {
         bvk[o] = vk; bvm[o] = vm;
         bik[o] = vk * Zinv[sq] + Hk[sq];
         bim[o] = vm * Zinv[sq] + Hm[sq];
+        if (FDL) {
+          const ik = bik[o], im = bim[o], zq = FDL.z[q], nz = FDL.nz;
+          for (let j = 0; j < nz; j++) { const d = zq.dd[j], oo = sq * nz + j; FDL.wk[oo] = d.al * FDL.wk[oo] + zq.r[j] * (d.k1 * FDL.ikp[sq] + d.k2 * ik); FDL.wm[oo] = d.al * FDL.wm[oo] + zq.r[j] * (d.k1 * FDL.imp[sq] + d.k2 * im); }
+          FDL.ikp[sq] = ik; FDL.imp[sq] = im;
+          FDL.bFk[o] = vk + zq.Zeq * ik + FDL.ehk[sq]; FDL.bFm[o] = vm + zq.Zeq * im + FDL.ehm[sq];
+        }
       }
     }
     for (let k = 0; k < 2; k++) {
@@ -1227,7 +1366,7 @@ function packCff(cfg, dat, fmt, hdr) {
 function headerText(p, end, events) {
   const keys = ["fault_type", "fault_circuit", "fault_resistance", "fault_location_km", "fault_model", "fault_persistence", "inception_angle_deg", "angle_reference", "scenario",
     "fault2_type", "fault2_circuit", "fault2_location_km", "fault2_delay_ms", "cb_trip", "cb_poles", "ar_mode", "sc_location", "sc_comp_pct",
-    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "sampling_rate_hz", "duration_ms", "prefault_pct"];
+    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "line_input", "line_model", "sampling_rate_hz", "duration_ms", "prefault_pct"];
   const fmtv = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toFixed(1) : String(v)) : String(v));
   const lines = [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of circuit L1`]
     .concat(keys.filter((k) => !(k.startsWith("fault2_") && k !== "fault2_type" && p.fault2_type === "none")).map((k) => `${k} = ${fmtv(p[k])}`));
@@ -1352,6 +1491,6 @@ function buildCases(base, sweep, mode, opts) {
 
 const DCLineEngine = { ENGINE_VERSION, DEFAULTS, ALIASES, SCENARIOS, SCEN_SHORT, FAULT_TYPES, resolveParams,
   simulate, steadyState, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
-  CHANNEL_INFO, selectedChannels, channelData, lineConstants, geometrySequence, lineModel };
+  CHANNEL_INFO, selectedChannels, channelData, lineConstants, geometrySequence, lineModel, fdPrepare, fdSection };
 if (typeof module !== "undefined" && module.exports) module.exports = DCLineEngine;
 if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;
