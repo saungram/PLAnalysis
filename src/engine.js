@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "1.4.0";
+const ENGINE_VERSION = "1.5.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -21,13 +21,25 @@ const DEFAULTS = {
   inception_angle_deg: 60.0, angle_reference: "faulted_phase",
   scenario: "parallel_in_service",
   duration_ms: 200.0, prefault_pct: 30.0, sampling_rate_hz: 200000.0, oversample: 1,
-  ends: "local,remote", in_channel: "INp",
+  ends: "local,remote", in_channel: "INp", channels: "",
   vt_primary: 400000.0, vt_secondary: 110.0, ct_primary: 2000.0, ct_secondary: 1.0,
   comtrade_format: "ascii", comtrade_rev: 2013, comtrade_layout: "cff",
   negative_mode_r: "clamp", station_name: "DCLINE_SIM",
+  // v2: fault cases
+  fault_circuit: "L1", fault_model: "linear", fault_persistence: "permanent", fault_deion_ms: 150.0,
+  fault2_type: "none", fault2_circuit: "L2", fault2_location_km: 30.0, fault2_resistance: 0.0, fault2_delay_ms: 0.0,
+  arc_length_m: 3.0, arc_gradient_v_m: 1500.0, arc_tau_ms: 1.0,
+  hif_vp_kv: 20.0, hif_vn_kv: 25.0, hif_rp_ohm: 800.0, hif_rn_ohm: 700.0, hif_var_pct: 10.0, hif_seed: 1,
+  // v2: breakers and auto-reclose
+  cb_trip: "none", cb_trip_local_ms: 40.0, cb_trip_remote_ms: 60.0, cb_poles: "three",
+  ar_mode: "none", ar_dead_ms: 500.0, cb_retrip_ms: 40.0,
+  // v2: series compensation
+  sc_location: "none", sc_comp_pct: 40.0, sc_mov: "on", sc_rated_ka: 2.0, sc_mov_pu: 2.3,
 };
 const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
-  "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel"]);
+  "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel",
+  "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "cb_trip", "cb_poles", "ar_mode",
+  "sc_location", "sc_mov", "channels"]);
 
 const ALIASES = {
   source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
@@ -46,6 +58,7 @@ const FAULT_TYPES = ["AG", "BG", "CG", "AB", "BC", "CA", "ABG", "BCG", "CAG", "A
 const FAULT_ALIASES = { BA: "AB", CB: "BC", AC: "CA", BAG: "ABG", CBG: "BCG", ACG: "CAG",
   ABCN: "ABCG", LLL: "ABC", LLLG: "ABCG" };
 const R_ON = 1e-3;
+const BUS_C = 10e-9, BUS_Q = 10;   // bus stray capacitance per phase (F); Q of the bus/source ring after a pole opens
 
 function normaliseFault(ft) {
   let f = String(ft).toUpperCase().replace(/[-_ ]/g, "");
@@ -112,6 +125,21 @@ function resolveParams(ov) {
   if (!(p.fault_location_km >= 0 && p.fault_location_km <= p.line_length_km)) throw new Error(`Fault location must be between 0 and ${p.line_length_km} km (got ${p.fault_location_km})`);
   if (!(p.b0m_us_km < p.b0_us_km)) throw new Error("B0M must be smaller than B0");
   if (!(p.sampling_rate_hz <= 1e7)) throw new Error("Sampling rate must be at most 10 MHz");
+  const oneOf = (k, list) => { const v = String(p[k]).toLowerCase(); const hit = list.find((x) => x.toLowerCase() === v); if (!hit) throw new Error(`${k} must be one of ${list.join(", ")} (got ${p[k]})`); p[k] = hit; };
+  oneOf("fault_circuit", ["L1", "L2"]); oneOf("fault2_circuit", ["L1", "L2"]);
+  oneOf("fault_model", ["linear", "arc", "hif"]); oneOf("fault_persistence", ["permanent", "transient"]);
+  oneOf("cb_trip", ["none", "local", "remote", "both"]); oneOf("cb_poles", ["three", "single"]); oneOf("ar_mode", ["none", "reclose"]);
+  oneOf("sc_location", ["none", "local", "remote", "both"]); oneOf("sc_mov", ["on", "off"]);
+  if (String(p.fault2_type).toLowerCase() !== "none") {
+    p.fault2_type = normaliseFault(p.fault2_type);
+    if (!(p.fault2_location_km >= 0 && p.fault2_location_km <= p.line_length_km)) throw new Error(`Second fault location must be between 0 and ${p.line_length_km} km`);
+    if (!(p.fault2_delay_ms >= 0)) throw new Error("Second fault delay must be ≥ 0");
+    if (!(p.fault2_resistance >= 0)) throw new Error("Second fault resistance must be ≥ 0");
+  } else p.fault2_type = "none";
+  for (const k of ["cb_trip_local_ms", "cb_trip_remote_ms", "ar_dead_ms", "cb_retrip_ms", "fault_deion_ms", "arc_length_m", "arc_gradient_v_m", "arc_tau_ms", "hif_rp_ohm", "hif_rn_ohm", "hif_vp_kv", "hif_vn_kv", "hif_var_pct", "sc_rated_ka", "sc_mov_pu"])
+    if (!(p[k] >= 0)) throw new Error(`${k} must be ≥ 0`);
+  selectedChannels(p);
+  if (p.sc_location !== "none" && !(p.sc_comp_pct > 0 && p.sc_comp_pct < 100)) throw new Error("Series compensation must be between 0 and 100 %");
   return p;
 }
 
@@ -206,12 +234,6 @@ function modeConductance(p) {
   return g;
 }
 
-function makeSection(p, k, m, len) {
-  const { r, L, C: Cc } = modeParams(p);
-  return { k, m, len, R: r.map((x) => x * len), Zc: L.map((l, q) => Math.sqrt(l / Cc[q])),
-    tau: L.map((l, q) => len * Math.sqrt(l * Cc[q])), Gh: modeConductance(p).map((g) => g * len / 2) };
-}
-
 function sectionYPhasor(sec, w) {
   const y11 = [], y12 = [];
   const mm = (A, B) => [[C.add(C.mul(A[0][0], B[0][0]), C.mul(A[0][1], B[1][0])), C.add(C.mul(A[0][0], B[0][1]), C.mul(A[0][1], B[1][1]))],
@@ -261,30 +283,90 @@ function faultY(ftype, rf) {
   return [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? y[i] : 0) - y[i] * y[j] / sy));
 }
 
+// ---------------------------------------------------------------- line model (modal data)
+// Returns the modal transform T (phase = T · modal, for currents; modal = Tᵀ · phase, for voltages)
+// and per-km modal r, L, C, g. Sequence data gives the exact transform of a transposed double circuit.
+function lineModel(p) {
+  if (p.line_input && p.line_input !== "sequence" && typeof geometryLineModel === "function") return geometryLineModel(p);
+  const mp = modeParams(p);
+  return { T: modalT(), r: mp.r, L: mp.L, C: mp.C, g: modeConductance(p),
+    names: ["Common ground", "Inter-circuit", "Aerial", "Aerial", "Aerial", "Aerial"], aerial: 2 };
+}
+
+function makeSection(LM, k, m, len) {
+  return { k, m, len, R: LM.r.map((x) => x * len), Zc: LM.L.map((l, q) => Math.sqrt(l / LM.C[q])),
+    tau: LM.L.map((l, q) => len * Math.sqrt(l * LM.C[q])), Gh: LM.g.map((g) => g * len / 2) };
+}
+
+// ---------------------------------------------------------------- faults, breakers, series capacitors
+function faultList(p) {
+  const mk = (type, circuit, loc, rf, delay, label) => {
+    const ft = normaliseFault(type);
+    const phases = ft === "ABCG" ? [0, 1, 2] : ft.replace(/G$/, "").split("").map((c) => "ABC".indexOf(c));
+    return { type: ft, circuit: String(circuit).toUpperCase() === "L2" ? 2 : 1, loc, rf, phases, ground: ft.endsWith("G"), delay, label };
+  };
+  const out = [mk(p.fault_type, p.fault_circuit, p.fault_location_km, p.fault_resistance, 0, "F1")];
+  if (String(p.fault2_type).toLowerCase() !== "none")
+    out.push(mk(p.fault2_type, p.fault2_circuit, p.fault2_location_km, p.fault2_resistance, p.fault2_delay_ms * 1e-3, "F2"));
+  return out;
+}
+
+// Network description shared by the phasor solver and the time-domain solver.
+// Node groups (3 nodes each): LB, RB buses; E{c}{L|R} line side of the breaker of circuit c;
+// S{c}{L|R} line conductor end (after a series capacitor, if any); P{k}_{c} fault points.
 function buildNetwork(p, dt) {
   const w = 2 * Math.PI * p.frequency_hz;
-  const Ll = p.line_length_km, d = p.fault_location_km;
-  if (!(d >= 0 && d <= Ll)) throw new Error("fault location outside the line");
-  const alias = {};
-  if (p.scenario === "parallel_in_service") { alias.L2L = "LB"; alias.L2R = "RB"; }
-  else if (p.scenario === "parallel_out_grounded") { alias.L2L = "GND"; alias.L2R = "GND"; }
-  const mp = modeParams(p);
+  const Ll = p.line_length_km;
+  const LM = lineModel(p);
   let vmax = 0;
-  for (let q = 0; q < 6; q++) vmax = Math.max(vmax, 1 / Math.sqrt(mp.L[q] * mp.C[q]));
+  for (let q = 0; q < 6; q++) vmax = Math.max(vmax, 1 / Math.sqrt(LM.L[q] * LM.C[q]));
   const lmin = 1.05 * vmax * dt;
-  let endFault = null;
-  if (d < lmin) { alias.F1 = "LB"; alias.F2 = "L2L"; endFault = "local"; }
-  else if (Ll - d < lmin) { alias.F1 = "RB"; alias.F2 = "L2R"; endFault = "remote"; }
   if (Ll < lmin) throw new Error("line too short for the time step");
+  const faults = faultList(p);
+  for (const f of faults) if (!(f.loc >= 0 && f.loc <= Ll)) throw new Error("fault location outside the line");
+  const outOfService = p.scenario !== "parallel_in_service";
+  const tripEnds = { none: [], local: ["L"], remote: ["R"], both: ["L", "R"] }[p.cb_trip] || [];
+  const faultCircuits = new Set(faults.map((f) => f.circuit));
+  const scEnds = { none: [], local: ["L"], remote: ["R"], both: ["L", "R"] }[p.sc_location] || [];
+
+  const alias = {}, groups = ["LB", "RB"];
+  const breakers = [];
+  for (const c of [1, 2]) for (const e of ["L", "R"]) {
+    const g = `E${c}${e}`, bus = e === "L" ? "LB" : "RB";
+    groups.push(g);
+    const operates = tripEnds.includes(e) && faultCircuits.has(c) && !(c === 2 && outOfService);
+    if (c === 2 && outOfService) { if (p.scenario === "parallel_out_grounded") alias[g] = "GND"; }
+    else if (!operates) alias[g] = bus;
+    else breakers.push({ c, e, bus, g });
+    const s = `S${c}${e}`;
+    if (scEnds.includes(e)) groups.push(s); else alias[s] = g;
+  }
+  // fault points (merged when closer than one travel step); faults at a line end sit on the line conductor end
+  const pts = [];
+  let endFault = null;
+  faults.forEach((f) => {
+    if (f.loc < lmin) { f.grp = `S${f.circuit}L`; endFault = endFault || "local"; }
+    else if (Ll - f.loc < lmin) { f.grp = `S${f.circuit}R`; endFault = endFault || "remote"; }
+    else {
+      let pt = pts.find((q) => Math.abs(q.x - f.loc) < lmin);
+      if (!pt) { pt = { x: f.loc }; pts.push(pt); }
+      f.pt = pt;
+    }
+  });
+  pts.sort((a, b) => a.x - b.x);
+  pts.forEach((pt, k) => { pt.id = k; groups.push(`P${k}_1`, `P${k}_2`); });
+  faults.forEach((f) => { if (f.pt) f.grp = `P${f.pt.id}_${f.circuit}`; });
+
   const res = (g) => { let n = 0; while (alias[g] && n++ < 10) g = alias[g]; return g; };
-  const groups = ["LB", "RB", "F1", "F2", "L2L", "L2R"];
   const idx = {}; let nn = 0;
-  for (const g of groups) { if (res(g) === g) { idx[g] = [nn, nn + 1, nn + 2]; nn += 3; } }
-  for (const g of groups) { const r = res(g); idx[g] = r === "GND" ? [-1, -1, -1] : idx[r]; }
+  for (const g of groups) if (res(g) === g) { idx[g] = [nn, nn + 1, nn + 2]; nn += 3; }
+  const allNames = groups.concat(["S1L", "S1R", "S2L", "S2R", "E1L", "E1R", "E2L", "E2R"]);
+  for (const g of allNames) { const r = res(g); idx[g] = r === "GND" ? [-1, -1, -1] : idx[r]; }
   const cat = (a, b) => idx[a].concat(idx[b]);
-  const sections = endFault === null
-    ? [makeSection(p, cat("LB", "L2L"), cat("F1", "F2"), d), makeSection(p, cat("F1", "F2"), cat("RB", "L2R"), Ll - d)]
-    : [makeSection(p, cat("LB", "L2L"), cat("RB", "L2R"), Ll)];
+  const xs = [0].concat(pts.map((q) => q.x), [Ll]);
+  const ends = [cat("S1L", "S2L")].concat(pts.map((q) => cat(`P${q.id}_1`, `P${q.id}_2`)), [cat("S1R", "S2R")]);
+  const sections = [];
+  for (let j = 0; j + 1 < xs.length; j++) sections.push(makeSection(LM, ends[j], ends[j + 1], xs[j + 1] - xs[j]));
   for (const s of sections) {
     const y = sectionYPhasor(s, w);
     s.y11b = y.y11; s.y12 = y.y12;
@@ -299,10 +381,28 @@ function buildNetwork(p, dt) {
     const E = sh.map((s) => { const a = p[side + "_angle_deg"] * Math.PI / 180 + s; return [Em * Math.cos(a), Em * Math.sin(a)]; });
     src.push({ bus: idx[bus], R, L, E });
   }
-  return { p, dt, w, nn, idx, sections, T: modalT(), src, Yf: faultY(p.fault_type, p.fault_resistance), fnodes: idx.F1, endFault };
+  // breakers: per-phase switches between the bus and the line side
+  const sw = breakers.map((b) => ({ ...b, a: idx[b.bus], b: idx[b.g], closed: [true, true, true] }));
+  // series capacitors (+ MOV) between E and S of each circuit at the chosen ends
+  const caps = [];
+  if (scEnds.length) {
+    const Xc = p.sc_comp_pct / 100 * p.x1_ohm_km * Ll / scEnds.length;
+    if (!(Xc > 0)) throw new Error("series compensation needs a positive degree of compensation");
+    const Cap = 1 / (w * Xc);
+    const vpl = p.sc_mov_pu * Math.SQRT2 * p.sc_rated_ka * 1e3 * Xc;
+    for (const c of [1, 2]) for (const e of scEnds) caps.push({ c, e, a: idx[`E${c}${e}`], b: idx[`S${c}${e}`], C: Cap, Xc, vpl });
+  }
+  // fault elements
+  for (const f of faults) {
+    f.nodes = idx[f.grp];
+    f.Y = faultY(f.type, f.rf);
+  }
+  return { p, dt, w, nn, idx, sections, T: LM.T, LM, src, sw, caps, faults, Yf: faults[0].Y, fnodes: faults[0].nodes, endFault, pts };
 }
 
-function phasorSolve(net, withFault, rot) {
+// ---------------------------------------------------------------- phasor solution
+// state: { faults: bool[] (fault k on), sw: closed-state arrays (default: as built) }
+function phasorSolve(net, withFault, rot, state) {
   const n = net.nn, T = net.T;
   const Y = Array.from({ length: n }, () => Array.from({ length: n }, () => [0, 0]));
   const I = Array.from({ length: n }, () => [0, 0]);
@@ -325,7 +425,16 @@ function phasorSolve(net, withFault, rot) {
       I[sr.bus[i]] = C.add(I[sr.bus[i]], s);
     }
   }
-  if (withFault) stampC(net.fnodes, net.fnodes, net.Yf.map((r) => r.map((x) => [x, 0])));
+  const branch = (a, b, y) => {
+    const st = (i, j, v) => { if (i >= 0 && j >= 0) Y[i][j] = C.add(Y[i][j], v); };
+    st(a, a, y); st(b, b, y); st(a, b, [-y[0], -y[1]]); st(b, a, [-y[0], -y[1]]);
+  };
+  net.sw.forEach((s, k) => { for (let i = 0; i < 3; i++) { const closed = state && state.sw ? state.sw[k][i] : s.closed[i]; if (closed) branch(s.a[i], s.b[i], [1 / R_ON, 0]); } });
+  for (const cp of net.caps) for (let i = 0; i < 3; i++) branch(cp.a[i], cp.b[i], [0, net.w * cp.C]);
+  net.faults.forEach((f, k) => {
+    const on = state && state.faults ? state.faults[k] : withFault;
+    if (on) stampC(f.nodes, f.nodes, f.Y.map((r) => r.map((x) => [x, 0])));
+  });
   return csolve(Y, I);
 }
 const nodeV = (V, nodes) => nodes.map((a) => (a >= 0 ? V[a] : [0, 0]));
@@ -334,6 +443,7 @@ const toPhase = (T, v) => { const out = []; for (let i = 0; i < 6; i++) { let s 
 
 // ---------------------------------------------------------------- steady state (50 Hz phasors)
 // Returns RMS phasors [re,im] referenced to the local source phase-A EMF (0 deg).
+// The fault state uses linear faults (arcing and high-impedance faults are approximated by Rf).
 function steadyState(p) {
   const dt = 1 / (p.sampling_rate_hz * Math.max(1, p.oversample | 0));
   const net = buildNetwork(p, dt), T = net.T;
@@ -344,18 +454,38 @@ function steadyState(p) {
     const VkL = toModal(T, nodeV(V, sL.k)), VmL = toModal(T, nodeV(V, sL.m));
     const Im = toPhase(T, VmL.map((v, q) => C.add(C.mul(sL.y11[q], v), C.mul(sL.y12[q], VkL[q]))));
     const sum3 = (a) => C.add(C.add(a[0], a[1]), a[2]);
-    const end = (Vb, I) => ({ V: Vb, I: I.slice(0, 3), IN: sum3(I.slice(0, 3)), INp: sum3(I.slice(3, 6)) });
+    const end = (Vb, I) => ({ V: Vb, I: I.slice(0, 3), I2: I.slice(3, 6), IN: sum3(I.slice(0, 3)), INp: sum3(I.slice(3, 6)) });
     const VF = nodeV(V, net.fnodes);
     const IF = [0, 1, 2].map((i) => { let s = [0, 0]; for (let j = 0; j < 3; j++) s = C.add(s, [net.Yf[i][j] * VF[j][0], net.Yf[i][j] * VF[j][1]]); return s; });
     return { local: end(nodeV(V, net.idx.LB), Ik), remote: end(nodeV(V, net.idx.RB), Im), VF, IF };
   };
-  const mp = modeParams(p);
-  const modes = ["Common ground", "Inter-circuit", "Aerial"].map((name, i) => {
-    const q = i === 2 ? 2 : i;
-    return { name, v_kms: 1 / Math.sqrt(mp.L[q] * mp.C[q]), Zc: Math.sqrt(mp.L[q] / mp.C[q]), r: mp.r[q], g: modeConductance(p)[q] };
+  const LM = net.LM;
+  const seen = new Set();
+  const modes = [];
+  LM.names.forEach((name, q) => {
+    if (LM.T === undefined) return;
+    const key = name; if (name === "Aerial" && seen.has(key) && !LM.allModes) return; seen.add(key);
+    modes.push({ name, v_kms: 1 / Math.sqrt(LM.L[q] * LM.C[q]), Zc: Math.sqrt(LM.L[q] / LM.C[q]), r: LM.r[q], g: LM.g[q] });
   });
-  return { pre: one(phasorSolve(net, false, 0)), post: one(phasorSolve(net, true, 0)), modes, endFault: net.endFault };
+  const post = phasorSolve(net, true, 0);
+  return { pre: one(phasorSolve(net, false, 0)), post: one(post), modes, endFault: net.endFault };
 }
+
+// ---------------------------------------------------------------- small dense helpers
+function solveSmall(A, b) { // real Gauss elimination, A k×k (array of arrays), returns x
+  const k = b.length, M = A.map((r, i) => r.slice().concat([b[i]]));
+  for (let c = 0; c < k; c++) {
+    let piv = c; for (let r = c + 1; r < k; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    const d = M[c][c] || 1e-300;
+    for (let r = c + 1; r < k; r++) { const f = M[r][c] / d; if (f) for (let j = c; j <= k; j++) M[r][j] -= f * M[c][j]; }
+  }
+  const x = new Array(k);
+  for (let r = k - 1; r >= 0; r--) { let s = M[r][k]; for (let j = r + 1; j < k; j++) s -= M[r][j] * x[j]; x[r] = s / (M[r][r] || 1e-300); }
+  return x;
+}
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
 
 // ---------------------------------------------------------------- simulation
 function simulate(p, onProgress) {
@@ -368,6 +498,8 @@ function simulate(p, onProgress) {
   const tf = nf * dt;
   const net = buildNetwork(p, dt);
   const w = net.w, T = net.T;
+  const events = [];
+  const ev = (n, text) => events.push({ t: n * dt, text });
 
   let V0 = phasorSolve(net, false, 0);
   let ref;
@@ -394,21 +526,74 @@ function simulate(p, onProgress) {
   });
   let NB = 0; for (const x of n0) NB = Math.max(NB, x); NB += 4;
 
-  const Gmat = (withFault) => {
+  // ---- switching state: breaker poles + linear faults on/off
+  const nF = net.faults.length;
+  const fModel = String(p.fault_model || "linear").toLowerCase();
+  const linearFault = net.faults.map(() => fModel === "linear");
+  const st = { sw: net.sw.map((s) => s.closed.slice()), faults: net.faults.map(() => false) };
+  // source damping (see srcHist): off until the first breaker pole moves, so cases without switching are unchanged
+  let srcOn = false; const srcK = [Infinity, Infinity], srcA = [1, 1];
+  const Gcap = net.caps.map((cp) => 2 * cp.C / dt);
+  const buildG = () => {
     const G = Array.from({ length: nn }, () => new Array(nn).fill(0));
     const stamp = (a, b, M) => { for (let i = 0; i < a.length; i++) if (a[i] >= 0) for (let j = 0; j < b.length; j++) if (b[j] >= 0) G[a[i]][b[j]] += M[i][j]; };
+    const branch = (a, b, y) => { if (a >= 0) G[a][a] += y; if (b >= 0) G[b][b] += y; if (a >= 0 && b >= 0) { G[a][b] -= y; G[b][a] -= y; } };
     net.sections.forEach((s, si) => {
       const M = []; for (let i = 0; i < 6; i++) { M.push([]); for (let j = 0; j < 6; j++) { let x = 0; for (let q = 0; q < 6; q++) x += T[i][q] * T[j][q] * (Zinv[si * 6 + q] + s.Gh[q]); M[i].push(x); } }
       stamp(s.k, s.k, M); stamp(s.m, s.m, M);
     });
-    for (const sr of net.src) stamp(sr.bus, sr.bus, rinv(sr.R.map((r, i) => r.map((x, j) => x + 2 * sr.L[i][j] / dt))));
-    if (withFault) stamp(net.fnodes, net.fnodes, net.Yf);
+    net.src.forEach((sr, k) => stamp(sr.bus, sr.bus, rinv(sr.R.map((r, i) => r.map((x, j) => x + srcA[k] * 2 * sr.L[i][j] / dt)))));
+    if (srcOn) for (const sr of net.src) for (const b of sr.bus) if (b >= 0) G[b][b] += 2 * BUS_C / dt;
+    net.sw.forEach((s, k) => { for (let i = 0; i < 3; i++) if (st.sw[k][i]) branch(s.a[i], s.b[i], 1 / R_ON); });
+    net.caps.forEach((cp, k) => { for (let i = 0; i < 3; i++) branch(cp.a[i], cp.b[i], Gcap[k]); });
+    net.faults.forEach((f, k) => { if (st.faults[k] && linearFault[k]) stamp(f.nodes, f.nodes, f.Y); });
     return G;
   };
   const flat = (M) => { const a = new Float64Array(nn * nn); M.forEach((r, i) => r.forEach((x, j) => { a[i * nn + j] = x; })); return a; };
-  const Gpre = flat(rinv(Gmat(false))), Gpost = flat(rinv(Gmat(true)));
 
-  // history buffers [s][q][NB]
+  // ---- nonlinear ports (compensation method): MOVs across series capacitors, arcing / high-impedance faults
+  const ports = [];
+  net.caps.forEach((cp, k) => {
+    if (String(p.sc_mov).toLowerCase() === "off") return;
+    for (let i = 0; i < 3; i++) ports.push({ kind: "mov", a: cp.a[i], b: cp.b[i], vpl: cp.vpl, cap: k, ph: i, active: true });
+  });
+  const rng = mulberry32((p.hif_seed | 0) || 1);
+  net.faults.forEach((f, k) => {
+    if (linearFault[k]) return;
+    const mkp = (a, b, ph, rs) => ports.push({ kind: fModel, fault: k, a, b, ph, rs, active: false, g: 1e3,
+      rp: p.hif_rp_ohm, rn: p.hif_rn_ohm, lastSign: 0 });
+    if (f.ground) for (const ph of f.phases) mkp(f.nodes[ph], -1, ph, f.rf);
+    else for (let j = 0; j + 1 < f.phases.length; j++) mkp(f.nodes[f.phases[j]], f.nodes[f.phases[j + 1]], f.phases[j], f.rf / 2);
+  });
+  const nP = ports.length;
+  const Ua = p.arc_gradient_v_m * p.arc_length_m, tauA = p.arc_tau_ms * 1e-3, kA = 1 - Math.exp(-dt / Math.max(tauA, 1e-9));
+  const vp = p.hif_vp_kv * 1e3, vnn = p.hif_vn_kv * 1e3, varH = p.hif_var_pct / 100;
+  const hfun = (pt, v) => {
+    if (!pt.active) return [0, 0];
+    if (pt.kind === "mov") { const x = Math.abs(v) / pt.vpl, i = 1e4 * Math.pow(x, 30); return [Math.sign(v) * i, 30 * i / Math.max(Math.abs(v), 1e-9)]; }
+    if (pt.kind === "arc") { const ge = pt.g / (1 + pt.g * pt.rs); return [ge * v, ge]; }
+    // high-impedance fault (Emanuel): two diode branches with DC sources
+    if (v > vp) return [(v - vp) / pt.rp, 1 / pt.rp];
+    if (v < -vnn) return [(v + vnn) / pt.rn, 1 / pt.rn];
+    return [0, 0];
+  };
+  const gcache = new Map();
+  let Gc = null;
+  const stateKey = () => st.sw.map((a) => a.map((x) => (x ? 1 : 0)).join("")).join("|") + "/" + st.faults.map((x) => (x ? 1 : 0)).join("") + (srcOn ? "/d" : "");
+  const selectG = () => {
+    const key = stateKey();
+    if (!gcache.has(key)) {
+      const Ginv = flat(rinv(buildG()));
+      // port matrices: GA = Ginv·A (nn×nP), Zp = Aᵀ·Ginv·A
+      const GA = new Float64Array(nn * Math.max(nP, 1)), Zp = [];
+      ports.forEach((pt, j) => { for (let i = 0; i < nn; i++) GA[i * nP + j] = (pt.a >= 0 ? Ginv[i * nn + pt.a] : 0) - (pt.b >= 0 ? Ginv[i * nn + pt.b] : 0); });
+      ports.forEach((pi, i) => { Zp.push(ports.map((pj, j) => (pi.a >= 0 ? GA[pi.a * nP + j] : 0) - (pi.b >= 0 ? GA[pi.b * nP + j] : 0))); });
+      gcache.set(key, { Ginv, GA, Zp });
+    }
+    Gc = gcache.get(key);
+  };
+
+  // ---- history buffers [s][q][NB]
   const bvk = new Float64Array(S * 6 * NB), bvm = new Float64Array(S * 6 * NB), bik = new Float64Array(S * 6 * NB), bim = new Float64Array(S * 6 * NB);
   const sq2 = Math.SQRT2;
   const re = (X, t) => sq2 * (X[0] * Math.cos(w * t) - X[1] * Math.sin(w * t));
@@ -424,14 +609,33 @@ function simulate(p, onProgress) {
       }
     }
   });
-  // sources
-  const sbus = new Int32Array(6), Gs = new Float64Array(18), Bs = new Float64Array(18);
-  const Ere = [], iprev = new Float64Array(6), uprev = new Float64Array(6), Eph = [];
+  // ---- capacitors: trapezoidal companion i = Gc·v + Ih, initialised from the phasor solution
+  const capIh = net.caps.map(() => new Float64Array(3));
+  const busIh = new Float64Array(6);   // bus stray capacitance history (active after the first pole movement)
+  net.caps.forEach((cp, k) => {
+    for (let i = 0; i < 3; i++) {
+      const va = cp.a[i] >= 0 ? V0[cp.a[i]] : [0, 0], vb = cp.b[i] >= 0 ? V0[cp.b[i]] : [0, 0];
+      const vab = C.sub(va, vb), ic = C.mul([0, w * cp.C], vab);
+      // Ih for step 1 = -(Gc·v(0) + i(0))
+      capIh[k][i] = -(Gcap[k] * re(vab, 0) + re(ic, 0));
+    }
+  });
+  // ---- sources
+  const sbus = new Int32Array(6), Gs = new Float64Array(18), Ls2 = new Float64Array(18), Rs = new Float64Array(18);
+  const Wl = new Float64Array(6), uxp = new Float64Array(6);
+  // once a breaker pole has moved, each source inductance gets a damping resistor Rp = k·2L/dt in parallel
+  // (EMTP practice): it stops the trapezoidal chatter when a source is left on an isolated bus.
+  const srcHist = (k) => { for (let i = 0; i < 3; i++) { let ri = 0, li = 0; for (let j = 0; j < 3; j++) { ri += Rs[k * 9 + i * 3 + j] * iprev[k * 3 + j]; li += Ls2[k * 9 + i * 3 + j] * iprev[k * 3 + j]; } uxp[k * 3 + i] = uprev[k * 3 + i] - ri; Wl[k * 3 + i] = li - uxp[k * 3 + i] / srcK[k]; } };
+  const iprev = new Float64Array(6), uprev = new Float64Array(6), Eph = [];
+  const setSrcG = () => net.src.forEach((sr, k) => {
+    const g = rinv(sr.R.map((r, i) => r.map((x, j) => x + srcA[k] * 2 * sr.L[i][j] / dt)));
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Gs[k * 9 + i * 3 + j] = g[i][j];
+  });
+  setSrcG();
   net.src.forEach((sr, k) => {
-    const g = rinv(sr.R.map((r, i) => r.map((x, j) => x + 2 * sr.L[i][j] / dt)));
     for (let i = 0; i < 3; i++) {
       sbus[k * 3 + i] = sr.bus[i];
-      for (let j = 0; j < 3; j++) { Gs[k * 9 + i * 3 + j] = g[i][j]; Bs[k * 9 + i * 3 + j] = 2 * sr.L[i][j] / dt - sr.R[i][j]; }
+      for (let j = 0; j < 3; j++) { Ls2[k * 9 + i * 3 + j] = 2 * sr.L[i][j] / dt; Rs[k * 9 + i * 3 + j] = sr.R[i][j]; }
     }
     const Er = sr.E.map((e) => C.mul(e, C.exp(rot)));
     Eph.push(Er);
@@ -439,20 +643,26 @@ function simulate(p, onProgress) {
     const U = Er.map((e, i) => C.sub(e, Vb[i]));
     const Is = csolve(sr.R.map((r, i) => r.map((x, j) => [x, w * sr.L[i][j]])), U);
     for (let i = 0; i < 3; i++) { iprev[k * 3 + i] = re(Is[i], 0); uprev[k * 3 + i] = re(U[i], 0); }
+    srcHist(k);
   });
-  // EMF samples via rotation recurrence (cos/sin of w*n*dt)
   const Emag = [], Eang = [];
   for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) { Emag.push(sq2 * C.abs(Eph[k][i])); Eang.push(C.arg(Eph[k][i])); }
 
-  // outputs (decimated by os)
+  // ---- outputs (decimated by os)
   const nOut = Nout;
-  const out = { VL: [0, 1, 2].map(() => new Float64Array(nOut)), VR: [0, 1, 2].map(() => new Float64Array(nOut)),
-    IK: [0, 1, 2, 3, 4, 5].map(() => new Float64Array(nOut)), IM: [0, 1, 2, 3, 4, 5].map(() => new Float64Array(nOut)) };
-  const LB = net.idx.LB, RB = net.idx.RB;
+  const arr3 = () => [0, 1, 2].map(() => new Float64Array(nOut));
+  const out = { VL: arr3(), VR: arr3(), IK: [0, 1, 2, 3, 4, 5].map(() => new Float64Array(nOut)), IM: [0, 1, 2, 3, 4, 5].map(() => new Float64Array(nOut)),
+    VLl: arr3(), VRl: arr3(), VF: net.faults.map(() => arr3()), IF: net.faults.map(() => arr3()),
+    VCap: net.caps.map(() => arr3()), IMov: net.caps.map(() => arr3()) };
+  const LB = net.idx.LB, RB = net.idx.RB, S1L = net.idx.S1L, S1R = net.idx.S1R;
   const sL = net.sections[S - 1], s0 = net.sections[0];
+  const nodeRe = (nodes, t) => nodes.map((a) => (a >= 0 ? re(V0[a], t) : 0));
   { // sample 0 from phasor
     const vl = nodeV(V0, LB), vr = nodeV(V0, RB);
     for (let i = 0; i < 3; i++) { out.VL[i][0] = re(vl[i], 0); out.VR[i][0] = re(vr[i], 0); }
+    const a = nodeRe(S1L, 0), b = nodeRe(S1R, 0); for (let i = 0; i < 3; i++) { out.VLl[i][0] = a[i]; out.VRl[i][0] = b[i]; }
+    net.faults.forEach((f, k) => { const v = nodeRe(f.nodes, 0); for (let i = 0; i < 3; i++) out.VF[k][i][0] = v[i]; });
+    net.caps.forEach((cp, k) => { const va = nodeRe(cp.a, 0), vb = nodeRe(cp.b, 0); for (let i = 0; i < 3; i++) out.VCap[k][i][0] = va[i] - vb[i]; });
     const Vk0 = toModal(T, nodeV(V0, s0.k)), Vm0 = toModal(T, nodeV(V0, s0.m));
     const Ik = toPhase(T, Vk0.map((v, q) => C.add(C.mul(s0.y11[q], v), C.mul(s0.y12[q], Vm0[q]))));
     const VkL = toModal(T, nodeV(V0, sL.k)), VmL = toModal(T, nodeV(V0, sL.m));
@@ -460,11 +670,40 @@ function simulate(p, onProgress) {
     for (let i = 0; i < 6; i++) { out.IK[i][0] = re(Ik[i], 0); out.IM[i][0] = re(Im[i], 0); }
   }
 
+  // ---- breaker logic
+  const cbOps = net.sw.map((s) => ({ ...s, cmd: null, toOpen: [false, false, false], prevI: [0, 0, 0], openT: [null, null, null], reclosed: false, retrip: false, lock: false }));
+  const tripDelay = (e) => (e === "L" ? p.cb_trip_local_ms : p.cb_trip_remote_ms) * 1e-3;
+  const nOn = net.faults.map((f) => nf + Math.round(f.delay / dt));
+  const faultOff = net.faults.map(() => null);
+  const transient = String(p.fault_persistence).toLowerCase() === "transient";
+  const ar = String(p.ar_mode).toLowerCase() === "reclose";
+  const phasesOnCircuit = (c) => { const s = new Set(); net.faults.forEach((f, k) => { if (f.circuit === c && st.faults[k]) f.phases.forEach((x) => s.add(x)); }); return s; };
+  const NAMES = { L: "Local", R: "Remote" };
+
   const Hk = new Float64Array(S * 6), Hm = new Float64Array(S * 6), Iinj = new Float64Array(nn), v = new Float64Array(nn);
   const hs = new Float64Array(6), En = new Float64Array(6);
+  const pv = new Float64Array(nP), pi = new Float64Array(nP), v0p = new Float64Array(nP);
   const progEvery = Math.max(1, Math.floor(N / 50));
+  selectG();
   for (let n = 1; n < N; n++) {
     const t = n * dt;
+    // ---- events taking effect at this step
+    let changed = false;
+    net.faults.forEach((f, k) => {
+      if (n === nOn[k]) { st.faults[k] = true; changed = true; ports.forEach((pt) => { if (pt.fault === k) { pt.active = true; pt.g = 1e3; } }); ev(n, `${f.label} ${f.type} on L${f.circuit} at ${fmtG(f.loc)} km`); }
+      if (faultOff[k] !== null && n >= faultOff[k] && st.faults[k]) { st.faults[k] = false; changed = true; ports.forEach((pt) => { if (pt.fault === k) pt.active = false; }); faultOff[k] = null; ev(n, `${f.label} extinguished`); }
+    });
+    for (const cb of cbOps) {
+      if (cb.lock) continue;
+      // trip command (first trip after the fault, or re-trip after reclosing onto a fault)
+      if (cb.cmd === null && n === nf + Math.round(tripDelay(cb.e) / dt)) {
+        const ph = phasesOnCircuit(cb.c);
+        const single = String(p.cb_poles).toLowerCase() === "single" && ph.size === 1 && net.faults.some((f, k) => st.faults[k] && f.circuit === cb.c && f.ground);
+        cb.toOpen = [0, 1, 2].map((i) => (single ? ph.has(i) : true));
+        cb.cmd = n; ev(n, `${NAMES[cb.e]} CB L${cb.c} trip (${single ? "single-pole " + "ABC"[[...ph][0]] : "three-pole"})`);
+      }
+    }
+    if (changed) selectG();
     for (let k = 0; k < 6; k++) En[k] = Emag[k] * Math.cos(w * t + Eang[k]);
     for (let sq = 0; sq < S * 6; sq++) {
       const nq = n0[sq], base = sq * NB;
@@ -491,11 +730,7 @@ function simulate(p, onProgress) {
     for (let k = 0; k < 2; k++) {
       for (let i = 0; i < 3; i++) {
         let acc = 0;
-        for (let j = 0; j < 3; j++) {
-          let t2 = 0;
-          for (let l = 0; l < 3; l++) t2 += Bs[k * 9 + j * 3 + l] * iprev[k * 3 + l];
-          acc += Gs[k * 9 + i * 3 + j] * (uprev[k * 3 + j] + t2);
-        }
+        for (let j = 0; j < 3; j++) acc += Gs[k * 9 + i * 3 + j] * srcA[k] * (Wl[k * 3 + j] + uxp[k * 3 + j]);
         hs[k * 3 + i] = acc;
       }
       for (let i = 0; i < 3; i++) {
@@ -505,8 +740,52 @@ function simulate(p, onProgress) {
         if (bn >= 0) Iinj[bn] += acc;
       }
     }
-    const G = n < nf ? Gpre : Gpost;
+    for (let k = 0; k < net.caps.length; k++) for (let i = 0; i < 3; i++) {
+      const a = net.caps[k].a[i], b = net.caps[k].b[i], ih = capIh[k][i];
+      if (a >= 0) Iinj[a] -= ih; if (b >= 0) Iinj[b] += ih;
+    }
+    if (srcOn) for (let j = 0; j < 6; j++) { const bn = sbus[j]; if (bn >= 0) Iinj[bn] -= busIh[j]; }
+    const G = Gc.Ginv;
     for (let i = 0; i < nn; i++) { let acc = 0; const r = i * nn; for (let j = 0; j < nn; j++) acc += G[r + j] * Iinj[j]; v[i] = acc; }
+    // ---- nonlinear ports: Newton on the port voltages, then correct all node voltages
+    if (nP) {
+      let any = false;
+      for (let j = 0; j < nP; j++) {
+        const pt = ports[j];
+        v0p[j] = (pt.a >= 0 ? v[pt.a] : 0) - (pt.b >= 0 ? v[pt.b] : 0);
+        if (pt.active && (pt.kind !== "mov" || Math.abs(v0p[j]) > 0.6 * pt.vpl || Math.abs(pi[j]) > 1e-3)) any = true;
+      }
+      if (any) {
+        const Zp = Gc.Zp;
+        for (let j = 0; j < nP; j++) pv[j] = ports[j].active ? (ports[j].kind === "mov" ? Math.max(-1.1 * ports[j].vpl, Math.min(1.1 * ports[j].vpl, v0p[j])) : v0p[j]) : v0p[j];
+        for (let it = 0; it < 60; it++) {
+          const hv = ports.map((pt, j) => hfun(pt, pv[j]));
+          const F = new Array(nP), J = [];
+          let nr = 0;
+          for (let i = 0; i < nP; i++) {
+            let s = pv[i] - v0p[i]; for (let j = 0; j < nP; j++) s += Zp[i][j] * hv[j][0];
+            F[i] = -s; nr = Math.max(nr, Math.abs(s));
+            J.push(ports.map((_, j) => (i === j ? 1 : 0) + Zp[i][j] * hv[j][1]));
+          }
+          if (nr < 1e-6 * Math.max(1, ...Array.from(v0p, Math.abs))) break;
+          const dx = solveSmall(J, F);
+          for (let j = 0; j < nP; j++) {
+            let d = dx[j];
+            if (ports[j].kind === "mov") d = Math.max(-0.05 * ports[j].vpl, Math.min(0.05 * ports[j].vpl, d));
+            pv[j] += d;
+          }
+        }
+        for (let j = 0; j < nP; j++) pi[j] = hfun(ports[j], pv[j])[0];
+        const GA = Gc.GA;
+        for (let i = 0; i < nn; i++) { let acc = 0; for (let j = 0; j < nP; j++) acc += GA[i * nP + j] * pi[j]; v[i] -= acc; }
+      } else for (let j = 0; j < nP; j++) pi[j] = 0;
+      // arc conductance dynamics and HIF randomness
+      for (let j = 0; j < nP; j++) {
+        const pt = ports[j]; if (!pt.active) continue;
+        if (pt.kind === "arc") { const gst = Math.abs(pi[j]) / Ua; pt.g = Math.max(1e-8, pt.g + (gst - pt.g) * kA); }
+        else if (pt.kind === "hif") { const sg = Math.sign(pv[j]); if (sg !== 0 && sg !== pt.lastSign) { pt.lastSign = sg; pt.rp = p.hif_rp_ohm * (1 + varH * (2 * rng() - 1)); pt.rn = p.hif_rn_ohm * (1 + varH * (2 * rng() - 1)); } }
+      }
+    }
     const pidx = n % NB;
     for (let s = 0; s < S; s++) {
       for (let q = 0; q < 6; q++) {
@@ -525,10 +804,83 @@ function simulate(p, onProgress) {
     for (let k = 0; k < 2; k++) {
       for (let i = 0; i < 3; i++) { const bn = sbus[k * 3 + i]; uprev[k * 3 + i] = En[k * 3 + i] - (bn >= 0 ? v[bn] : 0); }
       for (let i = 0; i < 3; i++) { let acc = hs[k * 3 + i]; for (let j = 0; j < 3; j++) acc += Gs[k * 9 + i * 3 + j] * uprev[k * 3 + j]; iprev[k * 3 + i] = acc; }
+      srcHist(k);
     }
+    const capI = net.caps.map(() => [0, 0, 0]);
+    for (let k = 0; k < net.caps.length; k++) for (let i = 0; i < 3; i++) {
+      const a = net.caps[k].a[i], b = net.caps[k].b[i];
+      const vab = (a >= 0 ? v[a] : 0) - (b >= 0 ? v[b] : 0), ic = Gcap[k] * vab + capIh[k][i];
+      capI[k][i] = ic; capIh[k][i] = -Gcap[k] * vab - ic;
+    }
+    // ---- breaker poles: open at the first current zero after the trip command; reclose after the dead time
+    let swChanged = false;
+    cbOps.forEach((cb, k) => {
+      for (let i = 0; i < 3; i++) {
+        if (!st.sw[k][i]) continue;
+        const a = cb.a[i], b = cb.b[i];
+        const ii = ((a >= 0 ? v[a] : 0) - (b >= 0 ? v[b] : 0)) / R_ON;
+        if (cb.cmd !== null && cb.toOpen[i] && n > cb.cmd && (ii === 0 || Math.sign(ii) !== Math.sign(cb.prevI[i]))) {
+          st.sw[k][i] = false; swChanged = true; cb.openT[i] = n;
+          ev(n, `${NAMES[cb.e]} CB L${cb.c} pole ${"ABC"[i]} open`);
+        }
+        cb.prevI[i] = ii;
+      }
+      if (cb.cmd !== null && [0, 1, 2].every((i) => !cb.toOpen[i] || !st.sw[k][i]) && !cb.done) {
+        cb.done = true; cb.lastOpen = n;
+        if (ar && !cb.retrip) cb.closeAt = n + Math.round(p.ar_dead_ms * 1e-3 / dt);
+        else cb.lock = true;
+      }
+      if (cb.closeAt && n === cb.closeAt) {
+        for (let i = 0; i < 3; i++) if (cb.toOpen[i]) st.sw[k][i] = true;
+        swChanged = true; cb.closeAt = null; ev(n, `${NAMES[cb.e]} CB L${cb.c} reclose`);
+        // re-trip if a fault is still present on this circuit
+        if (net.faults.some((f, j) => st.faults[j] && f.circuit === cb.c)) {
+          cb.retrip = true; cb.done = false; cb.cmd = n + Math.round(p.cb_retrip_ms * 1e-3 / dt);
+          cb.toOpen = [true, true, true]; ev(n, `${NAMES[cb.e]} CB L${cb.c} closed onto a fault, re-trip follows`);
+          cb.pendingCmd = true;
+        } else { cb.cmd = null; cb.toOpen = [false, false, false]; cb.lock = true; ev(n, `${NAMES[cb.e]} CB L${cb.c} reclose successful`); }
+      }
+      if (cb.pendingCmd && n === cb.cmd) { cb.pendingCmd = false; ev(n, `${NAMES[cb.e]} CB L${cb.c} re-trip (three-pole)`); }
+    });
+    // transient faults go out once every pole feeding them is open (+ de-ionisation time)
+    if (swChanged && transient) {
+      net.faults.forEach((f, k) => {
+        if (!st.faults[k] || faultOff[k] !== null) return;
+        const feeders = cbOps.map((cb, j) => ({ cb, j })).filter(({ cb }) => cb.c === f.circuit);
+        if (feeders.length < 2) return; // needs both ends able to open
+        const iso = feeders.every(({ j }) => f.phases.every((ph) => !st.sw[j][ph]));
+        if (iso) faultOff[k] = n + Math.max(1, Math.round(p.fault_deion_ms * 1e-3 / dt));
+      });
+    }
+    if (srcOn) for (let j = 0; j < 6; j++) { const bn = sbus[j]; if (bn >= 0) { const vb = v[bn], ic = 2 * BUS_C / dt * vb + busIh[j]; busIh[j] = -2 * BUS_C / dt * vb - ic; } }
+    if (swChanged && !srcOn) {
+      // first pole movement: switch on source damping and bus stray capacitance (C starts charged, i = 0), so that a
+      // pole interrupting the last connection of a bus sees a realistic TRV instead of an ideal inductive chop
+      // Rp = BUS_Q·sqrt(L/C) across each source inductance, written as Rp = k·2L/dt
+      srcOn = true;
+      net.src.forEach((sr, k) => { const Ls = (sr.L[0][0] + sr.L[1][1] + sr.L[2][2]) / 3; srcK[k] = BUS_Q * Math.sqrt(Ls / BUS_C) / (2 * Ls / dt); srcA[k] = srcK[k] / (srcK[k] + 1); });
+      setSrcG(); srcHist(0); srcHist(1);
+      for (let j = 0; j < 6; j++) { const bn = sbus[j]; busIh[j] = bn >= 0 ? -2 * BUS_C / dt * v[bn] : 0; }
+    }
+    if (swChanged) selectG();
     if (n % os === 0) {
       const m = n / os;
-      for (let i = 0; i < 3; i++) { out.VL[i][m] = LB[i] >= 0 ? v[LB[i]] : 0; out.VR[i][m] = RB[i] >= 0 ? v[RB[i]] : 0; }
+      for (let i = 0; i < 3; i++) {
+        out.VL[i][m] = LB[i] >= 0 ? v[LB[i]] : 0; out.VR[i][m] = RB[i] >= 0 ? v[RB[i]] : 0;
+        out.VLl[i][m] = S1L[i] >= 0 ? v[S1L[i]] : 0; out.VRl[i][m] = S1R[i] >= 0 ? v[S1R[i]] : 0;
+      }
+      net.faults.forEach((f, k) => {
+        const vf = f.nodes.map((a) => (a >= 0 ? v[a] : 0));
+        for (let i = 0; i < 3; i++) out.VF[k][i][m] = vf[i];
+        if (linearFault[k]) { for (let i = 0; i < 3; i++) { let s = 0; if (st.faults[k]) for (let j = 0; j < 3; j++) s += f.Y[i][j] * vf[j]; out.IF[k][i][m] = s; } }
+        else {
+          const ii = [0, 0, 0];
+          ports.forEach((pt, j) => { if (pt.fault !== k) return; if (pt.b < 0) ii[pt.ph] += pi[j]; else { ii[pt.ph] += pi[j]; const nx = f.phases[f.phases.indexOf(pt.ph) + 1]; ii[nx] -= pi[j]; } });
+          for (let i = 0; i < 3; i++) out.IF[k][i][m] = ii[i];
+        }
+      });
+      net.caps.forEach((cp, k) => { for (let i = 0; i < 3; i++) { out.VCap[k][i][m] = (cp.a[i] >= 0 ? v[cp.a[i]] : 0) - (cp.b[i] >= 0 ? v[cp.b[i]] : 0); } });
+      ports.forEach((pt, j) => { if (pt.kind === "mov") out.IMov[pt.cap][pt.ph][m] = pi[j]; });
       const p0 = pidx, pL = (S - 1) * 6 * NB + pidx;
       for (let i = 0; i < 6; i++) {
         let a1 = 0, a2 = 0;
@@ -541,11 +893,14 @@ function simulate(p, onProgress) {
     }
     if (onProgress && n % progEvery === 0) onProgress(n / N);
   }
-  return { p, fs, N: nOut, tf, nFault: Math.floor(nf / os), net,
-    V_local: out.VL, V_remote: out.VR,
+  return { p, fs, N: nOut, tf, nFault: Math.floor(nf / os), net, events,
+    V_local: out.VL, V_remote: out.VR, Vline_local: out.VLl, Vline_remote: out.VRl,
     I1_local: out.IK.slice(0, 3), I2_local: out.IK.slice(3, 6),
-    I1_remote: out.IM.slice(0, 3), I2_remote: out.IM.slice(3, 6) };
+    I1_remote: out.IM.slice(0, 3), I2_remote: out.IM.slice(3, 6),
+    VF: out.VF, IF: out.IF, faults: net.faults.map((f) => ({ label: f.label, type: f.type, circuit: f.circuit, loc: f.loc })),
+    VCap: out.VCap, IMov: out.IMov, caps: net.caps.map((c) => ({ c: c.c, e: c.e })) };
 }
+
 
 // ---------------------------------------------------------------- COMTRADE
 function pad(n, w) { return String(n).padStart(w, "0"); }
@@ -625,12 +980,15 @@ function packCff(cfg, dat, fmt, hdr) {
   return out;
 }
 
-function headerText(p, end) {
-  const keys = ["fault_type", "fault_resistance", "fault_location_km", "inception_angle_deg", "angle_reference", "scenario",
-    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "sampling_rate_hz", "duration_ms", "prefault_pct", "in_channel"];
+function headerText(p, end, events) {
+  const keys = ["fault_type", "fault_circuit", "fault_resistance", "fault_location_km", "fault_model", "fault_persistence", "inception_angle_deg", "angle_reference", "scenario",
+    "fault2_type", "fault2_circuit", "fault2_location_km", "fault2_delay_ms", "cb_trip", "cb_poles", "ar_mode", "sc_location", "sc_comp_pct",
+    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "sampling_rate_hz", "duration_ms", "prefault_pct"];
   const fmtv = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toFixed(1) : String(v)) : String(v));
-  return [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of the faulted circuit (L1)`]
-    .concat(keys.map((k) => `${k} = ${fmtv(p[k])}`)).join("\n") + "\n";
+  const lines = [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of circuit L1`]
+    .concat(keys.filter((k) => !(k.startsWith("fault2_") && k !== "fault2_type" && p.fault2_type === "none")).map((k) => `${k} = ${fmtv(p[k])}`));
+  if (events && events.length) lines.push("events:", ...events.map((e) => `  ${(e.t * 1e3).toFixed(3)} ms  ${e.text}`));
+  return lines.join("\n") + "\n";
 }
 
 function caseName(idx, p) {
@@ -639,20 +997,55 @@ function caseName(idx, p) {
   return `C${pad(idx, 5)}_${p.fault_type}_${fmtG(p.inception_angle_deg)}deg_Rf${g(p.fault_resistance)}_${SCEN_SHORT[p.scenario]}_${mva}MVA_${g(p.fault_location_km)}km`;
 }
 
+// Every channel a record can hold. ids are stable and used in the "channels" parameter.
+const CHANNEL_INFO = [
+  ["VA", "Bus voltage A", "V"], ["VB", "Bus voltage B", "V"], ["VC", "Bus voltage C", "V"],
+  ["VAl", "Line-side voltage A (L1)", "V"], ["VBl", "Line-side voltage B (L1)", "V"], ["VCl", "Line-side voltage C (L1)", "V"],
+  ["IA", "L1 current A", "A"], ["IB", "L1 current B", "A"], ["IC", "L1 current C", "A"], ["IN", "L1 residual current", "A"],
+  ["IAp", "L2 current A", "A"], ["IBp", "L2 current B", "A"], ["ICp", "L2 current C", "A"], ["INp", "L2 residual current", "A"],
+  ["VFA", "Fault-point voltage A", "V"], ["VFB", "Fault-point voltage B", "V"], ["VFC", "Fault-point voltage C", "V"],
+  ["IFA", "Fault current A", "A"], ["IFB", "Fault current B", "A"], ["IFC", "Fault current C", "A"],
+  ["VSCA", "Series capacitor voltage A", "V"], ["VSCB", "Series capacitor voltage B", "V"], ["VSCC", "Series capacitor voltage C", "V"],
+  ["IMOVA", "MOV current A", "A"], ["IMOVB", "MOV current B", "A"], ["IMOVC", "MOV current C", "A"],
+];
+const CHANNEL_IDS = CHANNEL_INFO.map((c) => c[0]);
+function selectedChannels(p) {
+  const raw = String(p.channels || "").split(/[,;\s]+/).filter(Boolean);
+  if (!raw.length) return ["VA", "VB", "VC", "IA", "IB", "IC", String(p.in_channel).toUpperCase() === "IN" ? "IN" : "INp"];
+  const out = [];
+  for (const c of raw) { const id = CHANNEL_IDS.find((x) => x.toLowerCase() === c.toLowerCase()); if (!id) throw new Error(`unknown channel ${c}`); if (!out.includes(id)) out.push(id); }
+  return out;
+}
+function channelData(r, end, id) {
+  const L = end === "local";
+  const V = L ? r.V_local : r.V_remote, Vl = L ? r.Vline_local : r.Vline_remote;
+  const I1 = L ? r.I1_local : r.I1_remote, I2 = L ? r.I2_local : r.I2_remote;
+  const sum = (a) => { const o = new Float64Array(r.N); for (let k = 0; k < r.N; k++) o[k] = a[0][k] + a[1][k] + a[2][k]; return o; };
+  const ph = "ABC".indexOf(id.slice(-1));
+  const zero = () => new Float64Array(r.N);
+  const cap = () => { const k = r.caps.findIndex((c) => c.c === 1 && c.e === (L ? "L" : "R")); return k; };
+  if (/^V[ABC]$/.test(id)) return V[ph];
+  if (/^V[ABC]l$/.test(id)) return Vl["ABC".indexOf(id[1])];
+  if (/^I[ABC]$/.test(id)) return I1[ph];
+  if (/^I[ABC]p$/.test(id)) return I2["ABC".indexOf(id[1])];
+  if (id === "IN") return sum(I1);
+  if (id === "INp") return sum(I2);
+  if (/^VF[ABC]$/.test(id)) return r.VF[0][ph];
+  if (/^IF[ABC]$/.test(id)) { if (r.IF.length === 1) return r.IF[0][ph]; const o = zero(); for (const f of r.IF) for (let k = 0; k < r.N; k++) o[k] += f[ph][k]; return o; }
+  if (/^VSC[ABC]$/.test(id)) { const k = cap(); return k < 0 ? zero() : r.VCap[k][ph]; }
+  if (/^IMOV[ABC]$/.test(id)) { const k = cap(); return k < 0 ? zero() : r.IMov[k][ph]; }
+  throw new Error(`unknown channel ${id}`);
+}
 function caseChannels(r, end) {
   const p = r.p;
-  const V = end === "local" ? r.V_local : r.V_remote;
-  const I1 = end === "local" ? r.I1_local : r.I1_remote;
-  const I2 = end === "local" ? r.I2_local : r.I2_remote;
-  const useIN = String(p.in_channel).toUpperCase() === "IN";
-  const Ires = useIN ? I1 : I2;
-  const inres = new Float64Array(r.N);
-  for (let k = 0; k < r.N; k++) inres[k] = Ires[0][k] + Ires[1][k] + Ires[2][k];
   const vt = [p.vt_primary, p.vt_secondary], ct = [p.ct_primary, p.ct_secondary];
-  const mk = (name, ph, unit, data, rr) => ({ name, ph, unit, data, pri: rr[0], sec: rr[1] });
-  return [mk("VA", "A", "V", V[0], vt), mk("VB", "B", "V", V[1], vt), mk("VC", "C", "V", V[2], vt),
-    mk("IA", "A", "A", I1[0], ct), mk("IB", "B", "A", I1[1], ct), mk("IC", "C", "A", I1[2], ct),
-    useIN ? mk("IN", "N", "A", inres, ct) : mk("INp", "N", "A", inres, ct)];
+  return selectedChannels(p).map((id) => {
+    const info = CHANNEL_INFO.find((c) => c[0] === id), unit = info[2];
+    const last = id.replace(/[lp]$/, "").slice(-1);
+    const phs = "ABC".includes(last) ? last : "N";
+    const rr = unit === "V" ? vt : ct;
+    return { name: id, ph: phs, unit, data: channelData(r, end, id), pri: rr[0], sec: rr[1] };
+  });
 }
 
 // Simulates one case and returns the COMTRADE files: [{name, cfg, dat}]
@@ -667,7 +1060,7 @@ function exportCase(idx, overrides, onProgress) {
     const { cfg, dat } = writeComtrade(p.station_name, `L1_${end.toUpperCase()}`, r.fs, p.frequency_hz,
       caseChannels(r, end), r.tf, p.comtrade_format, p.comtrade_rev);
     const base = `${name}_${end[0].toUpperCase()}`;
-    if (p.comtrade_layout === "cff") files.push({ base, parts: [{ ext: "cff", data: packCff(cfg, dat, p.comtrade_format, headerText(p, end)) }] });
+    if (p.comtrade_layout === "cff") files.push({ base, parts: [{ ext: "cff", data: packCff(cfg, dat, p.comtrade_format, headerText(p, end, r.events)) }] });
     else files.push({ base, parts: [{ ext: "cfg", data: new TextEncoder().encode(cfg) }, { ext: "dat", data: dat }] });
   }
   return { name, p, r, files };
@@ -703,6 +1096,7 @@ function buildCases(base, sweep, mode) {
 }
 
 const DCLineEngine = { ENGINE_VERSION, DEFAULTS, ALIASES, SCENARIOS, SCEN_SHORT, FAULT_TYPES, resolveParams,
-  simulate, steadyState, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams };
+  simulate, steadyState, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
+  CHANNEL_INFO, selectedChannels, channelData };
 if (typeof module !== "undefined" && module.exports) module.exports = DCLineEngine;
 if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;

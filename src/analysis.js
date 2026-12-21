@@ -253,7 +253,7 @@ function renderAnResults() {
   h += `<p class="note">Path codes: F = launched at the fault, L / R = reflected at the local / remote bus, F after a bus = reflected at the fault, f = passed through the fault.
     Single-ended readings are ambiguous: the second wave is either the reflection from the fault or the reflection from the far bus that came back through the fault. Both readings are listed. The tick marks the one chosen by the setting above. Polarity is shown for reference, but with a parallel line in service it does not reliably tell the two apart.</p>`;
   $("anResults").innerHTML = h;
-  $("anInfo").textContent = `${E.caseName(Number($("caseSel").value || 0) + 1, PV.p)}, ${fsTxt(r.fs)}. Threshold local ${g3(r.ends.local.thr)}, remote ${g3(r.ends.remote.thr)}.`;
+  $("anInfo").textContent = `${E.caseName(Number($("caseSel").value || 0) + 1, PV.p)}, ${fsTxt(r.fs)}. Threshold local ${g3(r.ends.local.thr)}, remote ${g3(r.ends.remote.thr)}.${PV.p.fault_circuit === "L2" ? " The fault is on L2, so the waves are read on L1, the recorded circuit, where they arrive through the mutual coupling." : ""}`;
 }
 function pathTxt(p) { return p.replace(/^F/, "F→").replace(/([LRFf])(?=[LRFf])/g, "$1→"); }
 

@@ -61,20 +61,48 @@ const PANEL = [
     ["fault_location_km", "Fault location (from local end)", "km", "loc"],
     ["inception_angle_deg", "Switching angle", "°"],
     ["angle_reference", "Angle reference", "", [["faulted_phase", "Faulted phase at fault point"], ["bus_A", "Phase A at local bus"]]],
-    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)]], (p) => `${p.fault_type}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°`],
+    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)],
+    ["fault_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
+    ["fault_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
+    ["fault_persistence", "Fault persistence", "", [["permanent", "Permanent"], ["transient", "Transient (clears once isolated)"]]]],
+    (p) => `${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${p.fault_model !== "linear" ? ", " + p.fault_model : ""}`],
+  ["Second fault", false, [
+    ["fault2_type", "Type", "", [["none", "None"]].concat(E.FAULT_TYPES.map((f) => [f, f]))],
+    ["fault2_circuit", "Circuit", "", [["L1", "L1"], ["L2", "L2"]]],
+    ["fault2_location_km", "Location", "km"], ["fault2_resistance", "Resistance", "Ω"],
+    ["fault2_delay_ms", "Delay after first fault", "ms"]],
+    (p) => (p.fault2_type === "none" ? "none" : `${p.fault2_type} on ${p.fault2_circuit}, +${p.fault2_delay_ms} ms`)],
+  ["Breakers and auto-reclose", false, [
+    ["cb_trip", "Trip", "", [["none", "No tripping"], ["both", "Both ends"], ["local", "Local end only"], ["remote", "Remote end only"]]],
+    ["cb_poles", "Poles", "", [["three", "Three-pole"], ["single", "Single-pole for 1-ph faults"]]],
+    ["cb_trip_local_ms", "Local trip after fault", "ms"], ["cb_trip_remote_ms", "Remote trip after fault", "ms"],
+    ["ar_mode", "Auto-reclose", "", [["none", "Off"], ["reclose", "One shot"]]], ["ar_dead_ms", "Dead time", "ms"],
+    ["cb_retrip_ms", "Re-trip after reclose", "ms"], ["fault_deion_ms", "Fault de-ionisation", "ms"]],
+    (p) => (p.cb_trip === "none" ? "no tripping" : `${p.cb_trip}${p.ar_mode === "reclose" ? ", AR " + p.ar_dead_ms + " ms" : ""}`)],
+  ["Series compensation", false, [
+    ["sc_location", "Capacitors at", "", [["none", "None"], ["both", "Both ends"], ["local", "Local end"], ["remote", "Remote end"]]],
+    ["sc_comp_pct", "Compensation of X1", "%"], ["sc_mov", "MOV protection", "", [["on", "On"], ["off", "Off"]]],
+    ["sc_rated_ka", "Capacitor rated current", "kA"], ["sc_mov_pu", "MOV protective level", "pu"]],
+    (p) => (p.sc_location === "none" ? "none" : `${p.sc_comp_pct} %, ${p.sc_location}`)],
+  ["Arc and high-impedance fault", false, [
+    ["arc_length_m", "Arc length", "m"], ["arc_gradient_v_m", "Arc voltage gradient", "V/m"], ["arc_tau_ms", "Arc time constant", "ms"], null,
+    ["hif_vp_kv", "HIF positive threshold", "kV"], ["hif_vn_kv", "HIF negative threshold", "kV"],
+    ["hif_rp_ohm", "HIF positive R", "Ω"], ["hif_rn_ohm", "HIF negative R", "Ω"],
+    ["hif_var_pct", "HIF R variation", "%"], ["hif_seed", "Random seed", ""]],
+    (p) => `arc ${p.arc_length_m} m, HIF ${p.hif_rp_ohm} Ω`],
   ["Recording", true, [
     ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "%"],
     ["sampling_rate_hz", "Sampling rate", "Hz", "fs"], ["oversample", "Internal oversampling", "×"],
     ["ends", "Record at", "", "ends"],
-    ["in_channel", "Residual current channel (7th channel)", "", [["INp", "INp: residual current of the parallel line"], ["IN", "IN: residual current of the faulted line"]]],
+    ["channels", "Channels to record", "", "channels"],
     ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
     ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
     ["comtrade_layout", "File layout", "", [["cff", "Single .cff file (2013)"], ["cfg_dat", ".cfg + .dat pair"]]],
     ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
     ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
-    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
+    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
 ];
-const FULL = new Set(["scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
+const FULL = new Set(["channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
@@ -98,6 +126,12 @@ function buildPanel() {
       } else if (opts === "ends") {
         el = document.createElement("div"); el.className = "chips";
         el.innerHTML = `<label><input type="checkbox" value="local"> Local end</label><label><input type="checkbox" value="remote"> Remote end</label>`;
+        el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
+      } else if (opts === "channels") {
+        el = document.createElement("div"); el.className = "chips chan";
+        const groups = [["Bus", ["VA", "VB", "VC"]], ["Line side", ["VAl", "VBl", "VCl"]], ["L1", ["IA", "IB", "IC", "IN"]], ["L2", ["IAp", "IBp", "ICp", "INp"]],
+          ["Fault point", ["VFA", "VFB", "VFC", "IFA", "IFB", "IFC"]], ["Series cap.", ["VSCA", "VSCB", "VSCC", "IMOVA", "IMOVB", "IMOVC"]]];
+        el.innerHTML = groups.map(([g, ids]) => `<div class="cg"><span class="cgl">${g}</span>${ids.map((id) => `<label title="${(E.CHANNEL_INFO.find((c) => c[0] === id) || [])[1]}"><input type="checkbox" value="${id}"> ${id}</label>`).join("")}</div>`).join("");
         el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
       } else if (Array.isArray(opts)) {
         el = document.createElement("select");
@@ -140,6 +174,7 @@ function setPanelValues(p) {
   for (const key of Object.keys(E.DEFAULTS)) {
     const el = $("p_" + key); if (!el) continue;
     if (key === "ends") { const ends = String(p.ends).split(",").map((s) => s.trim()); el.querySelectorAll("input").forEach((c) => { c.checked = ends.includes(c.value); }); syncChips(el); }
+    else if (key === "channels") { const ch = E.selectedChannels(p); el.querySelectorAll("input").forEach((c) => { c.checked = ch.includes(c.value); }); syncChips(el); }
     else el.value = String(p[key]);
   }
 }
@@ -151,6 +186,10 @@ function readPanel() {
       const v = [...el.querySelectorAll("input:checked")].map((c) => c.value);
       if (!v.length) errs.push("Pick at least one recording end");
       base.ends = v.join(",") || "local";
+    } else if (key === "channels") {
+      const v = [...el.querySelectorAll("input:checked")].map((c) => c.value);
+      if (!v.length) errs.push("Pick at least one channel");
+      base.channels = v.join(",");
     } else if (key === "comtrade_rev") base[key] = Number(el.value);
     else if (el.tagName === "SELECT" || el.type === "text") base[key] = el.value;
     else {
@@ -369,7 +408,7 @@ function renderNetwork() {
   // L1 (faulted)
   s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 17, L1y, true) + cb(xb2 - 17, L1y, true) + ct(xa - 4, L1y) + ct(xz + 4, L1y);
   const l1x = xf > 500 ? xa + 40 : xz - 40;
-  s += `<text class="val" x="${l1x}" y="${L1y - 8}" text-anchor="${xf > 500 ? "start" : "end"}">L1 faulted circuit   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar</text>`;
+  s += `<text class="val" x="${l1x}" y="${L1y - 8}" text-anchor="${xf > 500 ? "start" : "end"}">L1 ${p.fault_circuit === "L2" ? "recorded" : "faulted"} circuit   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar</text>`;
   // L2 (parallel)
   const l2cls = inSvc ? "w" : scen === "parallel_out_open" ? "w dim dash" : "w dim";
   s += `<line class="w" x1="${xb1}" y1="${L2y}" x2="${xb1 + 11}" y2="${L2y}"/><line class="w" x1="${xb2 - 11}" y1="${L2y}" x2="${xb2}" y2="${L2y}"/>`;
@@ -377,16 +416,44 @@ function renderNetwork() {
   if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
   s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 parallel circuit, ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
   // mutual coupling
-  const xm = xf < 500 ? 600 : 330, ym = (L1y + L2y) / 2;
+  const xm = xf < 500 ? 690 : 290, ym = (L1y + L2y) / 2;
   s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 12} ${ym} ${xm - 12} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 7} ${L1y + 8} C ${xm + 19} ${ym} ${xm + 19} ${ym} ${xm + 7} ${L2y - 8}"/>`;
   s += `<text class="coupt" x="${xm + 24}" y="${ym - 3}">Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km, "Ω/km")}</text><text class="coupt" x="${xm + 24}" y="${ym + 12}">B0M ${p.b0m_us_km} µS/km</text>`;
-  // fault
-  s += `<path class="bolt" d="M${xf + 3} ${L1y + 2} l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/>`;
-  if (p.fault_type.endsWith("G")) s += `<line class="w" x1="${xf - 2}" y1="${L1y + 35}" x2="${xf - 2}" y2="${L1y + 38}" style="stroke:var(--fault)"/>${earth(xf - 2, L1y + 38, "stroke:var(--fault)")}`;
-  const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 16 : xf + 16;
+  // faults (bolt down from L1, up from L2)
+  const bolt = (x, y, dir, grounded) => {
+    let o = `<g transform="translate(${x} ${y}) scale(1 ${dir})"><path class="bolt" d="M3 2 l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/>`;
+    if (grounded) o += `<line class="w" x1="-2" y1="35" x2="-2" y2="38" style="stroke:var(--fault)"/>${earth(-2, 38, "stroke:var(--fault)")}`;
+    return o + `</g>`;
+  };
+  const xAt = (km) => xa + 24 + (xz - xa - 48) * Math.min(1, Math.max(0, km / Ll));
   const ifmax = Math.max(...SS.post.IF.map(cabs));
-  s += `<text class="flt" x="${fxo}" y="${L1y + 20}" text-anchor="${fa}">${p.fault_type}, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°</text>`;
-  s += `<text class="lbl" x="${fxo}" y="${L1y + 35}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %), If ${fx(ifmax / 1e3, 2)} kA</text>`;
+  const f1y = p.fault_circuit === "L2" ? L2y : L1y, f1d = p.fault_circuit === "L2" ? -1 : 1;
+  s += bolt(xf, f1y, f1d, p.fault_type.endsWith("G") && f1d > 0);
+  const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 16 : xf + 16;
+  const ty = f1d > 0 ? L1y + 20 : L2y - 26;
+  const fmod = { linear: "", arc: ", arcing", hif: ", high-impedance" }[p.fault_model] || "";
+  s += `<text class="flt" x="${fxo}" y="${ty}" text-anchor="${fa}">${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""}, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${fmod}${p.fault_persistence === "transient" ? ", transient" : ""}</text>`;
+  s += `<text class="lbl" x="${fxo}" y="${ty + 15}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %), If ${fx(ifmax / 1e3, 2)} kA</text>`;
+  if (p.fault2_type !== "none") {
+    const x2 = xAt(p.fault2_location_km), on2 = p.fault2_circuit === "L2";
+    s += `<g opacity=".8">${bolt(x2, on2 ? L2y : L1y, on2 ? -1 : 1, false)}</g>`;
+    s += `<text class="flt" x="${x2 + 12}" y="${on2 ? L2y - 30 : L1y + 50}" style="font-size:11px">${p.fault2_type}${on2 ? " on L2" : ""}, +${p.fault2_delay_ms} ms</text>`;
+  }
+  // series capacitors
+  if (p.sc_location !== "none") {
+    const xs = { local: [xa + 16], remote: [xz - 16], both: [xa + 16, xz - 16] }[p.sc_location];
+    for (const x of xs) for (const y of [L1y, L2y]) s += `<rect x="${x - 5}" y="${y - 3}" width="10" height="6" style="fill:var(--plotbg)"/><path class="w" d="M${x - 3} ${y - 8}v16M${x + 3} ${y - 8}v16"/>`;
+    const scR = p.sc_location === "remote";
+    s += `<text class="lbl" x="${scR ? xz - 26 : xa + 26}" y="${L2y + 16}" text-anchor="${scR ? "end" : "start"}" style="font-size:10.5px">SC ${p.sc_comp_pct} %${p.sc_mov === "on" ? " + MOV" : ""}</text>`;
+  }
+  // breaker operation
+  if (p.cb_trip !== "none") {
+    const tl = [];
+    if (p.cb_trip !== "remote") tl.push(`local ${p.cb_trip_local_ms} ms`);
+    if (p.cb_trip !== "local") tl.push(`remote ${p.cb_trip_remote_ms} ms`);
+    const ar = p.ar_mode === "reclose" ? `, ${p.cb_poles === "single" ? "single-pole" : "three-pole"} auto-reclose after ${p.ar_dead_ms} ms` : "";
+    s += `<text class="acc" x="500" y="${L2y + 42}" text-anchor="middle" style="font-size:10.5px">${p.cb_poles === "single" ? "Single-pole" : "Three-pole"} trip ${tl.join(", ")}${ar}</text>`;
+  }
   // recorders
   const fsT = fsTxt(p.sampling_rate_hz);
   for (const [end, x] of [["local", xa - 4], ["remote", xz + 4]]) {
@@ -395,7 +462,7 @@ function renderNetwork() {
     s += `<path class="sig" d="M${x} ${L1y - 6} V36"/>`;
     s += `<path class="sig" d="M${x + 9.5 * dir} ${L2y} h${14 * dir} V${L1y + 12} H${x + 23.5 * dir} V${L1y - 20} H${x + 8 * dir} V36" style="${useIN ? "opacity:.25" : ""}"/>`;
     s += `<rect class="relay" x="${x - 62}" y="4" width="124" height="32" rx="4"/><text class="acc" x="${x}" y="18" text-anchor="middle">Recorder ${end === "local" ? "L" : "R"}</text>`;
-    s += `<text class="lbl" x="${x}" y="31" text-anchor="middle" style="font-size:10px">3V + 3I + ${useIN ? "IN" : "INp"}, ${fsT}</text>`;
+    s += `<text class="lbl" x="${x}" y="31" text-anchor="middle" style="font-size:10px">${String(p.channels || "").trim() ? E.selectedChannels(p).length + " channels" : "3V + 3I + " + (useIN ? "IN" : "INp")}, ${fsT}</text>`;
   }
   // line data
   s += `<text class="val" x="500" y="${L2y + 58}" text-anchor="middle">${Ll} km   Z1 ${cplx(p.r1_ohm_km, p.x1_ohm_km)}   Z0 ${cplx(p.r0_ohm_km, p.x0_ohm_km)} Ω/km   B1 ${p.b1_us_km}   B0 ${p.b0_us_km} µS/km</text>`;
@@ -486,7 +553,9 @@ function packEnd(r, end) {
   const V = end === "local" ? r.V_local : r.V_remote, I1 = end === "local" ? r.I1_local : r.I1_remote, I2 = end === "local" ? r.I2_local : r.I2_remote;
   const inp = new Float64Array(r.N), in1 = new Float64Array(r.N);
   for (let k = 0; k < r.N; k++) { inp[k] = I2[0][k] + I2[1][k] + I2[2][k]; in1[k] = I1[0][k] + I1[1][k] + I1[2][k]; }
-  return { V, I: I1, INp: inp, IN1: in1 };
+  const STD = new Set(["VA", "VB", "VC", "IA", "IB", "IC", "IN", "INp"]);
+  const ext = DCLineEngine.selectedChannels(r.p).filter((id) => !STD.has(id)).map((id) => ({ id, data: Float64Array.from(DCLineEngine.channelData(r, end, id)) }));
+  return { V, I: I1, INp: inp, IN1: in1, ext };
 }
 function handle(m, post) {
   try {
@@ -502,8 +571,8 @@ function handle(m, post) {
       const r = DCLineEngine.simulate(p, (f) => post({ type: "progress", id: m.id, f }));
       const data = { local: packEnd(r, "local"), remote: packEnd(r, "remote") };
       const bufs = [];
-      for (const e of ["local", "remote"]) { const d = data[e]; d.V.concat(d.I, [d.INp, d.IN1]).forEach((a) => bufs.push(a.buffer)); }
-      post({ type: "preview", id: m.id, fs: r.fs, N: r.N, tf: r.tf, data, secs: (Date.now() - t0) / 1000, msamples: r.N * p.oversample / 1e6, p }, bufs);
+      for (const e of ["local", "remote"]) { const d = data[e]; d.V.concat(d.I, [d.INp, d.IN1], d.ext.map((x) => x.data)).forEach((a) => { if (!bufs.includes(a.buffer)) bufs.push(a.buffer); }); }
+      post({ type: "preview", id: m.id, fs: r.fs, N: r.N, tf: r.tf, data, events: r.events, secs: (Date.now() - t0) / 1000, msamples: r.N * p.oversample / 1e6, p }, bufs);
     }
   } catch (e) { post({ type: "error", id: m.id, idx: m.idx, message: String(e && e.message || e) }); }
 }
@@ -554,6 +623,8 @@ $("btnPreview").onclick = () => {
     if (m.type === "progress") $("prevInfo").textContent = `Simulating… ${Math.round(m.f * 100)}%`;
     else if (m.type === "preview") {
       PV = m; secPerMsample = m.secs / m.msamples; $("staleNote").style.display = "none";
+      PV.evg = []; for (const e of m.events || []) { const g0 = PV.evg[PV.evg.length - 1]; if (g0 && e.t - g0.t < 2e-4) g0.texts.push(e.text); else PV.evg.push({ t: e.t, texts: [e.text] }); }
+      $("evList").innerHTML = PV.evg.length < 2 ? "" : `<div class="evh">Events</div>` + PV.evg.map((g0, j) => `<div><b>${j + 1}</b><span class="mono">${fx(g0.t * 1e3, 2)} ms</span><span>${g0.texts.join(" · ")}</span></div>`).join("");
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
       if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
       $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw(); if (typeof runAnalysis === "function") runAnalysis();
@@ -587,11 +658,21 @@ function niceTicks(a, b, n) {
   const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-12 * span; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
   return out;
 }
+const EXT_COL = ["--pa", "--pb", "--pc", "--pn", "--pn2", "--accent"];
+function extSeries(end, unit) {
+  const d = PV.data[end]; if (!d.ext) return [];
+  const list = d.ext.filter((x) => (E.CHANNEL_INFO.find((c) => c[0] === x.id) || [])[2] === unit);
+  return list.map((x, i) => { const ph = "ABC".indexOf(x.id.replace(/[lp]$/, "").slice(-1)); return [x.data, ph >= 0 ? ["--pa", "--pb", "--pc"][ph] : EXT_COL[(i + 3) % EXT_COL.length], 1.1, x.id]; });
+}
 function plotSpec(end, k) {
   const d = PV.data[end], useIN = PV.p.in_channel === "IN";
+  if (k >= 3) {
+    const unit = k === 3 ? "V" : "A", ser = extSeries(end, unit);
+    return { title: `Other channels: ${ser.map((x) => x[3]).join(", ")}`, unit: unit === "V" ? "kV" : "kA", series: ser };
+  }
   return [
     { title: "Bus voltage", unit: "kV", series: [[d.V[0], "--pa"], [d.V[1], "--pb"], [d.V[2], "--pc"]] },
-    { title: "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
+    { title: PV.p.fault_circuit === "L2" ? "L1 current (fault is on L2)" : "Faulted circuit current", unit: "kA", series: [[d.I[0], "--pa"], [d.I[1], "--pb"], [d.I[2], "--pc"]] },
     { title: `Residual current (${useIN ? "IN" : "INp"} exported)`, unit: "kA", series: [[d.IN1, "--pn2", useIN ? 1.7 : 1], [d.INp, "--pn", useIN ? 1 : 1.7]] },
   ][k];
 }
@@ -601,15 +682,19 @@ function legendHTML() {
     `<span><i style="background:var(--pn2)"></i>IN, faulted line${useIN ? " (exported)" : ""}</span><span><i style="background:var(--pn)"></i>INp, parallel line${useIN ? "" : " (exported)"}</span>`;
 }
 const PAD = { l: 50, r: 10, t: 22, b: 20 };
+function syncExtraCanvases() {
+  for (const cv of CANVASES) { const k = Number(cv.dataset.k); if (k < 3) continue; const show = !!(PV && extSeries(cv.dataset.e, k === 3 ? "V" : "A").length); cv.style.display = show ? "" : "none"; }
+}
 function draw() {
+  syncExtraCanvases();
   $("legend").innerHTML = legendHTML();
   const font = "11px " + cssv("--font");
   // shared y-range per plot row so both ends are directly comparable
-  const ranges = [null, null, null];
+  const ranges = [null, null, null, null, null];
   if (PV) {
     const fs = PV.fs, i0 = Math.max(0, Math.floor(view.t0 * fs)), i1 = Math.min(PV.N - 1, Math.ceil(view.t1 * fs));
     const endsOn = endSel === "both" ? ["local", "remote"] : [endSel];
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 5; k++) {
       let ymin = Infinity, ymax = -Infinity;
       for (const e of endsOn) for (const [a] of plotSpec(e, k).series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
       ymin *= 1e-3; ymax *= 1e-3; if (!(ymax > ymin)) { ymin -= 1; ymax += 1; }
@@ -636,6 +721,16 @@ function draw() {
     for (const yv of niceTicks(ymin, ymax, 5)) { const y = Math.round(Y(yv)) + 0.5; g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(PAD.l + pw, y); g.stroke(); const s = String(Number(yv.toPrecision(4))); g.fillText(s, PAD.l - 6 - g.measureText(s).width, y + 4); }
     g.fillStyle = cssv("--ink2"); g.font = "600 " + font; g.fillText(spec.title, PAD.l, 14);
     g.font = font; g.fillStyle = cssv("--faint"); const ut = `${spec.unit}  ·  ms`; g.fillText(ut, W - PAD.r - g.measureText(ut).width, 14);
+    if (PV.evg && PV.evg.length > 1) {
+      g.font = "600 10px " + cssv("--font"); let lastX = -1e9;
+      PV.evg.forEach((e, j) => {
+        if (e.t < view.t0 || e.t > view.t1) return;
+        const x = Math.round(X(e.t)) + 0.5; g.strokeStyle = cssv("--muted"); g.globalAlpha = 0.45; g.setLineDash([2, 3]);
+        g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, PAD.t + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+        if (k === 0 && x - lastX >= 16) { lastX = x; g.fillStyle = cssv("--muted"); g.fillText(String(j + 1), x + 3, PAD.t + 10); }
+      });
+      g.font = font;
+    }
     if (PV.tf >= view.t0 && PV.tf <= view.t1) { g.strokeStyle = cssv("--fault"); g.globalAlpha = 0.55; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(PV.tf), PAD.t); g.lineTo(X(PV.tf), PAD.t + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     g.save(); g.beginPath(); g.rect(PAD.l, PAD.t, pw, ph); g.clip();
     for (const [a, c, lw] of spec.series) {

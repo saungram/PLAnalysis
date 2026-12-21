@@ -3,6 +3,26 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [1.5.0] - 2026-12-21
+
+### Added
+- **Fault cases**: fault on L1 or L2; a second fault on either circuit with a delay, for cross-country and
+  evolving faults; fault model linear, arcing (dynamic arc conductance) or high-impedance (Emanuel model with
+  random variation); permanent or transient faults with a de-ionisation time.
+- **Breakers and auto-reclose**: trip at the local end, remote end or both, three-pole or single-pole, with
+  each pole opening at current zero; one-shot auto-reclose after a dead time, with re-trip and lockout when
+  reclosing onto a fault.
+- **Series compensation** at either or both ends, with MOV protection.
+- **Channel picker**: record any of VA–VC, line-side VAl–VCl, IA–IC, IN, IAp–ICp, INp, fault-point voltages
+  and currents, capacitor voltages and MOV currents. The default is still 3V + 3I + INp.
+- Waveform view: extra channels are plotted, and breaker and fault events are marked and listed.
+- The diagram shows the second fault, series capacitors, breaker trip times and auto-reclose.
+- Events are written to the COMTRADE header file.
+
+### Notes
+- Cases with no breaker operation give the same waveforms as 1.4.0.
+- The Python command-line tool still covers the 1.4 feature set.
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

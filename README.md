@@ -27,8 +27,19 @@ available as a Python command-line tool for scripted batch runs.
 * **COMTRADE export**: IEEE C37.111-**2013** (default) or 1999, in ASCII (default), binary16, binary32 or
   float32, as a single `.cff` file (default) or a `.cfg`/`.dat` pair, for both line ends by default. Every
   export includes `index.csv` and `settings.json`.
-* **Channels**: VA, VB, VC, IA, IB, IC of the faulted circuit, and a 7th residual channel, either **INp**
-  (parallel line, the default) or **IN** (faulted line).
+* **Channels**: VA, VB, VC, IA, IB, IC of the recorded circuit (L1) and INp (parallel line residual) by default.
+  A channel picker adds IN, the parallel-line phase currents, line-side voltages, fault-point voltages and
+  currents, series-capacitor voltages and MOV currents.
+* **Fault cases**: faults on L1 or L2; a second fault on either circuit for cross-country or evolving faults;
+  linear, arcing (dynamic arc model) or high-impedance (Emanuel model) faults; permanent or transient faults.
+* **Breakers and auto-reclose**: three- or single-pole tripping at either or both ends, poles opening at
+  current zero, one-shot auto-reclose with re-trip and lockout when the fault is still there. Every operation
+  is listed in the waveform view and in the COMTRADE header file.
+* **Series compensation** at either or both line ends, with MOV protection.
+* **TW & phasor analysis**: travelling-wave extraction (Clarke components, incremental quantities,
+  differentiator-smoother or db4 wavelet), arrival detection, a **Bewley lattice diagram** with the extracted
+  local and remote TWs drawn along its time axis, double-ended and single-ended fault location, and sliding
+  DFT phasors over time.
 * Dark theme by default, with a light theme, and a layout that works on phones. Cases run in parallel on all
   CPU cores in Web Workers.
 
@@ -112,6 +123,11 @@ You can also pass the `settings.json` the web app writes to `--config`.
   set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the positive peak.
 * **Fault resistance**: for ground faults, Rf runs from the star point to earth. For phase faults, Rf is the
   phase-to-phase loop resistance.
+* Breakers are per-phase switches that open at current zero. Once a pole has moved, each bus gets 10 nF of
+  stray capacitance and each source inductance a parallel damping resistor, so a bus left with no line
+  connected shows a realistic recovery voltage. Cases without breaker operation are unchanged.
+* Arcing and high-impedance faults and MOVs are solved with the compensation method (Newton iteration on the
+  nonlinear branches at each time step).
 * Limitation: the line constants are fixed at the system frequency, so there is no frequency-dependent
   attenuation. Wavefronts are sharp, and high-frequency ringing decays more slowly than on a real line.
 
