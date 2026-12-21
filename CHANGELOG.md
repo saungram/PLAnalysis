@@ -12,6 +12,9 @@ shown in the app header and in `dcline_comtrade.py --version`.
   constant real transformation). Works for transposed and untransposed lines, with breakers, faults and
   everything else. High-frequency ringing after a fault now dies out within a few milliseconds instead of
   about 100 ms, and wavefronts are attenuated and dispersed with distance.
+- **`python/plas_cli.py`**: command-line tool that runs the app's engine in V8 (`pip install mini-racer`).
+  Every app feature, byte-identical COMTRADE output, `settings.json` from the app, Monte Carlo sweeps and
+  parallel jobs. `validate.py` now also checks the app engine against the independent Python engine.
 
 This release completes the v2 feature set: TW analysis with the Bewley lattice, phasors over time, new fault
 cases, breakers and auto-reclose, series compensation, channel picker, COMTRADE import, instrument

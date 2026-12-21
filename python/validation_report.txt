@@ -45,5 +45,9 @@
 [PASS] COMTRADE binary32 rev2013 cfg_dat @ 2000 kHz read-back max rel err 9.0e-08, time err 7.5e-09s, samples 400000, trigger 0.060000s
 [PASS] COMTRADE float32 rev2013 cff @ 200 kHz read-back max rel err 4.7e-08, time err 7.4e-09s, samples 40000, trigger 0.060000s
 [PASS] COMTRADE float32 rev2013 cff @ 2000 kHz read-back max rel err 9.0e-08, time err 7.5e-09s, samples 400000, trigger 0.060000s
+[PASS] app engine 2.0.0 = reference engine default V 2.7e-14, I 2.4e-14
+[PASS] app engine 2.0.0 = reference engine {'fault_type': 'BC', 'scenario': 'parallel_out_open'} V 4.4e-14, I 2.5e-14
+[PASS] app engine 2.0.0 = reference engine {'fault_type': 'CAG', 'fault_resistance': 10, 'scenario': 'parallel_out_grounded'} V 5.2e-14, I 7.6e-14
+[PASS] app engine 2.0.0 = reference engine {'fault_location_km': 75, 'oversample': 2, 'angle_reference': 'bus_A'} V 4.7e-14, I 2.8e-14
 
 ALL PASS

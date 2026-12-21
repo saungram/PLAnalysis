@@ -104,19 +104,29 @@ into the folder.
 
 ## Python command-line tool
 
-`python/dcline_comtrade.py` runs the same model; its output matches the web app's to floating-point rounding.
+`python/plas_cli.py` runs the app's own engine (`src/engine.js`) in V8 through the `mini-racer` package, so it
+has every feature of the app and writes byte-identical COMTRADE files. It reads the `settings.json` the app
+saves, and supports Monte Carlo sweeps and parallel jobs.
+
+```bash
+pip install mini-racer
+python python/plas_cli.py --out out_default                               # default case
+python python/plas_cli.py --config settings.json --jobs 4                 # settings saved by the app
+python python/plas_cli.py --sweep fault_type=AG,BC,ABCG --set line_input=geometry_transposed \
+       --set line_model=fd --set sampling_rate_hz=2000000 --out tw_fd_2MHz
+python python/plas_cli.py --sweep fault_resistance=0,100 --sweep fault_location_km=5,95 \
+       --sweep-mode montecarlo --mc-cases 500 --mc-seed 7 --out mc
+python python/plas_cli.py --list-params
+```
+
+`python/dcline_comtrade.py` is an independent NumPy/Numba implementation of the constant-parameter model (the
+1.4 feature set). `python/validate.py` checks it against theory (phasors, travel times, energy) and checks the
+app engine against it sample for sample.
 
 ```bash
 pip install -r python/requirements.txt
-python python/dcline_comtrade.py --out out_default                       # default case
-python python/dcline_comtrade.py --config python/examples/sweep_oat.json --jobs 4 --plot
-python python/dcline_comtrade.py --sweep fault_type=AG,BC,ABCG --sweep inception_angle_deg=0,45,90 \
-       --set sampling_rate_hz=2000000 --set comtrade_layout=cff --out tw_2MHz
-python python/dcline_comtrade.py --list-params
-python python/validate.py                                                # model checks
+python python/validate.py
 ```
-
-You can also pass the `settings.json` the web app writes to `--config`.
 
 ## Model
 

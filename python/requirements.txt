@@ -2,3 +2,4 @@ numpy>=1.22
 numba>=0.57   # optional, ~100x faster time-step loop
 matplotlib   # optional, only for --plot
 comtrade     # optional, only for validate.py read-back checks
+mini-racer  # for plas_cli.py (runs the app engine) and the app-engine check in validate.py

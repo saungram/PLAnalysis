@@ -163,5 +163,23 @@ try:
 except ImportError:
     print("comtrade package not installed: skip read-back")
 
+# the app engine (engine.js, run in V8 by plas_cli.py) against this reference engine
+try:
+    import json as _json
+    import plas_cli
+    eng = plas_cli.Engine(plas_cli.find_engine())
+    for ov in ({}, {"fault_type": "BC", "scenario": "parallel_out_open"}, {"fault_type": "CAG", "fault_resistance": 10, "scenario": "parallel_out_grounded"},
+               {"fault_location_km": 75, "oversample": 2, "angle_reference": "bus_A"}):
+        js = eng.call(f"(() => {{ const r = DCLineEngine.simulate(DCLineEngine.resolveParams({_json.dumps(ov)})); return [r.V_local.map((a) => Array.from(a)), r.I1_local.map((a) => Array.from(a)), r.I2_remote.map((a) => Array.from(a))]; }})()")
+        r = dc.simulate(dc.resolve_params(ov))
+        ev = np.max(np.abs(np.array(js[0]).T - r["V_local"])) / np.max(np.abs(r["V_local"]))
+        ei = np.max(np.abs(np.array(js[1]).T - r["I1_local"])) / np.max(np.abs(r["I1_local"]))
+        check(f"app engine {eng.version} = reference engine {ov or 'default'}", ev < 1e-6 and ei < 1e-6, f"V {ev:.1e}, I {ei:.1e}")
+except SystemExit:
+    print("mini-racer not installed: skip the app-engine comparison")
+except ImportError:
+    print("mini-racer not installed: skip the app-engine comparison")
+
 print("\nALL PASS" if ok_all else "\nSOME CHECKS FAILED")
-sys.exit(0 if ok_all else 1)
+sys.stdout.flush()
+os._exit(0 if ok_all else 1)   # os._exit: V8 (mini-racer) threads can keep the interpreter alive
