@@ -3,6 +3,15 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.0] - 2026-12-23
+
+### Changed
+- **Collapsible parameter panel** on computers. The left panel is hidden by default, leaving a narrow
+  **Parameters** strip. Hovering over the strip for about 1.5 s, or clicking it, opens the panel over the
+  content. It closes when the mouse leaves it, on a click elsewhere, or with Esc. A pin button in the panel
+  header keeps it docked beside the content, and the choice is remembered. The strip turns red when a
+  parameter has an error. Phones keep the Parameters tab.
+
 ## [2.0.0] - 2026-12-21
 
 ### Added

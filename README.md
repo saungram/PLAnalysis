@@ -86,6 +86,8 @@ it downloads in the background the next time you are online, and the app offers 
 
 1. Open https://saungram.github.io/PLAnalysis/ (or the installed app).
 2. Set the system, sources, line, base case and recording in the left panel (the **Parameters** tab on a phone).
+   On a computer the panel is hidden by default: hover over the **Parameters** strip for about 1.5 s or click it
+   to open the panel, and use the pin button to keep it open.
 3. Check the **Network** tab.
 4. Under **Sweep & export**, tick the conditions to sweep. Lists accept `0, 30, 60` or `start:step:end`.
 5. Preview any case in **Waveforms**.

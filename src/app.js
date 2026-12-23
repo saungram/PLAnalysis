@@ -127,8 +127,12 @@ const FULL = new Set(["geo_phase_xy", "geo_ew_xy", "line_input", "line_model", "
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
+const SIDE_HD = `<div class="side-hd"><span class="t">Parameters</span>`
+  + `<button class="ib" id="sidePin" title="Pin: keep the panel open" aria-label="Pin panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg></button>`
+  + `<button class="ib" id="sideClose" title="Hide panel" aria-label="Hide panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>`;
+
 function buildPanel() {
-  const root = $("params"); root.innerHTML = `<div class="msg-err side-err" id="paramErr"></div>`;
+  const root = $("params"); root.innerHTML = SIDE_HD + `<div class="msg-err side-err" id="paramErr"></div>`;
   PANEL.forEach(([title, open, fields], gi) => {
     const d = document.createElement("details");
     d.className = "grp"; d.open = open;
@@ -344,6 +348,7 @@ function onChange() {
   }
   if (restored) return onChange();
   $("paramErr").textContent = perr.join(" · "); $("paramErr").style.display = perr.length ? "block" : "none";
+  $("rail").classList.toggle("err", perr.length > 0); $("rail").title = perr.length ? "Parameters have an error: open the panel to see it" : "Parameters: hover for a moment or click to open";
   $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
   if (!errs.length) {
     try {
@@ -975,5 +980,43 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
 
 // ------------------------------------------------------------------ init
 buildPanel(); buildSweepTable();
+
+// ------------------------------------------------------------------ collapsible side panel (desktop only)
+(() => {
+  const HOVER_MS = 1500, LEAVE_MS = 500;
+  const desk = matchMedia("(min-width:901px)"), B = document.body, side = $("params"), rail = $("rail");
+  let tIn = 0, tOut = 0;
+  const clear = () => { clearTimeout(tIn); clearTimeout(tOut); };
+  const pinned = () => B.classList.contains("side-pin");
+  const open = () => { clear(); B.classList.add("side-open"); };
+  const close = () => { clear(); B.classList.remove("side-open"); };
+  const setPin = (on) => {
+    B.classList.toggle("side-pin", on); B.classList.remove("side-open");
+    $("sidePin").title = on ? "Unpin: hide the panel when not in use" : "Pin: keep the panel open";
+    try { localStorage.setItem("plas-side-pin", on ? "1" : "0"); } catch (e) { /* no storage */ }
+    window.dispatchEvent(new Event("resize")); // plots re-fit to the new width
+  };
+  let saved = null; try { saved = localStorage.getItem("plas-side-pin"); } catch (e) { /* no storage */ }
+  if (saved === "1") setPin(true);
+  rail.addEventListener("click", open);
+  rail.addEventListener("mouseenter", () => { if (desk.matches && !pinned()) { clear(); tIn = setTimeout(open, HOVER_MS); } });
+  rail.addEventListener("mouseleave", () => clearTimeout(tIn));
+  side.addEventListener("mouseenter", () => clearTimeout(tOut));
+  side.addEventListener("mouseleave", (e) => {
+    if (!desk.matches || pinned() || !B.classList.contains("side-open")) return;
+    if (e.relatedTarget === null) return;                       // pointer went to a native dropdown or left the window
+    const a = document.activeElement; if (a && a.tagName === "SELECT" && side.contains(a)) return;
+    clearTimeout(tOut); tOut = setTimeout(close, LEAVE_MS);
+  });
+  side.addEventListener("click", (e) => {
+    if (e.target.closest("#sidePin")) setPin(!pinned());
+    else if (e.target.closest("#sideClose")) close();
+  });
+  document.addEventListener("mousedown", (e) => {
+    if (B.classList.contains("side-open") && !pinned() && !side.contains(e.target) && !rail.contains(e.target)) close();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && B.classList.contains("side-open")) close(); });
+  desk.addEventListener("change", () => close());
+})();
 applySettings({ base: {}, sweep: {}, sweep_mode: "product" });
 setTheme(document.documentElement.dataset.theme || "dark");

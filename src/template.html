@@ -64,6 +64,27 @@ header h1 span{color:var(--muted);font-weight:400}
 .shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:calc(100vh - var(--hdr))}
 #params{position:sticky;top:var(--hdr);height:calc(100vh - var(--hdr));overflow:auto;background:var(--side-bg);border-right:1px solid var(--line);scrollbar-width:thin;padding-bottom:16px}
 .content{padding:0 22px 28px;min-width:0}
+/* collapsible side panel (desktop): hidden by default, opens over the content, pin keeps it docked */
+:root{--rail:38px}
+#rail{display:none}
+.side-hd{display:none}
+@media (min-width:901px){
+  .shell{grid-template-columns:var(--rail) minmax(0,1fr)}
+  body.side-pin .shell{grid-template-columns:var(--side) minmax(0,1fr)}
+  #rail{display:flex;flex-direction:column;align-items:center;gap:10px;position:sticky;top:var(--hdr);height:calc(100vh - var(--hdr));padding-top:8px;background:var(--side-bg);border-right:1px solid var(--line);cursor:pointer}
+  #rail:hover{background:var(--hover)}
+  #rail .rail-t{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);user-select:none}
+  body.side-pin #rail{display:none}
+  #rail.err .rail-t{color:var(--err)}
+  #rail.err #sideOpen{color:var(--err);border-color:var(--err)}
+  body:not(.side-pin) #params{position:fixed;left:0;top:var(--hdr);width:var(--side);z-index:15;transform:translateX(-100%);visibility:hidden;transition:transform .16s ease,visibility 0s linear .16s}
+  body.side-open:not(.side-pin) #params{transform:none;visibility:visible;transition:transform .16s ease;box-shadow:6px 0 24px rgba(0,0,0,.28)}
+  .side-hd{display:flex;align-items:center;gap:2px;position:sticky;top:0;z-index:2;background:var(--side-bg);border-bottom:1px solid var(--line);padding:6px 8px 6px 16px}
+  .side-hd .t{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);margin-right:auto}
+  .side-hd .ib{width:28px;height:28px}
+  body.side-pin #sidePin{color:var(--accent);border-color:var(--accent-line)}
+  body.side-pin #sideClose{display:none}
+}
 
 /* ---------- sidebar groups */
 .grp{border-bottom:1px solid var(--line)}
@@ -308,6 +329,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
   </div>
 </header>
 <div class="shell">
+<div id="rail" title="Parameters: hover for a moment or click to open"><button class="ib" id="sideOpen" aria-label="Show parameters"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><span class="rail-t">Parameters</span></div>
 <aside id="params"><div class="msg-err side-err" id="paramErr"></div></aside>
 
 <main class="content">
@@ -483,7 +505,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
     </ul>
     <h4>Quick start</h4>
     <ol>
-      <li>Set the system, sources, line and recording in <b>Parameters</b> (the left panel, or the first tab on a phone). <b>Base case</b> holds the fault and the scenario.</li>
+      <li>Set the system, sources, line and recording in <b>Parameters</b> (the left panel, or the first tab on a phone). On a computer the panel stays hidden behind the narrow <b>Parameters</b> strip on the left: rest the mouse on the strip for about 1.5 s, or click it, to open the panel. It closes when the mouse leaves it, when you click elsewhere, or with Esc. The pin button at the top of the panel keeps it open beside the content; the app remembers this. <b>Base case</b> holds the fault and the scenario.</li>
       <li><b>Network</b> shows the single-line diagram and the prefault and fault phasors at the local end, the remote end, or both.</li>
       <li>In <b>Sweep &amp; export</b>, tick the conditions to sweep. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>.</li>
       <li>In <b>Waveforms</b>, pick a case and press <b>Simulate</b>. Show either end or both side by side. Drag to zoom. <i>TW, 1 ms</i> shows the travelling waves.</li>
