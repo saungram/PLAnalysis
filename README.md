@@ -86,6 +86,9 @@ it downloads in the background the next time you are online, and the app offers 
 
 1. Open https://saungram.github.io/PLAnalysis/ (or the installed app).
 2. Set the system, sources, line, base case and recording in the left panel (the **Parameters** tab on a phone).
+   In the Line group, **Direct Entry** uses typed sequence data and **Tower Geometry** opens a pop-up that
+   calculates it from the tower (transposed or not, one or two earth wires, bundles). Fault 2 is switched on
+   in the Base case group.
    On a computer the panel is hidden by default: hover over the **Parameters** strip for about 1.5 s or click it
    to open the panel, and use the pin button to keep it open.
 3. Check the **Network** tab.

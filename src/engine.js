@@ -5,12 +5,12 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.0";
+const ENGINE_VERSION = "2.1.1";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
-  local_v_pu: 1.00, local_angle_deg: 0.0, local_mva: 5000.0, local_z0_z1: 1.0, local_xr: 10.0,
-  remote_v_pu: 1.05, remote_angle_deg: -15.0, remote_mva: 5000.0, remote_z0_z1: 1.0, remote_xr: 10.0,
+  local_v_pu: 1.00, local_angle_deg: 0.0, local_mva: 5000.0, local_z0_z1: 1.0, local_xr: 10.0, local_xr0: 10.0,
+  remote_v_pu: 1.05, remote_angle_deg: -15.0, remote_mva: 5000.0, remote_z0_z1: 1.0, remote_xr: 10.0, remote_xr0: 10.0,
   line_length_km: 100.0,
   r1_ohm_km: 0.015, x1_ohm_km: 0.25,
   r0_ohm_km: 0.20, x0_ohm_km: 0.75,
@@ -27,7 +27,7 @@ const DEFAULTS = {
   negative_mode_r: "clamp", station_name: "DCLINE_SIM",
   // v2: fault cases
   fault_circuit: "L1", fault_model: "linear", fault_persistence: "permanent", fault_deion_ms: 150.0,
-  fault2_type: "none", fault2_circuit: "L2", fault2_location_km: 30.0, fault2_resistance: 0.0, fault2_delay_ms: 0.0,
+  fault2_type: "none", fault2_circuit: "L2", fault2_location_km: 30.0, fault2_resistance: 0.0, fault2_delay_ms: 0.0, fault2_model: "linear", fault2_persistence: "permanent",
   arc_length_m: 3.0, arc_gradient_v_m: 1500.0, arc_tau_ms: 1.0,
   hif_vp_kv: 20.0, hif_vn_kv: 25.0, hif_rp_ohm: 800.0, hif_rn_ohm: 700.0, hif_var_pct: 10.0, hif_seed: 1,
   // v2: breakers and auto-reclose
@@ -45,16 +45,16 @@ const DEFAULTS = {
   geo_phase_xy: "-7.5 38; -9.5 29; -7.5 20; 7.5 38; 9.5 29; 7.5 20", geo_ew_xy: "0 47",
   geo_sag_m: 12.0, geo_bundle: 4, geo_bundle_spacing_m: 0.45,
   geo_cond_diam_mm: 31.8, geo_cond_r_ohm_km: 0.068, geo_cond_gmr_ratio: 0.81,
-  geo_ew_diam_mm: 16.0, geo_ew_r_ohm_km: 0.36, geo_ew_gmr_ratio: 0.5, geo_ew_sag_m: 8.0, earth_rho_ohm_m: 100.0,
+  geo_ew_bundle: 1, geo_ew_bundle_spacing_m: 0.3, geo_ew_diam_mm: 16.0, geo_ew_r_ohm_km: 0.36, geo_ew_gmr_ratio: 0.5, geo_ew_sag_m: 8.0, earth_rho_ohm_m: 100.0,
 };
 const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
   "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel",
-  "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "cb_trip", "cb_poles", "ar_mode",
+  "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "ar_mode",
   "sc_location", "sc_mov", "channels", "ct_model", "vt_model", "aa_filter",
   "line_input", "geo_phase_xy", "geo_ew_xy", "line_model"]);
 
 const ALIASES = {
-  source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
+  source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"], source_xr0: ["local_xr0", "remote_xr0"],
   source_z0_z1: ["local_z0_z1", "remote_z0_z1"], rf: ["fault_resistance"],
   angle: ["inception_angle_deg"], switching_angle: ["inception_angle_deg"],
   location: ["fault_location_km"],
@@ -94,6 +94,8 @@ function resolveParams(ov) {
       p[k] = x;
     } else p[k] = String(p[k]);
   }
+  // settings from before 2.1.1 have no Z0 X/R: use the Z1 X/R, as those versions did
+  for (const sd of ["local", "remote"]) if (!ov || (ov[sd + "_xr0"] === undefined && ov.source_xr0 === undefined)) p[sd + "_xr0"] = p[sd + "_xr"];
   if (ov && ov.fault_location_pct !== undefined)
     p.fault_location_km = Number(ov.fault_location_pct) / 100 * p.line_length_km;
   p.fault_type = normaliseFault(p.fault_type);
@@ -109,7 +111,7 @@ function resolveParams(ov) {
   if (!["sequence", "geometry_transposed", "geometry_untransposed"].includes(p.line_input)) throw new Error("line_input must be sequence, geometry_transposed or geometry_untransposed");
   if (p.line_input !== "sequence") applyGeometry(p);
   if (!["constant", "fd"].includes(p.line_model)) throw new Error("line_model must be constant or fd");
-  if (p.line_model === "fd" && p.line_input === "sequence") throw new Error("The frequency-dependent line model needs line data from tower geometry (Line data from: tower geometry)");
+  if (p.line_model === "fd" && p.line_input === "sequence") throw new Error("The frequency-dependent line model needs line data from tower geometry (Line data: Tower geometry)");
   if (!(p.voltage_kv > 0)) throw new Error("System voltage must be > 0 (got " + p.voltage_kv + ")");
   if (!(p.frequency_hz > 0)) throw new Error("Frequency must be > 0 (got " + p.frequency_hz + ")");
   if (!(p.line_length_km > 0)) throw new Error("Line length must be > 0 (got " + p.line_length_km + ")");
@@ -119,6 +121,8 @@ function resolveParams(ov) {
   if (!(p.remote_v_pu >= 0)) throw new Error("Remote source voltage must be ≥ 0 (got " + p.remote_v_pu + ")");
   if (!(p.local_xr >= 0)) throw new Error("Local X/R must be ≥ 0 (got " + p.local_xr + ")");
   if (!(p.remote_xr >= 0)) throw new Error("Remote X/R must be ≥ 0 (got " + p.remote_xr + ")");
+  if (!(p.local_xr0 >= 0)) throw new Error("Local Z0 X/R must be ≥ 0 (got " + p.local_xr0 + ")");
+  if (!(p.remote_xr0 >= 0)) throw new Error("Remote Z0 X/R must be ≥ 0 (got " + p.remote_xr0 + ")");
   if (!(p.local_z0_z1 > 0)) throw new Error("Local Z0/Z1 must be > 0 (got " + p.local_z0_z1 + ")");
   if (!(p.remote_z0_z1 > 0)) throw new Error("Remote Z0/Z1 must be > 0 (got " + p.remote_z0_z1 + ")");
   if (!(p.x1_ohm_km > 0)) throw new Error("X1 must be > 0 (got " + p.x1_ohm_km + ")");
@@ -144,6 +148,7 @@ function resolveParams(ov) {
   const oneOf = (k, list) => { const v = String(p[k]).toLowerCase(); const hit = list.find((x) => x.toLowerCase() === v); if (!hit) throw new Error(`${k} must be one of ${list.join(", ")} (got ${p[k]})`); p[k] = hit; };
   oneOf("fault_circuit", ["L1", "L2"]); oneOf("fault2_circuit", ["L1", "L2"]);
   oneOf("fault_model", ["linear", "arc", "hif"]); oneOf("fault_persistence", ["permanent", "transient"]);
+  oneOf("fault2_model", ["linear", "arc", "hif"]); oneOf("fault2_persistence", ["permanent", "transient"]);
   oneOf("cb_trip", ["none", "local", "remote", "both"]); oneOf("cb_poles", ["three", "single"]); oneOf("ar_mode", ["none", "reclose"]);
   oneOf("sc_location", ["none", "local", "remote", "both"]); oneOf("sc_mov", ["on", "off"]);
   if (String(p.fault2_type).toLowerCase() !== "none") {
@@ -249,7 +254,11 @@ function lineConstants(p, wAt) {
   const rc = p.geo_cond_diam_mm / 2000, A = n > 1 ? p.geo_bundle_spacing_m / (2 * Math.sin(Math.PI / n)) : 0;
   const bund = (x) => (n > 1 ? Math.pow(n * x * Math.pow(A, n - 1), 1 / n) : x);
   const cond = ph.map(([x, y]) => ({ x, h: y - 2 / 3 * p.geo_sag_m, gmr: bund(rc * p.geo_cond_gmr_ratio), r: bund(rc), R: p.geo_cond_r_ohm_km / n / 1000 }))
-    .concat(ew.map(([x, y]) => { const re = p.geo_ew_diam_mm / 2000; return { x, h: y - 2 / 3 * p.geo_ew_sag_m, gmr: re * p.geo_ew_gmr_ratio, r: re, R: p.geo_ew_r_ohm_km / 1000 }; }));
+    .concat(ew.map(([x, y]) => {
+      const re = p.geo_ew_diam_mm / 2000, ne = Math.max(1, Math.round(p.geo_ew_bundle || 1));
+      const Ae = ne > 1 ? p.geo_ew_bundle_spacing_m / (2 * Math.sin(Math.PI / ne)) : 0, bw = (x0) => (ne > 1 ? Math.pow(ne * x0 * Math.pow(Ae, ne - 1), 1 / ne) : x0);
+      return { x, h: y - 2 / 3 * p.geo_ew_sag_m, gmr: bw(re * p.geo_ew_gmr_ratio), r: bw(re), R: p.geo_ew_r_ohm_km / ne / 1000 };
+    }));
   if (cond.some((c) => !(c.h > c.r))) throw new Error("every conductor must be above ground after sag");
   for (let i = 0; i < cond.length; i++) for (let j = i + 1; j < cond.length; j++) if (Math.hypot(cond[i].x - cond[j].x, cond[i].h - cond[j].h) < 0.1) throw new Error("two conductors are at the same position");
   const pd = csqrt(C.div([p.earth_rho_ohm_m, 0], [0, w * mu0]));       // complex depth (m)
@@ -302,6 +311,8 @@ function applyGeometry(p) {
   for (const k of ["geo_bundle", "geo_cond_diam_mm", "geo_cond_r_ohm_km", "geo_cond_gmr_ratio", "geo_ew_diam_mm", "geo_ew_r_ohm_km", "geo_ew_gmr_ratio", "earth_rho_ohm_m"])
     if (!(p[k] > 0)) throw new Error(`${k} must be > 0`);
   if (p.geo_bundle > 1 && !(p.geo_bundle_spacing_m > p.geo_cond_diam_mm / 1000)) throw new Error("bundle spacing must be larger than the conductor diameter");
+  if (!(p.geo_ew_bundle >= 1)) throw new Error("earth wire sub-conductors must be 1 or more");
+  if (p.geo_ew_bundle > 1 && !(p.geo_ew_bundle_spacing_m > p.geo_ew_diam_mm / 1000)) throw new Error("earth wire bundle spacing must be larger than the earth wire diameter");
   const sq = geometrySequence(lineConstants(p)), r6 = (x) => Number(x.toPrecision(6));
   p.r1_ohm_km = r6(sq.r1); p.x1_ohm_km = r6(sq.x1); p.r0_ohm_km = r6(sq.r0); p.x0_ohm_km = r6(sq.x0);
   p.r0m_ohm_km = r6(sq.r0m); p.x0m_ohm_km = r6(sq.x0m); p.b1_us_km = r6(sq.b1); p.b0_us_km = r6(sq.b0); p.b0m_us_km = r6(sq.b0m);
@@ -478,11 +489,12 @@ function phaseShifts(seq) {
   throw new Error("phase_sequence must be ABC or ACB");
 }
 
-function sourceRL(mva, z0z1, xr, kv, w) {
+function sourceRL(mva, z0z1, xr, kv, w, xr0) {
   const z1m = kv * kv / mva;
   const ang = xr > 0 ? Math.atan(xr) : Math.PI / 2;
+  const xz = xr0 === undefined ? xr : xr0, ang0 = xz > 0 ? Math.atan(xz) : Math.PI / 2;   // |Z0| = Z0/Z1 · |Z1|, angle from the Z0 X/R
   const z1 = [z1m * Math.cos(ang), z1m * Math.sin(ang)];
-  const z0 = [z1[0] * z0z1, z1[1] * z0z1];
+  const z0 = [z1m * z0z1 * Math.cos(ang0), z1m * z0z1 * Math.sin(ang0)];
   const zs = [(z0[0] + 2 * z1[0]) / 3, (z0[1] + 2 * z1[1]) / 3];
   const zm = [(z0[0] - z1[0]) / 3, (z0[1] - z1[1]) / 3];
   const R = [], L = [];
@@ -527,14 +539,15 @@ function makeSection(LM, k, m, len) {
 
 // ---------------------------------------------------------------- faults, breakers, series capacitors
 function faultList(p) {
-  const mk = (type, circuit, loc, rf, delay, label) => {
+  const mk = (type, circuit, loc, rf, delay, label, model, persist) => {
     const ft = normaliseFault(type);
     const phases = ft === "ABCG" ? [0, 1, 2] : ft.replace(/G$/, "").split("").map((c) => "ABC".indexOf(c));
-    return { type: ft, circuit: String(circuit).toUpperCase() === "L2" ? 2 : 1, loc, rf, phases, ground: ft.endsWith("G"), delay, label };
+    return { type: ft, circuit: String(circuit).toUpperCase() === "L2" ? 2 : 1, loc, rf, phases, ground: ft.endsWith("G"), delay, label,
+      model: String(model || "linear").toLowerCase(), transient: String(persist).toLowerCase() === "transient" };
   };
-  const out = [mk(p.fault_type, p.fault_circuit, p.fault_location_km, p.fault_resistance, 0, "F1")];
+  const out = [mk(p.fault_type, p.fault_circuit, p.fault_location_km, p.fault_resistance, 0, "F1", p.fault_model, p.fault_persistence)];
   if (String(p.fault2_type).toLowerCase() !== "none")
-    out.push(mk(p.fault2_type, p.fault2_circuit, p.fault2_location_km, p.fault2_resistance, p.fault2_delay_ms * 1e-3, "F2"));
+    out.push(mk(p.fault2_type, p.fault2_circuit, p.fault2_location_km, p.fault2_resistance, p.fault2_delay_ms * 1e-3, "F2", p.fault2_model, p.fault2_persistence));
   return out;
 }
 
@@ -603,7 +616,7 @@ function buildNetwork(p, dt) {
   const kv = p.voltage_kv * 1e3;
   const src = [];
   for (const [side, bus] of [["local", "LB"], ["remote", "RB"]]) {
-    const { R, L } = sourceRL(p[side + "_mva"] * 1e6, p[side + "_z0_z1"], p[side + "_xr"], kv, w);
+    const { R, L } = sourceRL(p[side + "_mva"] * 1e6, p[side + "_z0_z1"], p[side + "_xr"], kv, w, p[side + "_xr0"]);
     const Em = p[side + "_v_pu"] * kv / Math.sqrt(3);
     const sh = phaseShifts(p.phase_sequence);
     const E = sh.map((s) => { const a = p[side + "_angle_deg"] * Math.PI / 180 + s; return [Em * Math.cos(a), Em * Math.sin(a)]; });
@@ -773,8 +786,7 @@ function simulate(p, onProgress) {
 
   // ---- switching state: breaker poles + linear faults on/off
   const nF = net.faults.length;
-  const fModel = String(p.fault_model || "linear").toLowerCase();
-  const linearFault = net.faults.map(() => fModel === "linear");
+  const linearFault = net.faults.map((f) => f.model === "linear");
   const st = { sw: net.sw.map((s) => s.closed.slice()), faults: net.faults.map(() => false) };
   // source damping (see srcHist): off until the first breaker pole moves, so cases without switching are unchanged
   let srcOn = false; const srcK = [Infinity, Infinity], srcA = [1, 1];
@@ -805,7 +817,7 @@ function simulate(p, onProgress) {
   const rng = mulberry32((p.hif_seed | 0) || 1);
   net.faults.forEach((f, k) => {
     if (linearFault[k]) return;
-    const mkp = (a, b, ph, rs) => ports.push({ kind: fModel, fault: k, a, b, ph, rs, active: false, g: 1e3,
+    const mkp = (a, b, ph, rs) => ports.push({ kind: f.model, fault: k, a, b, ph, rs, active: false, g: 1e3,
       rp: p.hif_rp_ohm, rn: p.hif_rn_ohm, lastSign: 0 });
     if (f.ground) for (const ph of f.phases) mkp(f.nodes[ph], -1, ph, f.rf);
     else for (let j = 0; j + 1 < f.phases.length; j++) mkp(f.nodes[f.phases[j]], f.nodes[f.phases[j + 1]], f.phases[j], f.rf / 2);
@@ -933,7 +945,7 @@ function simulate(p, onProgress) {
   const tripDelay = (e) => (e === "L" ? p.cb_trip_local_ms : p.cb_trip_remote_ms) * 1e-3;
   const nOn = net.faults.map((f) => nf + Math.round(f.delay / dt));
   const faultOff = net.faults.map(() => null);
-  const transient = String(p.fault_persistence).toLowerCase() === "transient";
+  const transient = net.faults.some((f) => f.transient);
   const ar = String(p.ar_mode).toLowerCase() === "reclose";
   const phasesOnCircuit = (c) => { const s = new Set(); net.faults.forEach((f, k) => { if (f.circuit === c && st.faults[k]) f.phases.forEach((x) => s.add(x)); }); return s; };
   const NAMES = { L: "Local", R: "Remote" };
@@ -1126,7 +1138,7 @@ function simulate(p, onProgress) {
     // transient faults go out once every pole feeding them is open (+ de-ionisation time)
     if (swChanged && transient) {
       net.faults.forEach((f, k) => {
-        if (!st.faults[k] || faultOff[k] !== null) return;
+        if (!f.transient || !st.faults[k] || faultOff[k] !== null) return;
         const feeders = cbOps.map((cb, j) => ({ cb, j })).filter(({ cb }) => cb.c === f.circuit);
         if (feeders.length < 2) return; // needs both ends able to open
         const iso = feeders.every(({ j }) => f.phases.every((ph) => !st.sw[j][ph]));
@@ -1365,8 +1377,8 @@ function packCff(cfg, dat, fmt, hdr) {
 
 function headerText(p, end, events) {
   const keys = ["fault_type", "fault_circuit", "fault_resistance", "fault_location_km", "fault_model", "fault_persistence", "inception_angle_deg", "angle_reference", "scenario",
-    "fault2_type", "fault2_circuit", "fault2_location_km", "fault2_delay_ms", "cb_trip", "cb_poles", "ar_mode", "sc_location", "sc_comp_pct",
-    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "line_input", "line_model", "sampling_rate_hz", "duration_ms", "prefault_pct"];
+    "fault2_type", "fault2_circuit", "fault2_location_km", "fault2_delay_ms", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "ar_mode", "sc_location", "sc_comp_pct",
+    "local_mva", "remote_mva", "local_xr", "remote_xr", "local_xr0", "remote_xr0", "line_length_km", "line_input", "line_model", "sampling_rate_hz", "duration_ms", "prefault_pct"];
   const fmtv = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toFixed(1) : String(v)) : String(v));
   const lines = [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of circuit L1`]
     .concat(keys.filter((k) => !(k.startsWith("fault2_") && k !== "fault2_type" && p.fault2_type === "none")).map((k) => `${k} = ${fmtv(p[k])}`));

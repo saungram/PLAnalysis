@@ -254,6 +254,44 @@ table.vi .pz .ang{display:inline-block;min-width:5.2em;text-align:right;color:va
 .readout{font-family:var(--mono);font-size:11px;color:var(--muted);min-height:16px;white-space:pre-wrap}
 select.case{font:inherit;font-size:12.5px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:5px;padding:5px 8px;min-height:30px;max-width:100%;width:340px}
 
+/* ---------- sub-sections, switch, line info */
+.subhd{display:flex;align-items:center;gap:10px;margin:8px 0 -2px;padding-top:10px;border-top:1px dashed var(--line);font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.sw{display:inline-flex;align-items:center;gap:7px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);font-size:12px;margin-left:auto}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:30px;height:17px;border-radius:9px;background:var(--line);position:relative;transition:background .12s;flex:none}
+.sw i::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:var(--ink2);transition:transform .12s}
+.sw input:checked+i{background:var(--accent)} .sw input:checked+i::after{transform:translateX(13px);background:var(--accent-ink)}
+.sw input:focus-visible+i{box-shadow:0 0 0 3px var(--accent-soft)}
+.sw input:checked~b{color:var(--ink)} .sw b{font-weight:550}
+.sw.big{margin-left:0;font-size:13px}
+.seg.wide{display:flex;min-height:30px} .seg.wide button{flex:1;padding:3px 4px;font-size:12px;line-height:1.15;min-width:0}
+.lineinfo{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--ink2);font-variant-numeric:tabular-nums;padding-top:4px}
+.lineinfo i{font-style:normal;color:var(--faint);margin-right:2px}
+.lineinfo .src{flex-basis:100%;color:var(--muted)}
+dialog.dlg{max-width:860px;width:calc(100vw - 24px);max-height:90vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.4);flex-direction:column}
+dialog.dlg[open]{display:flex}
+dialog.dlg::backdrop{background:rgba(0,0,0,.5)}
+dialog.dlg .hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line2)}
+dialog.dlg .hd h3{margin:0;font-size:14px;font-weight:600}
+dialog.dlg .bd{padding:12px 18px 16px;overflow:auto;flex:1}
+dialog.dlg .ft{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line2)}
+dialog.dlg .ft .hint2{margin-right:auto}
+dialog.dlg h4{margin:14px 0 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);font-weight:650}
+.geo-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.geo-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 26px}
+.geo-cols section{min-width:0}
+table.xy{border-collapse:collapse;width:100%;margin-bottom:6px;table-layout:fixed}
+table.xy th:first-child{width:38px} table.xy input{width:100%}
+table.xy th{font-size:11px;font-weight:500;color:var(--muted);text-align:left;padding:0 4px 3px}
+table.xy td{padding:2px 4px} table.xy td:first-child{font-family:var(--mono);font-size:12px;color:var(--ink2);width:38px}
+#ewSeg{margin-bottom:8px}
+.geo-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));border:1px solid var(--line2);border-radius:5px}
+.geo-res div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line2);font-size:12px}
+.geo-res span{color:var(--muted)} .geo-res b{font-weight:550;font-variant-numeric:tabular-nums}
+.geo-res.stale{opacity:.45}
+#geoErr{margin-top:10px}
+@media (max-width:700px){.geo-cols{grid-template-columns:minmax(0,1fr)} dialog.dlg .hd .muted{display:none} dialog.dlg{max-height:94vh} dialog.dlg .ft .hint2{display:none}}
+
 /* ---------- dialog / toast */
 dialog#help{max-width:820px;width:calc(100vw - 24px);max-height:86vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog#help::backdrop{background:rgba(0,0,0,.5)}
@@ -478,7 +516,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 
   <section class="panel model-notes"><div class="ph-head"><h2>Model notes</h2></div><div class="body note">
     Both circuits form one 6-conductor travelling-wave line (constant-parameter Bergeron model with EMTP lumped losses R/4, R/2, R/4). It is decoupled exactly into a common ground mode (Z0+Z0M, B0−B0M), an inter-circuit mode (Z0−Z0M, B0+B0M) and four aerial modes (Z1, B1). The line is split at the fault point, so the mutual coupling is kept on both sides of the fault.
-    Each source is an EMF behind a coupled R-L impedance (Zs1 from the MVA and X/R, Zs0 = Zs1 × Z0/Z1). Integration is trapezoidal with a time step of 1/fs, starting from an exact phasor steady state.
+    Each source is an EMF behind a coupled R-L impedance (Zs1 from the MVA and the Z1 X/R; |Zs0| = |Zs1| × Z0/Z1 at the angle set by the Z0 X/R). Integration is trapezoidal with a time step of 1/fs, starting from an exact phasor steady state.
     For ground faults, Rf runs from the star point to earth. For phase faults, Rf is the phase-to-phase loop resistance.
     <b>Switching angle:</b> the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° is the peak.
     Shunt leakage conductance (G1, G0, G0M) is lumped as G/2 at each end of every line section.
@@ -520,7 +558,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>python plas_cli.py --config settings.json</code>).</li>
     </ul>
     <h4>Line from tower geometry</h4>
-    <p>Set <b>Line data from</b> to tower geometry and fill in the <b>Tower geometry</b> group: x (horizontal) and y (height at the tower) for A1, B1, C1, A2, B2, C2 and the earth wires, separated by semicolons. The average height is the tower height minus 2/3 of the sag. For a transposed line the app derives the sequence data and shows it in the Line group. For an untransposed line it builds a full six-mode model, so the phases are unbalanced. Leakage then follows G1/B1.</p>
+    <p>In the <b>Line</b> group, <b>Direct Entry</b> uses the sequence values you type. <b>Tower Geometry</b> opens a pop-up for the tower: x (horizontal) and y (height at the tower) of A1, B1, C1, A2, B2, C2, none, one or two earth wires, sub-conductors per bundle for phases and earth wires, conductor data, sag and earth resistivity, and a <b>Transposed</b> switch. The pop-up shows the calculated Z1, Z0, Z0M, B1, B0, B0M, characteristic impedance and wave speed as you type. <b>Use Tower Geometry</b> fills the sequence fields, which then stay locked; <b>Direct Entry</b> brings your own values back. The average height is the tower height minus 2/3 of the sag. For a transposed line the app uses the derived sequence data. For an untransposed line it builds a full six-mode model, so the phases are unbalanced. Leakage then follows G1/B1. The Line group always shows the positive- and zero-sequence characteristic impedance Zc and wave speed v at system frequency.</p>
     <h4>Presets, links and reports</h4>
     <p>The <b>Presets</b> list under the parameters has example cases and your own saved presets (kept in this browser). <b>Share link</b> copies a link that opens the app with the same settings. <b>PNG report</b> and <b>PDF</b> on the Waveforms tab save the case summary, the diagram, the waveforms and the TW lattice. The <b>Monte Carlo</b> sweep mode draws a set number of random cases: numeric lists are read as ranges.</p>
     <h4>Instrument transformers</h4>
@@ -531,7 +569,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
     <ul>
       <li><b>Switching angle</b>: the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>
       <li><b>Fault resistance</b>: for ground faults, from the fault star point to earth. For phase faults, the phase-to-phase loop resistance.</li>
-      <li><b>Source impedance</b>: Zs1 = kV²/MVA at the angle set by X/R, and Zs0 = Zs1 × Z0/Z1.</li>
+      <li><b>Source impedance</b>: |Zs1| = kV²/MVA at the angle set by X/R (Z1), and |Zs0| = |Zs1| × Z0/Z1 at the angle set by X/R (Z0). Settings saved before v2.1.1 use the Z1 X/R for both.</li>
       <li><b>Scenarios</b>: parallel line in service; out of service and earthed at both ends; or out of service and isolated.</li>
       <li><b>Line data</b>: B and G are per-km susceptance and conductance in µS/km. B0M and G0M couple the two circuits in zero sequence.</li>
     </ul>
@@ -550,12 +588,12 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.0";
+const ENGINE_VERSION = "2.1.1";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
-  local_v_pu: 1.00, local_angle_deg: 0.0, local_mva: 5000.0, local_z0_z1: 1.0, local_xr: 10.0,
-  remote_v_pu: 1.05, remote_angle_deg: -15.0, remote_mva: 5000.0, remote_z0_z1: 1.0, remote_xr: 10.0,
+  local_v_pu: 1.00, local_angle_deg: 0.0, local_mva: 5000.0, local_z0_z1: 1.0, local_xr: 10.0, local_xr0: 10.0,
+  remote_v_pu: 1.05, remote_angle_deg: -15.0, remote_mva: 5000.0, remote_z0_z1: 1.0, remote_xr: 10.0, remote_xr0: 10.0,
   line_length_km: 100.0,
   r1_ohm_km: 0.015, x1_ohm_km: 0.25,
   r0_ohm_km: 0.20, x0_ohm_km: 0.75,
@@ -572,7 +610,7 @@ const DEFAULTS = {
   negative_mode_r: "clamp", station_name: "DCLINE_SIM",
   // v2: fault cases
   fault_circuit: "L1", fault_model: "linear", fault_persistence: "permanent", fault_deion_ms: 150.0,
-  fault2_type: "none", fault2_circuit: "L2", fault2_location_km: 30.0, fault2_resistance: 0.0, fault2_delay_ms: 0.0,
+  fault2_type: "none", fault2_circuit: "L2", fault2_location_km: 30.0, fault2_resistance: 0.0, fault2_delay_ms: 0.0, fault2_model: "linear", fault2_persistence: "permanent",
   arc_length_m: 3.0, arc_gradient_v_m: 1500.0, arc_tau_ms: 1.0,
   hif_vp_kv: 20.0, hif_vn_kv: 25.0, hif_rp_ohm: 800.0, hif_rn_ohm: 700.0, hif_var_pct: 10.0, hif_seed: 1,
   // v2: breakers and auto-reclose
@@ -590,16 +628,16 @@ const DEFAULTS = {
   geo_phase_xy: "-7.5 38; -9.5 29; -7.5 20; 7.5 38; 9.5 29; 7.5 20", geo_ew_xy: "0 47",
   geo_sag_m: 12.0, geo_bundle: 4, geo_bundle_spacing_m: 0.45,
   geo_cond_diam_mm: 31.8, geo_cond_r_ohm_km: 0.068, geo_cond_gmr_ratio: 0.81,
-  geo_ew_diam_mm: 16.0, geo_ew_r_ohm_km: 0.36, geo_ew_gmr_ratio: 0.5, geo_ew_sag_m: 8.0, earth_rho_ohm_m: 100.0,
+  geo_ew_bundle: 1, geo_ew_bundle_spacing_m: 0.3, geo_ew_diam_mm: 16.0, geo_ew_r_ohm_km: 0.36, geo_ew_gmr_ratio: 0.5, geo_ew_sag_m: 8.0, earth_rho_ohm_m: 100.0,
 };
 const STRING_KEYS = new Set(["phase_sequence", "fault_type", "angle_reference", "scenario",
   "ends", "comtrade_format", "comtrade_layout", "negative_mode_r", "station_name", "in_channel",
-  "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "cb_trip", "cb_poles", "ar_mode",
+  "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "ar_mode",
   "sc_location", "sc_mov", "channels", "ct_model", "vt_model", "aa_filter",
   "line_input", "geo_phase_xy", "geo_ew_xy", "line_model"]);
 
 const ALIASES = {
-  source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"],
+  source_mva: ["local_mva", "remote_mva"], source_xr: ["local_xr", "remote_xr"], source_xr0: ["local_xr0", "remote_xr0"],
   source_z0_z1: ["local_z0_z1", "remote_z0_z1"], rf: ["fault_resistance"],
   angle: ["inception_angle_deg"], switching_angle: ["inception_angle_deg"],
   location: ["fault_location_km"],
@@ -639,6 +677,8 @@ function resolveParams(ov) {
       p[k] = x;
     } else p[k] = String(p[k]);
   }
+  // settings from before 2.1.1 have no Z0 X/R: use the Z1 X/R, as those versions did
+  for (const sd of ["local", "remote"]) if (!ov || (ov[sd + "_xr0"] === undefined && ov.source_xr0 === undefined)) p[sd + "_xr0"] = p[sd + "_xr"];
   if (ov && ov.fault_location_pct !== undefined)
     p.fault_location_km = Number(ov.fault_location_pct) / 100 * p.line_length_km;
   p.fault_type = normaliseFault(p.fault_type);
@@ -654,7 +694,7 @@ function resolveParams(ov) {
   if (!["sequence", "geometry_transposed", "geometry_untransposed"].includes(p.line_input)) throw new Error("line_input must be sequence, geometry_transposed or geometry_untransposed");
   if (p.line_input !== "sequence") applyGeometry(p);
   if (!["constant", "fd"].includes(p.line_model)) throw new Error("line_model must be constant or fd");
-  if (p.line_model === "fd" && p.line_input === "sequence") throw new Error("The frequency-dependent line model needs line data from tower geometry (Line data from: tower geometry)");
+  if (p.line_model === "fd" && p.line_input === "sequence") throw new Error("The frequency-dependent line model needs line data from tower geometry (Line data: Tower geometry)");
   if (!(p.voltage_kv > 0)) throw new Error("System voltage must be > 0 (got " + p.voltage_kv + ")");
   if (!(p.frequency_hz > 0)) throw new Error("Frequency must be > 0 (got " + p.frequency_hz + ")");
   if (!(p.line_length_km > 0)) throw new Error("Line length must be > 0 (got " + p.line_length_km + ")");
@@ -664,6 +704,8 @@ function resolveParams(ov) {
   if (!(p.remote_v_pu >= 0)) throw new Error("Remote source voltage must be ≥ 0 (got " + p.remote_v_pu + ")");
   if (!(p.local_xr >= 0)) throw new Error("Local X/R must be ≥ 0 (got " + p.local_xr + ")");
   if (!(p.remote_xr >= 0)) throw new Error("Remote X/R must be ≥ 0 (got " + p.remote_xr + ")");
+  if (!(p.local_xr0 >= 0)) throw new Error("Local Z0 X/R must be ≥ 0 (got " + p.local_xr0 + ")");
+  if (!(p.remote_xr0 >= 0)) throw new Error("Remote Z0 X/R must be ≥ 0 (got " + p.remote_xr0 + ")");
   if (!(p.local_z0_z1 > 0)) throw new Error("Local Z0/Z1 must be > 0 (got " + p.local_z0_z1 + ")");
   if (!(p.remote_z0_z1 > 0)) throw new Error("Remote Z0/Z1 must be > 0 (got " + p.remote_z0_z1 + ")");
   if (!(p.x1_ohm_km > 0)) throw new Error("X1 must be > 0 (got " + p.x1_ohm_km + ")");
@@ -689,6 +731,7 @@ function resolveParams(ov) {
   const oneOf = (k, list) => { const v = String(p[k]).toLowerCase(); const hit = list.find((x) => x.toLowerCase() === v); if (!hit) throw new Error(`${k} must be one of ${list.join(", ")} (got ${p[k]})`); p[k] = hit; };
   oneOf("fault_circuit", ["L1", "L2"]); oneOf("fault2_circuit", ["L1", "L2"]);
   oneOf("fault_model", ["linear", "arc", "hif"]); oneOf("fault_persistence", ["permanent", "transient"]);
+  oneOf("fault2_model", ["linear", "arc", "hif"]); oneOf("fault2_persistence", ["permanent", "transient"]);
   oneOf("cb_trip", ["none", "local", "remote", "both"]); oneOf("cb_poles", ["three", "single"]); oneOf("ar_mode", ["none", "reclose"]);
   oneOf("sc_location", ["none", "local", "remote", "both"]); oneOf("sc_mov", ["on", "off"]);
   if (String(p.fault2_type).toLowerCase() !== "none") {
@@ -794,7 +837,11 @@ function lineConstants(p, wAt) {
   const rc = p.geo_cond_diam_mm / 2000, A = n > 1 ? p.geo_bundle_spacing_m / (2 * Math.sin(Math.PI / n)) : 0;
   const bund = (x) => (n > 1 ? Math.pow(n * x * Math.pow(A, n - 1), 1 / n) : x);
   const cond = ph.map(([x, y]) => ({ x, h: y - 2 / 3 * p.geo_sag_m, gmr: bund(rc * p.geo_cond_gmr_ratio), r: bund(rc), R: p.geo_cond_r_ohm_km / n / 1000 }))
-    .concat(ew.map(([x, y]) => { const re = p.geo_ew_diam_mm / 2000; return { x, h: y - 2 / 3 * p.geo_ew_sag_m, gmr: re * p.geo_ew_gmr_ratio, r: re, R: p.geo_ew_r_ohm_km / 1000 }; }));
+    .concat(ew.map(([x, y]) => {
+      const re = p.geo_ew_diam_mm / 2000, ne = Math.max(1, Math.round(p.geo_ew_bundle || 1));
+      const Ae = ne > 1 ? p.geo_ew_bundle_spacing_m / (2 * Math.sin(Math.PI / ne)) : 0, bw = (x0) => (ne > 1 ? Math.pow(ne * x0 * Math.pow(Ae, ne - 1), 1 / ne) : x0);
+      return { x, h: y - 2 / 3 * p.geo_ew_sag_m, gmr: bw(re * p.geo_ew_gmr_ratio), r: bw(re), R: p.geo_ew_r_ohm_km / ne / 1000 };
+    }));
   if (cond.some((c) => !(c.h > c.r))) throw new Error("every conductor must be above ground after sag");
   for (let i = 0; i < cond.length; i++) for (let j = i + 1; j < cond.length; j++) if (Math.hypot(cond[i].x - cond[j].x, cond[i].h - cond[j].h) < 0.1) throw new Error("two conductors are at the same position");
   const pd = csqrt(C.div([p.earth_rho_ohm_m, 0], [0, w * mu0]));       // complex depth (m)
@@ -847,6 +894,8 @@ function applyGeometry(p) {
   for (const k of ["geo_bundle", "geo_cond_diam_mm", "geo_cond_r_ohm_km", "geo_cond_gmr_ratio", "geo_ew_diam_mm", "geo_ew_r_ohm_km", "geo_ew_gmr_ratio", "earth_rho_ohm_m"])
     if (!(p[k] > 0)) throw new Error(`${k} must be > 0`);
   if (p.geo_bundle > 1 && !(p.geo_bundle_spacing_m > p.geo_cond_diam_mm / 1000)) throw new Error("bundle spacing must be larger than the conductor diameter");
+  if (!(p.geo_ew_bundle >= 1)) throw new Error("earth wire sub-conductors must be 1 or more");
+  if (p.geo_ew_bundle > 1 && !(p.geo_ew_bundle_spacing_m > p.geo_ew_diam_mm / 1000)) throw new Error("earth wire bundle spacing must be larger than the earth wire diameter");
   const sq = geometrySequence(lineConstants(p)), r6 = (x) => Number(x.toPrecision(6));
   p.r1_ohm_km = r6(sq.r1); p.x1_ohm_km = r6(sq.x1); p.r0_ohm_km = r6(sq.r0); p.x0_ohm_km = r6(sq.x0);
   p.r0m_ohm_km = r6(sq.r0m); p.x0m_ohm_km = r6(sq.x0m); p.b1_us_km = r6(sq.b1); p.b0_us_km = r6(sq.b0); p.b0m_us_km = r6(sq.b0m);
@@ -1023,11 +1072,12 @@ function phaseShifts(seq) {
   throw new Error("phase_sequence must be ABC or ACB");
 }
 
-function sourceRL(mva, z0z1, xr, kv, w) {
+function sourceRL(mva, z0z1, xr, kv, w, xr0) {
   const z1m = kv * kv / mva;
   const ang = xr > 0 ? Math.atan(xr) : Math.PI / 2;
+  const xz = xr0 === undefined ? xr : xr0, ang0 = xz > 0 ? Math.atan(xz) : Math.PI / 2;   // |Z0| = Z0/Z1 · |Z1|, angle from the Z0 X/R
   const z1 = [z1m * Math.cos(ang), z1m * Math.sin(ang)];
-  const z0 = [z1[0] * z0z1, z1[1] * z0z1];
+  const z0 = [z1m * z0z1 * Math.cos(ang0), z1m * z0z1 * Math.sin(ang0)];
   const zs = [(z0[0] + 2 * z1[0]) / 3, (z0[1] + 2 * z1[1]) / 3];
   const zm = [(z0[0] - z1[0]) / 3, (z0[1] - z1[1]) / 3];
   const R = [], L = [];
@@ -1072,14 +1122,15 @@ function makeSection(LM, k, m, len) {
 
 // ---------------------------------------------------------------- faults, breakers, series capacitors
 function faultList(p) {
-  const mk = (type, circuit, loc, rf, delay, label) => {
+  const mk = (type, circuit, loc, rf, delay, label, model, persist) => {
     const ft = normaliseFault(type);
     const phases = ft === "ABCG" ? [0, 1, 2] : ft.replace(/G$/, "").split("").map((c) => "ABC".indexOf(c));
-    return { type: ft, circuit: String(circuit).toUpperCase() === "L2" ? 2 : 1, loc, rf, phases, ground: ft.endsWith("G"), delay, label };
+    return { type: ft, circuit: String(circuit).toUpperCase() === "L2" ? 2 : 1, loc, rf, phases, ground: ft.endsWith("G"), delay, label,
+      model: String(model || "linear").toLowerCase(), transient: String(persist).toLowerCase() === "transient" };
   };
-  const out = [mk(p.fault_type, p.fault_circuit, p.fault_location_km, p.fault_resistance, 0, "F1")];
+  const out = [mk(p.fault_type, p.fault_circuit, p.fault_location_km, p.fault_resistance, 0, "F1", p.fault_model, p.fault_persistence)];
   if (String(p.fault2_type).toLowerCase() !== "none")
-    out.push(mk(p.fault2_type, p.fault2_circuit, p.fault2_location_km, p.fault2_resistance, p.fault2_delay_ms * 1e-3, "F2"));
+    out.push(mk(p.fault2_type, p.fault2_circuit, p.fault2_location_km, p.fault2_resistance, p.fault2_delay_ms * 1e-3, "F2", p.fault2_model, p.fault2_persistence));
   return out;
 }
 
@@ -1148,7 +1199,7 @@ function buildNetwork(p, dt) {
   const kv = p.voltage_kv * 1e3;
   const src = [];
   for (const [side, bus] of [["local", "LB"], ["remote", "RB"]]) {
-    const { R, L } = sourceRL(p[side + "_mva"] * 1e6, p[side + "_z0_z1"], p[side + "_xr"], kv, w);
+    const { R, L } = sourceRL(p[side + "_mva"] * 1e6, p[side + "_z0_z1"], p[side + "_xr"], kv, w, p[side + "_xr0"]);
     const Em = p[side + "_v_pu"] * kv / Math.sqrt(3);
     const sh = phaseShifts(p.phase_sequence);
     const E = sh.map((s) => { const a = p[side + "_angle_deg"] * Math.PI / 180 + s; return [Em * Math.cos(a), Em * Math.sin(a)]; });
@@ -1318,8 +1369,7 @@ function simulate(p, onProgress) {
 
   // ---- switching state: breaker poles + linear faults on/off
   const nF = net.faults.length;
-  const fModel = String(p.fault_model || "linear").toLowerCase();
-  const linearFault = net.faults.map(() => fModel === "linear");
+  const linearFault = net.faults.map((f) => f.model === "linear");
   const st = { sw: net.sw.map((s) => s.closed.slice()), faults: net.faults.map(() => false) };
   // source damping (see srcHist): off until the first breaker pole moves, so cases without switching are unchanged
   let srcOn = false; const srcK = [Infinity, Infinity], srcA = [1, 1];
@@ -1350,7 +1400,7 @@ function simulate(p, onProgress) {
   const rng = mulberry32((p.hif_seed | 0) || 1);
   net.faults.forEach((f, k) => {
     if (linearFault[k]) return;
-    const mkp = (a, b, ph, rs) => ports.push({ kind: fModel, fault: k, a, b, ph, rs, active: false, g: 1e3,
+    const mkp = (a, b, ph, rs) => ports.push({ kind: f.model, fault: k, a, b, ph, rs, active: false, g: 1e3,
       rp: p.hif_rp_ohm, rn: p.hif_rn_ohm, lastSign: 0 });
     if (f.ground) for (const ph of f.phases) mkp(f.nodes[ph], -1, ph, f.rf);
     else for (let j = 0; j + 1 < f.phases.length; j++) mkp(f.nodes[f.phases[j]], f.nodes[f.phases[j + 1]], f.phases[j], f.rf / 2);
@@ -1478,7 +1528,7 @@ function simulate(p, onProgress) {
   const tripDelay = (e) => (e === "L" ? p.cb_trip_local_ms : p.cb_trip_remote_ms) * 1e-3;
   const nOn = net.faults.map((f) => nf + Math.round(f.delay / dt));
   const faultOff = net.faults.map(() => null);
-  const transient = String(p.fault_persistence).toLowerCase() === "transient";
+  const transient = net.faults.some((f) => f.transient);
   const ar = String(p.ar_mode).toLowerCase() === "reclose";
   const phasesOnCircuit = (c) => { const s = new Set(); net.faults.forEach((f, k) => { if (f.circuit === c && st.faults[k]) f.phases.forEach((x) => s.add(x)); }); return s; };
   const NAMES = { L: "Local", R: "Remote" };
@@ -1671,7 +1721,7 @@ function simulate(p, onProgress) {
     // transient faults go out once every pole feeding them is open (+ de-ionisation time)
     if (swChanged && transient) {
       net.faults.forEach((f, k) => {
-        if (!st.faults[k] || faultOff[k] !== null) return;
+        if (!f.transient || !st.faults[k] || faultOff[k] !== null) return;
         const feeders = cbOps.map((cb, j) => ({ cb, j })).filter(({ cb }) => cb.c === f.circuit);
         if (feeders.length < 2) return; // needs both ends able to open
         const iso = feeders.every(({ j }) => f.phases.every((ph) => !st.sw[j][ph]));
@@ -1910,8 +1960,8 @@ function packCff(cfg, dat, fmt, hdr) {
 
 function headerText(p, end, events) {
   const keys = ["fault_type", "fault_circuit", "fault_resistance", "fault_location_km", "fault_model", "fault_persistence", "inception_angle_deg", "angle_reference", "scenario",
-    "fault2_type", "fault2_circuit", "fault2_location_km", "fault2_delay_ms", "cb_trip", "cb_poles", "ar_mode", "sc_location", "sc_comp_pct",
-    "local_mva", "remote_mva", "local_xr", "remote_xr", "line_length_km", "line_input", "line_model", "sampling_rate_hz", "duration_ms", "prefault_pct"];
+    "fault2_type", "fault2_circuit", "fault2_location_km", "fault2_delay_ms", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "ar_mode", "sc_location", "sc_comp_pct",
+    "local_mva", "remote_mva", "local_xr", "remote_xr", "local_xr0", "remote_xr0", "line_length_km", "line_input", "line_model", "sampling_rate_hz", "duration_ms", "prefault_pct"];
   const fmtv = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toFixed(1) : String(v)) : String(v));
   const lines = [`Parallel Line Analysis Studio / dcline_comtrade.py v${ENGINE_VERSION}`, `Simulated record, ${end} end of circuit L1`]
     .concat(keys.filter((k) => !(k.startsWith("fault2_") && k !== "fault2_type" && p.fault2_type === "none")).map((k) => `${k} = ${fmtv(p[k])}`));
@@ -2268,48 +2318,41 @@ const PANEL = [
   ["Local source", false, [
     ["local_v_pu", "Voltage", "pu"], ["local_angle_deg", "Angle", "°"],
     ["local_mva", "Short-circuit power", "MVA"], ["local_z0_z1", "Z0/Z1", ""],
-    ["local_xr", "X/R", ""]], (p) => `${p.local_mva} MVA, X/R ${p.local_xr}`],
+    ["local_xr", "X/R (Z1)", ""], ["local_xr0", "X/R (Z0)", ""]], (p) => `${p.local_mva} MVA, X/R ${p.local_xr} / ${p.local_xr0}`],
   ["Remote source", false, [
     ["remote_v_pu", "Voltage", "pu"], ["remote_angle_deg", "Angle", "°"],
     ["remote_mva", "Short-circuit power", "MVA"], ["remote_z0_z1", "Z0/Z1", ""],
-    ["remote_xr", "X/R", ""]], (p) => `${p.remote_mva} MVA, X/R ${p.remote_xr}`],
+    ["remote_xr", "X/R (Z1)", ""], ["remote_xr0", "X/R (Z0)", ""]], (p) => `${p.remote_mva} MVA, X/R ${p.remote_xr} / ${p.remote_xr0}`],
   ["Line", false, [
-    ["line_length_km", "Length", "km"], null,
-    ["line_input", "Line data from", "", [["sequence", "Sequence data (below)"], ["geometry_transposed", "Tower geometry, transposed"], ["geometry_untransposed", "Tower geometry, untransposed"]]],
-    ["line_model", "Line model", "", [["constant", "Constant parameter (Bergeron)"], ["fd", "Frequency dependent (needs geometry)"]]],
+    ["line_length_km", "Length", "km"], ["#linesrc"],
+    ["line_model", "Line model", "", [["constant", "Constant parameter (Bergeron)"], ["fd", "Frequency dependent (needs tower geometry)"]]],
     ["r1_ohm_km", "R1", "Ω/km"], ["x1_ohm_km", "X1", "Ω/km"],
     ["r0_ohm_km", "R0", "Ω/km"], ["x0_ohm_km", "X0", "Ω/km"],
     ["r0m_ohm_km", "R0M (mutual)", "Ω/km"], ["x0m_ohm_km", "X0M (mutual)", "Ω/km"],
-    ["b1_us_km", "B1 (C1)", "µS/km"], ["b0_us_km", "B0 (C0)", "µS/km"],
-    ["b0m_us_km", "B0M (inter-circuit)", "µS/km"], null,
-    ["g1_us_km", "G1 (leakage)", "µS/km"], ["g0_us_km", "G0 (leakage)", "µS/km"],
-    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"]], (p) => `${p.line_length_km} km${p.line_input === "sequence" ? "" : ", from geometry"}${p.line_model === "fd" ? ", FD" : ""}`],
-  ["Tower geometry", false, [
-    ["geo_phase_xy", "Phase positions x y (m): A1; B1; C1; A2; B2; C2", ""], ["geo_ew_xy", "Earth wires x y (m), empty for none", ""],
-    ["geo_sag_m", "Phase conductor sag", "m"], ["geo_ew_sag_m", "Earth wire sag", "m"],
-    ["geo_bundle", "Sub-conductors per bundle", ""], ["geo_bundle_spacing_m", "Bundle spacing", "m"],
-    ["geo_cond_diam_mm", "Conductor diameter", "mm"], ["geo_cond_r_ohm_km", "Conductor AC resistance", "Ω/km"],
-    ["geo_cond_gmr_ratio", "Conductor GMR / radius", ""], ["earth_rho_ohm_m", "Earth resistivity", "Ω·m"],
-    ["geo_ew_diam_mm", "Earth wire diameter", "mm"], ["geo_ew_r_ohm_km", "Earth wire resistance", "Ω/km"],
-    ["geo_ew_gmr_ratio", "Earth wire GMR / radius", ""]],
-    (p) => (p.line_input === "sequence" ? "not used" : `${p.geo_bundle}-bundle, ρ ${p.earth_rho_ohm_m} Ω·m`)],
+    ["g1_us_km", "G1 (leakage)", "µS/km"], ["b1_us_km", "B1 (C1)", "µS/km"],
+    ["g0_us_km", "G0 (leakage)", "µS/km"], ["b0_us_km", "B0 (C0)", "µS/km"],
+    ["g0m_us_km", "G0M (inter-circuit)", "µS/km"], ["b0m_us_km", "B0M (inter-circuit)", "µS/km"],
+    ["#lineinfo"]], (p) => `${p.line_length_km} km${p.line_input === "sequence" ? "" : ", tower geometry"}${p.line_model === "fd" ? ", FD" : ""}`],
   ["Base case", true, [
+    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)],
+    ["angle_reference", "Angle reference", "", [["faulted_phase", "Faulted phase at fault point"], ["bus_A", "Phase A at local bus"]]],
+    ["#sub", "Fault 1"],
     ["fault_type", "Fault type", "", E.FAULT_TYPES],
     ["fault_resistance", "Fault resistance", "Ω"],
     ["fault_location_km", "Fault location (from local end)", "km", "loc"],
     ["inception_angle_deg", "Switching angle", "°"],
-    ["angle_reference", "Angle reference", "", [["faulted_phase", "Faulted phase at fault point"], ["bus_A", "Phase A at local bus"]]],
-    ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)],
     ["fault_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
     ["fault_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
-    ["fault_persistence", "Fault persistence", "", [["permanent", "Permanent"], ["transient", "Transient (clears once isolated)"]]]],
-    (p) => `${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${p.fault_model !== "linear" ? ", " + p.fault_model : ""}`],
-  ["Second fault", false, [
-    ["fault2_type", "Type", "", [["none", "None"]].concat(E.FAULT_TYPES.map((f) => [f, f]))],
-    ["fault2_circuit", "Circuit", "", [["L1", "L1"], ["L2", "L2"]]],
-    ["fault2_location_km", "Location", "km"], ["fault2_resistance", "Resistance", "Ω"],
-    ["fault2_delay_ms", "Delay after first fault", "ms"]],
-    (p) => (p.fault2_type === "none" ? "none" : `${p.fault2_type} on ${p.fault2_circuit}, +${p.fault2_delay_ms} ms`)],
+    ["fault_persistence", "Fault persistence", "", [["permanent", "Permanent"], ["transient", "Transient (clears once isolated)"]]],
+    ["#f2"],
+    ["fault2_type", "Fault type", "", E.FAULT_TYPES],
+    ["fault2_resistance", "Fault resistance", "Ω"],
+    ["fault2_location_km", "Fault location (from local end)", "km"],
+    ["fault2_delay_ms", "Delay after fault 1", "ms"],
+    ["fault2_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
+    ["fault2_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
+    ["fault2_persistence", "Fault persistence", "", [["permanent", "Permanent"], ["transient", "Transient (clears once isolated)"]]]],
+    (p) => `${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${p.fault_model !== "linear" ? ", " + p.fault_model : ""}${p.fault2_type !== "none" ? " + F2 " + p.fault2_type : ""}`],
   ["Breakers and auto-reclose", false, [
     ["cb_trip", "Trip", "", [["none", "No tripping"], ["both", "Both ends"], ["local", "Local end only"], ["remote", "Remote end only"]]],
     ["cb_poles", "Poles", "", [["three", "Three-pole"], ["single", "Single-pole for 1-ph faults"]]],
@@ -2350,13 +2393,58 @@ const PANEL = [
     ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
     (p) => { const t = []; if (p.ct_model !== "ideal") t.push("CT sat"); if (p.vt_model !== "ideal") t.push("CVT"); if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
 ];
-const FULL = new Set(["geo_phase_xy", "geo_ew_xy", "line_input", "line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_type", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
+const FULL = new Set(["fault2_location_km", "line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
 const SIDE_HD = `<div class="side-hd"><span class="t">Parameters</span>`
   + `<button class="ib" id="sidePin" title="Pin: keep the panel open" aria-label="Pin panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg></button>`
   + `<button class="ib" id="sideClose" title="Hide panel" aria-label="Hide panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>`;
+
+// Capitalise each word of a label; symbols, units and words with digits or capitals stay as written
+const TC_KEEP = new Set(["fs", "x", "y", "pu"]);
+const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)/g, (m, a, w) => (TC_KEEP.has(w) ? m : a + w[0].toUpperCase() + w.slice(1)));
+function makeField(f) {
+  const [key, label, unit, opts] = f;
+  const lab = document.createElement("label");
+  lab.className = "f" + (FULL.has(key) ? " full" : "") + (key.startsWith("fault2_") ? " f2f" : "");
+  lab.innerHTML = `<span>${tc(label)}</span>`;
+  let el;
+  if (opts === "fs" || opts === "loc") {
+    el = document.createElement("input"); el.type = "number"; el.step = "any";
+    if (opts === "fs") { el.setAttribute("list", "fsList"); el.min = "1000"; }
+  } else if (opts === "ends") {
+    el = document.createElement("div"); el.className = "chips";
+    el.innerHTML = `<label><input type="checkbox" value="local"> Local end</label><label><input type="checkbox" value="remote"> Remote end</label>`;
+    el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
+  } else if (opts === "channels") {
+    el = document.createElement("div"); el.className = "chips chan";
+    const groups = [["Bus", ["VA", "VB", "VC"]], ["Line side", ["VAl", "VBl", "VCl"]], ["L1", ["IA", "IB", "IC", "IN"]], ["L2", ["IAp", "IBp", "ICp", "INp"]],
+      ["Fault point", ["VFA", "VFB", "VFC", "IFA", "IFB", "IFC"]], ["Series cap.", ["VSCA", "VSCB", "VSCC", "IMOVA", "IMOVB", "IMOVC"]]];
+    el.innerHTML = groups.map(([g, ids]) => `<div class="cg"><span class="cgl">${g}</span>${ids.map((id) => `<label title="${(E.CHANNEL_INFO.find((c) => c[0] === id) || [])[1]}"><input type="checkbox" value="${id}"> ${id}</label>`).join("")}</div>`).join("");
+    el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
+  } else if (Array.isArray(opts)) {
+    el = document.createElement("select");
+    for (const o of opts) { const op = document.createElement("option"); if (Array.isArray(o)) { op.value = o[0]; op.textContent = o[1]; } else { op.value = op.textContent = o; } el.appendChild(op); }
+    el.addEventListener("change", onChange);
+  } else if (key === "station_name" || key === "geo_phase_xy" || key === "geo_ew_xy") { el = document.createElement("input"); el.type = "text"; el.spellcheck = false; }
+  else { el = document.createElement("input"); el.type = "number"; el.step = "any"; }
+  el.id = "p_" + key; el.dataset.key = key;
+  if (el.tagName !== "DIV") el.addEventListener("input", onChange);
+  if (el.tagName === "DIV") lab.appendChild(el);
+  else {
+    const w = document.createElement("div"); w.className = "in"; w.appendChild(el);
+    if (unit) { const u = document.createElement("em"); u.textContent = unit; w.appendChild(u); }
+    lab.appendChild(w);
+  }
+  if (opts === "loc") { const h = document.createElement("span"); h.className = "hint2"; h.id = "locPct"; lab.appendChild(h); }
+  return lab;
+}
+function syncF2() {
+  const on = $("f2on").checked;
+  $("f2txt").textContent = on ? "On" : "Off";
+  document.querySelectorAll(".f2f").forEach((el) => { el.style.display = on ? "" : "none"; });
+}
 
 function buildPanel() {
   const root = $("params"); root.innerHTML = SIDE_HD + `<div class="msg-err side-err" id="paramErr"></div>`;
@@ -2367,43 +2455,28 @@ function buildPanel() {
     const g = d.querySelector(".grid");
     for (const f of fields) {
       if (!f) { g.appendChild(document.createElement("div")); continue; }
-      const [key, label, unit, opts] = f;
-      const lab = document.createElement("label");
-      lab.className = "f" + (FULL.has(key) ? " full" : "");
-      lab.innerHTML = `<span>${label}</span>`;
-      let el;
-      if (opts === "fs" || opts === "loc") {
-        el = document.createElement("input"); el.type = "number"; el.step = "any";
-        if (opts === "fs") { el.setAttribute("list", "fsList"); el.min = "1000"; }
-      } else if (opts === "ends") {
-        el = document.createElement("div"); el.className = "chips";
-        el.innerHTML = `<label><input type="checkbox" value="local"> Local end</label><label><input type="checkbox" value="remote"> Remote end</label>`;
-        el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
-      } else if (opts === "channels") {
-        el = document.createElement("div"); el.className = "chips chan";
-        const groups = [["Bus", ["VA", "VB", "VC"]], ["Line side", ["VAl", "VBl", "VCl"]], ["L1", ["IA", "IB", "IC", "IN"]], ["L2", ["IAp", "IBp", "ICp", "INp"]],
-          ["Fault point", ["VFA", "VFB", "VFC", "IFA", "IFB", "IFC"]], ["Series cap.", ["VSCA", "VSCB", "VSCC", "IMOVA", "IMOVB", "IMOVC"]]];
-        el.innerHTML = groups.map(([g, ids]) => `<div class="cg"><span class="cgl">${g}</span>${ids.map((id) => `<label title="${(E.CHANNEL_INFO.find((c) => c[0] === id) || [])[1]}"><input type="checkbox" value="${id}"> ${id}</label>`).join("")}</div>`).join("");
-        el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
-      } else if (Array.isArray(opts)) {
-        el = document.createElement("select");
-        for (const o of opts) { const op = document.createElement("option"); if (Array.isArray(o)) { op.value = o[0]; op.textContent = o[1]; } else { op.value = op.textContent = o; } el.appendChild(op); }
-        el.addEventListener("change", onChange);
-      } else if (key === "station_name" || key === "geo_phase_xy" || key === "geo_ew_xy") { el = document.createElement("input"); el.type = "text"; el.spellcheck = false; }
-      else { el = document.createElement("input"); el.type = "number"; el.step = "any"; }
-      el.id = "p_" + key; el.dataset.key = key;
-      if (el.tagName !== "DIV") el.addEventListener("input", onChange);
-      if (el.tagName === "DIV") lab.appendChild(el);
-      else {
-        const w = document.createElement("div"); w.className = "in"; w.appendChild(el);
-        if (unit) { const u = document.createElement("em"); u.textContent = unit; w.appendChild(u); }
-        lab.appendChild(w);
+      if (f[0] === "#sub") { const h = document.createElement("div"); h.className = "subhd full"; h.textContent = f[1]; g.appendChild(h); continue; }
+      if (f[0] === "#f2") {
+        const h = document.createElement("div"); h.className = "subhd full";
+        h.innerHTML = `<span>Fault 2</span><label class="sw" title="Second fault on or off"><input type="checkbox" id="f2on"><i></i><b id="f2txt">Off</b></label>`;
+        h.querySelector("input").addEventListener("change", () => { syncF2(); onChange(); });
+        g.appendChild(h); continue;
       }
-      if (opts === "loc") { const h = document.createElement("span"); h.className = "hint2"; h.id = "locPct"; lab.appendChild(h); }
-      g.appendChild(lab);
+      if (f[0] === "#linesrc") {
+        const lab = document.createElement("div"); lab.className = "f";
+        lab.innerHTML = `<span>${tc("Line data")}</span><div class="seg wide" id="lineSrcSeg"><button type="button" data-v="sequence">${tc("Direct entry")}</button><button type="button" data-v="geometry">${tc("Tower geometry")}</button></div>
+          <select id="p_line_input" data-key="line_input" hidden><option value="sequence"></option><option value="geometry_transposed"></option><option value="geometry_untransposed"></option></select>`;
+        lab.querySelector('[data-v="sequence"]').onclick = () => { $("p_line_input").value = "sequence"; onChange(); };
+        lab.querySelector('[data-v="geometry"]').onclick = () => openGeo();
+        g.appendChild(lab); continue;
+      }
+      if (f[0] === "#lineinfo") { const h = document.createElement("div"); h.className = "lineinfo full"; h.id = "lineInfo"; g.appendChild(h); continue; }
+      g.appendChild(makeField(f));
     }
     root.appendChild(d);
   });
+  buildGeoDialog();
+  $("p_fault2_type").value = "BG";
   const dl = document.createElement("datalist"); dl.id = "fsList";
   for (const f of FS_OPTIONS) { const o = document.createElement("option"); o.value = f; o.label = fsTxt(f); dl.appendChild(o); }
   root.appendChild(dl);
@@ -2427,8 +2500,11 @@ function setPanelValues(p) {
     const el = $("p_" + key); if (!el) continue;
     if (key === "ends") { const ends = String(p.ends).split(",").map((s) => s.trim()); el.querySelectorAll("input").forEach((c) => { c.checked = ends.includes(c.value); }); syncChips(el); }
     else if (key === "channels") { const ch = E.selectedChannels(p); el.querySelectorAll("input").forEach((c) => { c.checked = ch.includes(c.value); }); syncChips(el); }
+    else if (key === "fault2_type") { if (p.fault2_type !== "none") el.value = p.fault2_type; }
     else el.value = String(p[key]);
   }
+  if ($("f2on")) { $("f2on").checked = p.fault2_type !== "none"; syncF2(); }
+  if ($("geoDlg")) geoFromHidden();
 }
 function readPanel() {
   const base = {}; const errs = [];
@@ -2443,14 +2519,138 @@ function readPanel() {
       if (!v.length) errs.push("Pick at least one channel");
       base.channels = v.join(",");
     } else if (key === "comtrade_rev") base[key] = Number(el.value);
-    else if (el.tagName === "SELECT" || el.type === "text") base[key] = el.value;
+    else if (el.tagName === "SELECT" || el.type === "text" || el.type === "hidden") base[key] = el.value;
     else {
       const x = Number(el.value); const bad = el.value === "" || !isFinite(x);
       el.parentElement.classList.toggle("bad", bad); if (bad) errs.push(`${key} is not a number`);
       base[key] = x;
     }
   }
+  if ($("f2on") && !$("f2on").checked) base.fault2_type = "none";
   return { base, errs };
+}
+
+// ------------------------------------------------------------------ tower geometry pop-up
+const PH_NAMES = ["A1", "B1", "C1", "A2", "B2", "C2"];
+const GEO_COND = [["geo_bundle", "Sub-conductors per bundle", ""], ["geo_bundle_spacing_m", "Bundle spacing", "m"],
+  ["geo_cond_diam_mm", "Conductor diameter", "mm"], ["geo_cond_r_ohm_km", "Conductor AC resistance", "Ω/km"],
+  ["geo_cond_gmr_ratio", "Conductor GMR / radius", ""], ["geo_sag_m", "Phase conductor sag", "m"]];
+const GEO_EW = [["geo_ew_bundle", "Sub-conductors per bundle", ""], ["geo_ew_bundle_spacing_m", "Bundle spacing", "m"],
+  ["geo_ew_diam_mm", "Earth wire diameter", "mm"], ["geo_ew_r_ohm_km", "Earth wire resistance", "Ω/km"],
+  ["geo_ew_gmr_ratio", "Earth wire GMR / radius", ""], ["geo_ew_sag_m", "Earth wire sag", "m"]];
+let geoSnap = null;
+function buildGeoDialog() {
+  let dlg = $("geoDlg"); if (dlg) dlg.remove();
+  dlg = document.createElement("dialog"); dlg.id = "geoDlg"; dlg.className = "dlg";
+  const xyIn = (id) => `<div class="in"><input type="number" step="any" id="${id}"><em>m</em></div>`;
+  dlg.innerHTML = `<div class="hd"><h3>${tc("Tower geometry")}</h3><span class="muted small">Both circuits on one tower. Heights are at the tower; sag is applied as 2/3 of the sag.</span><button class="ib" id="geoX" style="margin-left:auto" aria-label="Close" title="Cancel">✕</button></div>
+  <div class="bd">
+    <div class="geo-top"><label class="sw big"><input type="checkbox" id="geoTransp"><i></i><b>${tc("Transposed")}</b></label>
+      <span class="hint2" id="geoTranspHint"></span></div>
+    <div class="geo-cols">
+      <section><h4>${tc("Phase conductor positions")}</h4>
+        <table class="xy"><thead><tr><th></th><th>x</th><th>${tc("Height")} y</th></tr></thead><tbody>
+        ${PH_NAMES.map((n, i) => `<tr><td>${n}</td><td>${xyIn("gph_x" + i)}</td><td>${xyIn("gph_y" + i)}</td></tr>`).join("")}</tbody></table>
+        <h4>${tc("Phase conductor")}</h4><div class="grid" id="geoCond"></div>
+      </section>
+      <section><h4>${tc("Earth wires")}</h4>
+        <div class="seg wide" id="ewSeg"><button type="button" data-n="0">${tc("None")}</button><button type="button" data-n="1">${tc("Single")}</button><button type="button" data-n="2">${tc("Double")}</button></div>
+        <table class="xy" id="ewTab"><thead><tr><th></th><th>x</th><th>${tc("Height")} y</th></tr></thead><tbody>
+        ${[0, 1].map((i) => `<tr id="ewRow${i}"><td>EW${i + 1}</td><td>${xyIn("gew_x" + i)}</td><td>${xyIn("gew_y" + i)}</td></tr>`).join("")}</tbody></table>
+        <div class="grid" id="geoEw"></div>
+        <h4>${tc("Earth")}</h4><div class="grid" id="geoEarth"></div>
+      </section>
+    </div>
+    <h4>${tc("Calculated line parameters")}</h4>
+    <div class="geo-res" id="geoRes"></div>
+    <div class="msg-err" id="geoErr" style="display:none"></div>
+  </div>
+  <div class="ft"><span class="hint2">Applying fills the sequence fields of the Line group. They stay locked while tower geometry is in use.</span><button id="geoCancel">Cancel</button><button class="primary" id="geoApply">${tc("Use tower geometry")}</button></div>
+  <input type="hidden" id="p_geo_phase_xy" data-key="geo_phase_xy"><input type="hidden" id="p_geo_ew_xy" data-key="geo_ew_xy">`;
+  document.body.appendChild(dlg);
+  const gridOf = (id, list) => { const g = $(id); for (const f of list) g.appendChild(makeField(f)); };
+  gridOf("geoCond", GEO_COND); gridOf("geoEw", GEO_EW); gridOf("geoEarth", [["earth_rho_ohm_m", "Earth resistivity", "Ω·m"]]);
+  // fields in the pop-up only update its own results until applied
+  dlg.querySelectorAll("input,select").forEach((el) => { el.removeEventListener("input", onChange); el.removeEventListener("change", onChange); el.addEventListener("input", geoCalc); });
+  dlg.querySelectorAll(".xy input").forEach((el) => el.addEventListener("input", () => { geoToHidden(); geoCalc(); }));
+  $("ewSeg").querySelectorAll("button").forEach((b) => b.onclick = () => {
+    const n = Number(b.dataset.n);
+    if (n === 2 && Math.abs(Number($("gew_x0").value) - Number($("gew_x1").value)) < 0.5) {   // spread a centred earth wire into a symmetric pair
+      const h = Math.max(Math.abs(Number($("gew_x0").value)), 6); $("gew_x0").value = -h; $("gew_x1").value = h; $("gew_y1").value = $("gew_y0").value;
+    }
+    setEwCount(n); geoToHidden(); geoCalc();
+  });
+  $("geoTransp").addEventListener("change", geoCalc);
+  $("geoCancel").onclick = $("geoX").onclick = () => closeGeo(false);
+  $("geoApply").onclick = () => closeGeo(true);
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeGeo(false); });
+}
+function setEwCount(n) {
+  $("geoDlg").dataset.ew = n;
+  $("ewSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.n) === n));
+  $("ewRow0").style.display = n >= 1 ? "" : "none"; $("ewRow1").style.display = n >= 2 ? "" : "none";
+  $("ewTab").style.display = n ? "" : "none"; $("geoEw").style.display = n ? "" : "none";
+}
+const parsePairs = (t) => String(t || "").split(";").map((s) => s.trim()).filter(Boolean).map((s) => s.split(/[\s,]+/).map(Number));
+function geoFromHidden() {
+  const ph = parsePairs($("p_geo_phase_xy").value), ew = parsePairs($("p_geo_ew_xy").value);
+  PH_NAMES.forEach((_, i) => { $("gph_x" + i).value = ph[i] ? ph[i][0] : ""; $("gph_y" + i).value = ph[i] ? ph[i][1] : ""; });
+  const n = Math.min(2, ew.length);
+  [0, 1].forEach((i) => { const d = ew[i] || (i === 1 && ew[0] ? [ew[0][0] ? -ew[0][0] : 0, ew[0][1]] : [0, 47]); $("gew_x" + i).value = d[0]; $("gew_y" + i).value = d[1]; });
+  setEwCount(n);
+}
+function geoToHidden() {
+  $("p_geo_phase_xy").value = PH_NAMES.map((_, i) => `${$("gph_x" + i).value} ${$("gph_y" + i).value}`).join("; ");
+  const n = Number($("geoDlg").dataset.ew || 0);
+  $("p_geo_ew_xy").value = [0, 1].slice(0, n).map((i) => `${$("gew_x" + i).value} ${$("gew_y" + i).value}`).join("; ");
+}
+const GEO_KEYS = () => [...$("geoDlg").querySelectorAll("[data-key]")].map((el) => el.dataset.key);
+function openGeo() {
+  const dlg = $("geoDlg");
+  geoSnap = { li: $("p_line_input").value, v: Object.fromEntries(GEO_KEYS().map((k) => [k, $("p_" + k).value])) };
+  $("geoTransp").checked = $("p_line_input").value !== "geometry_untransposed";
+  geoFromHidden(); geoCalc(); dlg.showModal();
+}
+function closeGeo(apply) {
+  if (apply) {
+    geoToHidden();
+    if (!geoCalc()) return;   // keep the pop-up open while the data has an error
+    $("p_line_input").value = $("geoTransp").checked ? "geometry_transposed" : "geometry_untransposed";
+  } else if (geoSnap) {
+    for (const [k, v] of Object.entries(geoSnap.v)) $("p_" + k).value = v;
+    $("p_line_input").value = geoSnap.li; geoFromHidden();
+  }
+  $("geoDlg").close(); onChange();
+}
+// sequence impedance, characteristic impedance and wave speed from per-km values (Ω/km, µS/km)
+function seqWave(r, x, g, b, f) {
+  const z = [r, x], y = [g * 1e-6, b * 1e-6];
+  const zc = csq(cdiv(z, y)), gam = csq(cmul(z, y));
+  return { zc, v: 2 * Math.PI * f / gam[1] };
+}
+const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+const cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+const csq = (z) => { const r = Math.sqrt(Math.hypot(z[0], z[1])), t = Math.atan2(z[1], z[0]) / 2; return [r * Math.cos(t), r * Math.sin(t)]; };
+function waveText(p) {
+  const w1 = seqWave(p.r1_ohm_km, p.x1_ohm_km, p.g1_us_km, p.b1_us_km, p.frequency_hz);
+  const w0 = seqWave(p.r0_ohm_km, p.x0_ohm_km, p.g0_us_km, p.b0_us_km, p.frequency_hz);
+  const zt = (z) => `${Math.hypot(z[0], z[1]).toFixed(1)} Ω ∠${(Math.atan2(z[1], z[0]) * 180 / Math.PI).toFixed(1).replace("-", "−")}°`;
+  const vt = (v) => `${(v / 1000).toFixed(0)} km/ms (${(100 * v / 299792.458).toFixed(1)} % of c)`;
+  return [["Zc1", zt(w1.zc)], ["v1", vt(w1.v)], ["Zc0", zt(w0.zc)], ["v0", vt(w0.v)]];
+}
+function geoCalc() {
+  const a = readPanel();
+  const base = Object.assign({}, a.base, { line_input: $("geoTransp").checked ? "geometry_transposed" : "geometry_untransposed", line_model: "constant" });
+  $("geoTranspHint").textContent = $("geoTransp").checked ? "Sequence values are exact for an ideally transposed line." : "Simulated with the full untransposed model; the sequence values shown are averages.";
+  let p;
+  try { if (a.errs.length) throw new Error(a.errs.join(" · ")); p = E.resolveParams(base); }
+  catch (e) { $("geoErr").textContent = e.message; $("geoErr").style.display = "block"; $("geoRes").classList.add("stale"); $("geoApply").disabled = true; return false; }
+  $("geoErr").style.display = "none"; $("geoRes").classList.remove("stale"); $("geoApply").disabled = false;
+  const c = (r, x) => `${g3(r)} + j${g3(x)}`;
+  const rows = [["Z1", c(p.r1_ohm_km, p.x1_ohm_km) + " Ω/km"], ["Z0", c(p.r0_ohm_km, p.x0_ohm_km) + " Ω/km"], ["Z0M", c(p.r0m_ohm_km, p.x0m_ohm_km) + " Ω/km"],
+    ["B1", g3(p.b1_us_km) + " µS/km"], ["B0", g3(p.b0_us_km) + " µS/km"], ["B0M", g3(p.b0m_us_km) + " µS/km"]].concat(waveText(p));
+  $("geoRes").innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+  return true;
 }
 
 // ------------------------------------------------------------------ sweep table
@@ -2574,6 +2774,10 @@ function onChange() {
     else if (el.disabled) { el.disabled = false; if (el.dataset.user !== undefined) el.value = el.dataset.user; delete el.dataset.user; restored = true; }
   }
   if (restored) return onChange();
+  $("lineSrcSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "sequence") === !geo));
+  $("lineInfo").innerHTML = BASEP ? waveText(BASEP).map(([k, v]) => `<span><i>${k}</i> ${v}</span>`).join("")
+    + (geo ? `<span class="src">${a.base.line_input === "geometry_transposed" ? "From tower geometry, transposed" : "From tower geometry, untransposed (sequence values are averages)"}. <a href="#" id="geoEdit">Edit</a></span>` : "") : "";
+  if ($("geoEdit")) $("geoEdit").onclick = (e) => { e.preventDefault(); openGeo(); };
   $("paramErr").textContent = perr.join(" · "); $("paramErr").style.display = perr.length ? "block" : "none";
   $("rail").classList.toggle("err", perr.length > 0); $("rail").title = perr.length ? "Parameters have an error: open the panel to see it" : "Parameters: hover for a moment or click to open";
   $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
@@ -2634,7 +2838,8 @@ const earth = (x, y, st) => `<path class="earth" ${st ? `style="${st}"` : ""} d=
 const cplx = (r, x, u) => `${g3(r)} ${x < 0 ? "−" : "+"} j${g3(Math.abs(x))}${u ? " " + u : ""}`;
 function sourceZ(p, side) {
   const z = (p.voltage_kv ** 2) / p[side + "_mva"], a = p[side + "_xr"] > 0 ? Math.atan(p[side + "_xr"]) : Math.PI / 2, k = p[side + "_z0_z1"];
-  return { z1: [z * Math.cos(a), z * Math.sin(a)], z0: [z * Math.cos(a) * k, z * Math.sin(a) * k] };
+  const a0 = p[side + "_xr0"] > 0 ? Math.atan(p[side + "_xr0"]) : Math.PI / 2;
+  return { z1: [z * Math.cos(a), z * Math.sin(a)], z0: [z * Math.cos(a0) * k, z * Math.sin(a0) * k] };
 }
 function renderNetwork() {
   if (!BASEP) return;

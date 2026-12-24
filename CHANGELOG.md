@@ -3,6 +3,31 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.1] - 2026-12-24
+
+Changes from the first round of tester feedback (Feature Tracker, column D).
+
+### Changed
+- Parameter labels capitalise each word (for example "Short-Circuit Power", "Fault Location (From Local End)").
+- **Source Z0 X/R**: the local and remote sources each have an **X/R (Z0)** field next to **X/R (Z1)**.
+  |Zs0| = |Zs1| × Z0/Z1, at the angle set by the Z0 X/R. New keys `local_xr0`, `remote_xr0` (sweep alias
+  `source_xr0`). Settings saved before 2.1.1 have no Z0 X/R and use the Z1 X/R, as before.
+- **Line group**: the "Line data from" list is replaced by two buttons beside Length, **Direct Entry** and
+  **Tower Geometry**. G and B now sit side by side (G1 | B1, G0 | B0, G0M | B0M). The group always shows the
+  positive- and zero-sequence characteristic impedance (Zc1, Zc0) and wave speed (v1, v0) at system frequency.
+- **Tower geometry pop-up** (replaces the Tower geometry group): x / height table for A1 to C2, a
+  **Transposed** switch, earth wires None / Single / Double with their own x / height, sub-conductors per
+  bundle and bundle spacing for the earth wires as well as the phases, conductor data, sag and earth
+  resistivity. Calculated Z1, Z0, Z0M, B1, B0, B0M, Zc and v update as you type; **Use Tower Geometry** fills
+  the locked sequence fields, Cancel restores the previous data. New keys `geo_ew_bundle`,
+  `geo_ew_bundle_spacing_m`.
+- **Base case** now starts with Operation Scenario and Angle Reference, followed by a **Fault 1** and a
+  **Fault 2** section. Fault 2 has an on/off switch (off by default) and its fields are hidden while it is
+  off. The separate Second fault group is gone.
+- Fault 2 has its own **fault model** (linear / arc / HIF) and **persistence** (permanent / transient).
+  New keys `fault2_model`, `fault2_persistence` (default linear, permanent). Before 2.1.1 the second fault
+  used the first fault's model and persistence.
+
 ## [2.1.0] - 2026-12-23
 
 ### Changed
