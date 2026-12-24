@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.3";
+const ENGINE_VERSION = "2.1.4";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -695,10 +695,10 @@ function steadyState(p) {
     const VkL = toModal(T, nodeV(V, sL.k)), VmL = toModal(T, nodeV(V, sL.m));
     const Im = toPhase(T, VmL.map((v, q) => C.add(C.mul(sL.y11[q], v), C.mul(sL.y12[q], VkL[q]))));
     const sum3 = (a) => C.add(C.add(a[0], a[1]), a[2]);
-    const end = (Vb, I) => ({ V: Vb, I: I.slice(0, 3), I2: I.slice(3, 6), IN: sum3(I.slice(0, 3)), INp: sum3(I.slice(3, 6)) });
+    const end = (Vb, I, Vl) => ({ V: Vb, VL: Vl.slice(0, 3), VL2: Vl.slice(3, 6), I: I.slice(0, 3), I2: I.slice(3, 6), IN: sum3(I.slice(0, 3)), INp: sum3(I.slice(3, 6)) });
     const VF = nodeV(V, net.fnodes);
     const IF = [0, 1, 2].map((i) => { let s = [0, 0]; for (let j = 0; j < 3; j++) s = C.add(s, [net.Yf[i][j] * VF[j][0], net.Yf[i][j] * VF[j][1]]); return s; });
-    return { local: end(nodeV(V, net.idx.LB), Ik), remote: end(nodeV(V, net.idx.RB), Im), VF, IF };
+    return { local: end(nodeV(V, net.idx.LB), Ik, nodeV(V, net.idx.S1L.concat(net.idx.S2L))), remote: end(nodeV(V, net.idx.RB), Im, nodeV(V, net.idx.S1R.concat(net.idx.S2R))), VF, IF };
   };
   const LM = net.LM;
   const seen = new Set();

@@ -598,7 +598,8 @@ const fx = (x, d) => Number(x).toFixed(d);
 const g3 = (x) => String(Number(Number(x).toPrecision(3)));
 
 // ------------------------------------------------------------------ single-line diagram
-let SS = null, ssEnd = "both";
+let SS = null, ssEnd = "both", ssLine = 1;
+$("ssLineSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { ssLine = +b.dataset.l; $("ssLineSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderPhasors(); });
 $("ssEndSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { ssEnd = b.dataset.e; $("ssEndSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderPhasors(); });
 const earth = (x, y, st) => `<path class="earth" ${st ? `style="${st}"` : ""} d="M${x} ${y}v6M${x - 9} ${y + 6}h18M${x - 5.5} ${y + 10}h11M${x - 2} ${y + 14}h4"/>`;
 const cplx = (r, x, u) => `${g3(r)} ${x < 0 ? "−" : "+"} j${g3(Math.abs(x))}${u ? " " + u : ""}`;
@@ -745,15 +746,19 @@ function pz(c, unit) {
 function renderPhasors() {
   if (!SS) return;
   const V = (e) => [{ n: "A", v: e.V[0], col: "--pa" }, { n: "B", v: e.V[1], col: "--pb" }, { n: "C", v: e.V[2], col: "--pc" }];
-  const I = (e) => [{ n: "A", v: e.I[0], col: "--pa" }, { n: "B", v: e.I[1], col: "--pb" }, { n: "C", v: e.I[2], col: "--pc" }, { n: "IN", v: e.IN, col: "--pn2", dash: 1 }, { n: "INp", v: e.INp, col: "--pn", dash: 1 }];
+  const P2 = ssLine === 2;
+  const VLx = (e) => (P2 ? e.VL2 : e.VL), Ix = (e) => (P2 ? e.I2 : e.I);
+  const VLd = (e) => [{ n: "A", v: VLx(e)[0], col: "--pa" }, { n: "B", v: VLx(e)[1], col: "--pb" }, { n: "C", v: VLx(e)[2], col: "--pc" }];
+  const I = (e) => [{ n: "A", v: Ix(e)[0], col: "--pa" }, { n: "B", v: Ix(e)[1], col: "--pb" }, { n: "C", v: Ix(e)[2], col: "--pc" }, P2 ? { n: "INp", v: e.INp, col: "--pn", dash: 1 } : { n: "IN", v: e.IN, col: "--pn2", dash: 1 }];
+  const LN = P2 ? "L2" : "L1";
   const kv = (x) => fx(x / 1e3, 1), ka = (x) => fx(x / 1e3, 2);
   const endsShown = ssEnd === "both" ? ["local", "remote"] : [ssEnd];
   const NAME = { local: "Local end", remote: "Remote end" };
   $("phWrap").innerHTML = endsShown.map((e) => {
     const pre = SS.pre[e], post = SS.post[e];
     return `<div class="ph-end">${endsShown.length > 1 ? `<div class="lab">${NAME[e]}</div>` : ""}<div class="ph-wrap">` +
-      phasorSVG(V(pre), "Prefault V", "kV", kv) + phasorSVG(I(pre), "Prefault I", "kA", ka) +
-      phasorSVG(V(post), "Fault V", "kV", kv) + phasorSVG(I(post), "Fault I", "kA", ka) + `</div></div>`;
+      phasorSVG(V(pre), "Prefault bus V", "kV", kv) + phasorSVG(VLd(pre), `Prefault ${LN} line V`, "kV", kv) + phasorSVG(I(pre), `Prefault ${LN} I`, "kA", ka) +
+      phasorSVG(V(post), "Fault bus V", "kV", kv) + phasorSVG(VLd(post), `Fault ${LN} line V`, "kV", kv) + phasorSVG(I(post), `Fault ${LN} I`, "kA", ka) + `</div></div>`;
   }).join("");
   const nC = 1 + 2 * endsShown.length;
   const cells = (a, b, u) => `<td class="sep">${pz(a, u)}</td><td>${pz(b, u)}</td>`;
@@ -764,9 +769,12 @@ function renderPhasors() {
   t += `<tr><th></th>${endsShown.map(() => `<th class="sep">Prefault</th><th>Fault</th>`).join("")}</tr>`;
   t += `<tr class="grp"><td colspan="${nC}">Bus voltage, phase to earth</td></tr>`;
   ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.V[i], "V"); });
-  t += `<tr class="grp"><td colspan="${nC}">Current into the line</td></tr>`;
-  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], (e) => e.I[i], "A"); });
-  t += row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A") + row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A");
+  t += `<tr class="grp"><td colspan="${nC}">${LN} line voltage (line side of the breaker), phase to earth</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], (e) => VLx(e)[i], "V"); });
+  t += `<tr class="grp"><td colspan="${nC}">Current into ${P2 ? "the parallel line L2" : "the protected line L1"}</td></tr>`;
+  ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], (e) => Ix(e)[i], "A"); });
+  t += P2 ? row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A") + row(`IN (L1)${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A")
+          : row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A") + row(`INp (L2)${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A");
   t += `<tr class="grp"><td colspan="${nC}">Fault current at the fault point</td></tr>`;
   ["A", "B", "C"].forEach((ph, i) => { t += `<tr>${lab("If" + ph, ["--pa", "--pb", "--pc"][i])}${cells([0, 0], SS.post.IF[i], "A")}${endsShown.length > 1 ? `<td class="sep" colspan="2"></td>` : ""}</tr>`; });
   t += `<tr class="grp"><td colspan="${nC}">IN = faulted line residual, INp = parallel line residual. * = exported as the 7th channel.</td></tr>`;

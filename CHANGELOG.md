@@ -3,6 +3,14 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.4] - 2026-12-25
+
+### Added
+- **Steady-state phasors**: a **Protected line / Parallel line** selector beside Local / Remote / Both ends
+  shows the voltages and currents of L1 or L2.
+- **Line voltage** (line side of the breaker) diagrams and table rows, placed after the bus voltage. Each end
+  now shows bus V, line V and line I, prefault and fault.
+
 ## [2.1.3] - 2026-12-25
 
 Third round of tester feedback (Feature Tracker, columns D and E).
