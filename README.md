@@ -42,14 +42,16 @@ available as a Python command-line tool for scripted batch runs.
 * **Convenience**: example and named presets, share links, Monte Carlo sweeps, PNG or PDF case reports, and
   the phone share sheet for exports.
 * **Instrument transformers**: saturating CT, CVT, anti-alias filter, recorder decimation, ADC quantisation
-  and noise, applied to the preview, the export and the analysis.
+  and noise, applied to the preview, the export and the analysis (separate Current Transformer, Voltage
+  Transformer and Recorder groups; settings with no effect are greyed out).
 * **Recorded COMTRADE files**: open .cff or .cfg/.dat files (1991/1999/2013, any data format), overlay them on
   the simulation, or view and analyse them on their own.
 * **TW & phasor analysis**: travelling-wave extraction (Clarke components, incremental quantities,
   differentiator-smoother or db4 wavelet), arrival detection, a **Bewley lattice diagram** with the extracted
   local and remote TWs drawn along its time axis, double-ended and single-ended fault location, and sliding
   DFT phasors over time.
-* Dark theme by default, with a light theme, and a layout that works on phones. Cases run in parallel on all
+* Dark theme by default, with a softer warm-paper light theme, a full manual with chapters and the
+  complete changelog under Help (?), and a layout that works on phones. Cases run in parallel on all
   CPU cores in Web Workers.
 
 ![Waveforms at both ends](docs/screenshot-waveforms.png)

@@ -15,6 +15,14 @@ function setTheme(t) {
 const ICON_SUN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
 const ICON_MOON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>`;
 $("helpBtn").onclick = () => $("help").showModal();
+// help: contents list built from the chapter (h4) and sub-chapter (h5) headings
+(() => {
+  const toc = $("helpToc"), body = $("helpBody"); if (!toc || !body) return;
+  const hs = [...body.querySelectorAll("h4[id], h5[id]")];
+  toc.innerHTML = hs.map((h) => `<a href="#${h.id}" class="${h.tagName === "H4" ? "l1" : "l2"}" data-id="${h.id}">${h.textContent}</a>`).join("");
+  toc.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); const h = $(a.dataset.id); const sc = getComputedStyle(body).overflowY === "auto" ? body : body.parentElement; sc.scrollTo({ top: h.offsetTop - sc.offsetTop - 8 + (sc === body ? 0 : 0), behavior: "smooth" }); });
+  body.addEventListener("scroll", () => { let cur = hs[0]; for (const h of hs) if (h.offsetTop - body.offsetTop - 30 <= body.scrollTop) cur = h; toc.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.id === cur.id)); });
+})();
 $("helpClose").onclick = () => $("help").close();
 $("help").addEventListener("click", (ev) => { if (ev.target === $("help")) $("help").close(); });
 $("themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -89,11 +97,13 @@ const PANEL = [
     ["sc_rated_ka", "Capacitor rated current", "kA"], ["sc_mov_pu", "MOV protective level", "pu"]],
     (p) => (p.sc_location === "none" ? "none" : `${p.sc_comp_pct} %, ${p.sc_location}`)],
   ["Arc and high-impedance fault", false, [
-    ["arc_length_m", "Arc length", "m"], ["arc_gradient_v_m", "Arc voltage gradient", "V/m"], ["arc_tau_ms", "Arc time constant", "ms"], null,
+    ["#subx", "Arcing fault", "arcHd"],
+    ["arc_length_m", "Arc length", "m"], ["arc_gradient_v_m", "Arc voltage gradient", "V/m"], ["arc_tau_ms", "Arc time constant", "ms"],
+    ["#subx", "High-impedance fault", "hifHd"],
     ["hif_vp_kv", "HIF positive threshold", "kV"], ["hif_vn_kv", "HIF negative threshold", "kV"],
     ["hif_rp_ohm", "HIF positive R", "Ω"], ["hif_rn_ohm", "HIF negative R", "Ω"],
     ["hif_var_pct", "HIF R variation", "%"], ["hif_seed", "Random seed", ""]],
-    (p) => `arc ${p.arc_length_m} m, HIF ${p.hif_rp_ohm} Ω`],
+    (p) => { const m = faultModels(p), t = []; if (m.has("arc")) t.push(`arc ${p.arc_length_m} m`); if (m.has("hif")) t.push(`HIF ${p.hif_rp_ohm} Ω`); return t.join(", "); }],
   ["Recording", true, [
     ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "%"],
     ["sampling_rate_hz", "Sampling rate", "Hz", "fs"], ["oversample", "Internal oversampling", "×"],
@@ -105,16 +115,20 @@ const PANEL = [
     ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
     ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
     ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
-  ["Instrument transformers and recorder", false, [
+  ["Current transformer", false, [
     ["ct_model", "CT model", "", [["ideal", "Ideal"], ["saturating", "Saturating core"]]], ["ct_vs_v", "CT saturation voltage", "V"],
-    ["ct_burden_ohm", "CT secondary burden", "Ω"], ["ct_s", "Saturation exponent S", ""], ["ct_remanence_pu", "Remanent flux", "pu"], null,
+    ["ct_burden_ohm", "CT secondary burden", "Ω"], ["ct_s", "Saturation exponent S", ""], ["ct_remanence_pu", "Remanent flux", "pu"]],
+    (p) => (p.ct_model === "ideal" ? "ideal" : `saturating, Vs ${p.ct_vs_v} V`)],
+  ["Voltage transformer", false, [
     ["vt_model", "VT model", "", [["ideal", "Ideal"], ["cvt", "Capacitor VT (CVT)"]]], ["cvt_ce_nf", "CVT C1 + C2", "nF"],
-    ["cvt_vint_kv", "CVT intermediate voltage", "kV"], ["cvt_burden_va", "CVT burden", "VA"],
+    ["cvt_vint_kv", "CVT intermediate voltage", "kV"], ["cvt_burden_va", "CVT burden", "VA"]],
+    (p) => (p.vt_model === "ideal" ? "ideal" : "CVT")],
+  ["Recorder", false, [
     ["aa_filter", "Anti-alias filter", "", [["none", "None"], ["butter2", "Butterworth 2nd order"], ["butter4", "Butterworth 4th order"]]],
     ["aa_fc_hz", "Cut-off (0 = auto)", "Hz"], ["rec_decimate", "Recorder rate = fs ÷", ""], null,
     ["adc_bits", "ADC resolution (0 = off)", "bit"], ["noise_snr_db", "Noise SNR (0 = off)", "dB"],
     ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
-    (p) => { const t = []; if (p.ct_model !== "ideal") t.push("CT sat"); if (p.vt_model !== "ideal") t.push("CVT"); if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
+    (p) => { const t = []; if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
 ];
 const FULL = new Set(["line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
@@ -141,10 +155,11 @@ function makeField(f) {
     el.innerHTML = `<label><input type="checkbox" value="local"> Local end</label><label><input type="checkbox" value="remote"> Remote end</label>`;
     el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
   } else if (opts === "channels") {
-    el = document.createElement("div"); el.className = "chips chan";
-    const groups = [["Bus", ["VA", "VB", "VC"]], ["Line side", ["VAl", "VBl", "VCl"]], ["L1", ["IA", "IB", "IC", "IN"]], ["L2", ["IAp", "IBp", "ICp", "INp"]],
-      ["Fault point", ["VFA", "VFB", "VFC", "IFA", "IFB", "IFC"]], ["Series cap.", ["VSCA", "VSCB", "VSCC", "IMOVA", "IMOVB", "IMOVC"]]];
-    el.innerHTML = groups.map(([g, ids]) => `<div class="cg"><span class="cgl">${g}</span>${ids.map((id) => `<label title="${(E.CHANNEL_INFO.find((c) => c[0] === id) || [])[1]}"><input type="checkbox" value="${id}"> ${id}</label>`).join("")}</div>`).join("");
+    el = document.createElement("div"); el.className = "chips chgrid";
+    const rows = [["Bus Voltage", ["VA", "VB", "VC", null]], ["Line Voltage", ["VAl", "VBl", "VCl", null]], ["Line L1 Current", ["IA", "IB", "IC", "IN"]], ["Line L2 Current", ["IAp", "IBp", "ICp", "INp"]],
+      ["Fault Voltage", ["VFA", "VFB", "VFC", null]], ["Fault Current", ["IFA", "IFB", "IFC", null]], ["Capacitor Voltage", ["VSCA", "VSCB", "VSCC", null]], ["MOV Current", ["IMOVA", "IMOVB", "IMOVC", null]]];
+    el.innerHTML = `<span></span><b>A</b><b>B</b><b>C</b><b>N</b>` + rows.map(([g, ids]) => `<span class="cgl">${g}</span>` + ids.map((id, k) => (id
+      ? `<label title="${id}: ${(E.CHANNEL_INFO.find((c) => c[0] === id) || [])[1]}"><input type="checkbox" value="${id}"> ${"ABCN"[k]}</label>` : "<i></i>")).join("")).join("");
     el.querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { syncChips(el); onChange(); }));
   } else if (Array.isArray(opts)) {
     el = document.createElement("select");
@@ -174,12 +189,13 @@ function buildPanel() {
   const root = $("params"); root.innerHTML = SIDE_HD + `<div class="msg-err side-err" id="paramErr"></div>`;
   PANEL.forEach(([title, open, fields], gi) => {
     const d = document.createElement("details");
-    d.className = "grp"; d.open = lastGrp === null ? open && title === "Base case" : lastGrp === title;
+    d.className = "grp"; d.dataset.title = title; d.open = !PANEL.some((x) => x[0] === lastGrp) ? title === "Base case" : lastGrp === title;
     d.addEventListener("toggle", () => { if (d.open) { try { localStorage.setItem("plas-last-group", title); } catch (e) { /* no storage */ } } });
     d.innerHTML = `<summary>${chev}<span class="t">${title}</span><span class="sumv" id="sum_${gi}"></span></summary><div class="body"><div class="grid"></div></div>`;
     const g = d.querySelector(".grid");
     for (const f of fields) {
       if (!f) { g.appendChild(document.createElement("div")); continue; }
+      if (f[0] === "#subx") { const h = document.createElement("div"); h.className = "subhd full"; h.id = f[2]; h.textContent = tc(f[1]); g.appendChild(h); continue; }
       if (f[0] === "#sub") { const h = document.createElement("div"); h.className = "subhd full"; h.textContent = f[1]; g.appendChild(h); continue; }
       if (f[0] === "#f2") {
         const h = document.createElement("div"); h.className = "subhd full";
@@ -253,6 +269,27 @@ function readPanel() {
   }
   if ($("f2on") && !$("f2on").checked) base.fault2_type = "none";
   return { base, errs };
+}
+
+// ------------------------------------------------------------------ dependent settings
+function faultModels(b) { const m = new Set([b.fault_model]); if (b.fault2_type !== "none") m.add(b.fault2_model); return m; }
+const DEPS = {
+  sc_comp_pct: (b) => b.sc_location !== "none", sc_mov: (b) => b.sc_location !== "none", sc_rated_ka: (b) => b.sc_location !== "none",
+  sc_mov_pu: (b) => b.sc_location !== "none" && b.sc_mov === "on",
+  ct_vs_v: (b) => b.ct_model === "saturating", ct_burden_ohm: (b) => b.ct_model === "saturating", ct_s: (b) => b.ct_model === "saturating", ct_remanence_pu: (b) => b.ct_model === "saturating",
+  cvt_ce_nf: (b) => b.vt_model === "cvt", cvt_vint_kv: (b) => b.vt_model === "cvt", cvt_burden_va: (b) => b.vt_model === "cvt",
+  aa_fc_hz: (b) => b.aa_filter !== "none", adc_v_fs_pu: (b) => b.adc_bits > 0, adc_i_fs_pu: (b) => b.adc_bits > 0, noise_seed: (b) => b.noise_snr_db > 0,
+};
+const ARC_KEYS = ["arc_length_m", "arc_gradient_v_m", "arc_tau_ms"], HIF_KEYS = ["hif_vp_kv", "hif_vn_kv", "hif_rp_ohm", "hif_rn_ohm", "hif_var_pct", "hif_seed"];
+function applyDeps(b) {
+  // grey out settings that have no effect with the current choices (their values are kept)
+  for (const [k, on] of Object.entries(DEPS)) { const el = $("p_" + k); if (!el) continue; const en = !!on(b); el.disabled = !en; el.closest(".f").classList.toggle("dim", !en); }
+  // arc / HIF settings: only for the models in use; the group is hidden when every fault is linear
+  const m = faultModels(b), arc = m.has("arc"), hif = m.has("hif");
+  ARC_KEYS.forEach((k) => { $("p_" + k).closest(".f").style.display = arc ? "" : "none"; });
+  HIF_KEYS.forEach((k) => { $("p_" + k).closest(".f").style.display = hif ? "" : "none"; });
+  $("arcHd").style.display = $("hifHd").style.display = arc && hif ? "" : "none";
+  $("p_arc_length_m").closest("details").style.display = arc || hif ? "" : "none";
 }
 
 // ------------------------------------------------------------------ tower geometry pop-up
@@ -503,6 +540,7 @@ function onChange() {
     else if (el.disabled) { el.disabled = false; if (el.dataset.user !== undefined) el.value = el.dataset.user; delete el.dataset.user; restored = true; }
   }
   if (restored) return onChange();
+  applyDeps(a.base);
   $("lineSrcSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "sequence") === !geo));
   $("lineInfo").innerHTML = BASEP ? waveText(BASEP).map(([k, v]) => `<span><i>${k}</i> ${v}</span>`).join("")
     : "";

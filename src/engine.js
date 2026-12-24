@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.2";
+const ENGINE_VERSION = "2.1.3";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -24,7 +24,7 @@ const DEFAULTS = {
   ends: "local,remote", in_channel: "INp", channels: "",
   vt_primary: 400000.0, vt_secondary: 110.0, ct_primary: 2000.0, ct_secondary: 1.0,
   comtrade_format: "ascii", comtrade_rev: 2013, comtrade_layout: "cff",
-  negative_mode_r: "clamp", station_name: "DCLINE_SIM",
+  negative_mode_r: "clamp", station_name: "PLAS",
   // v2: fault cases
   fault_circuit: "L1", fault_model: "linear", fault_persistence: "permanent", fault_deion_ms: 150.0,
   fault2_type: "none", fault2_circuit: "L2", fault2_location_km: 30.0, fault2_resistance: 0.0, fault2_delay_ms: 0.0, fault2_model: "linear", fault2_persistence: "permanent",

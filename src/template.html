@@ -32,13 +32,14 @@
 }
 :root[data-theme=light]{
   color-scheme:light;
-  --bg:#f3f2ef; --side-bg:#ecebe7; --panel:#ffffff; --panel2:#f7f6f3; --hover:#efeeea; --line:#d9d6d0; --line2:#e7e5e0;
-  --ink:#1d1c1a; --ink2:#3b3936; --muted:#6c6963; --faint:#a19d96;
+  /* warm paper tones, no pure white and no pure black, to be easy on the eyes */
+  --bg:#ebe7de; --side-bg:#e3ded3; --panel:#f4f1ea; --panel2:#eeeae1; --hover:#e4dfd4; --line:#d2cbbd; --line2:#ddd7ca;
+  --ink:#2e2b26; --ink2:#46423b; --muted:#6f695f; --faint:#9c9589;
   --accent:#a8640c; --accent-ink:#fff; --accent-soft:rgba(168,100,12,.09); --accent-line:rgba(168,100,12,.45);
-  --btn:#1d1c1a; --btn-ink:#fff; --btn-hover:#3b3936;
+  --btn:#3a3631; --btn-ink:#f4f1ea; --btn-hover:#4d4842;
   --warn:#975a0a; --warn-soft:#fbf1e1; --err:#c0392b; --ok:#2a7d55; --fault:#d63a2c;
-  --pa:#cf3b30; --pb:#b48a10; --pc:#2563b8; --pn:#1d1c1a; --pn2:#8a867f;
-  --grid:#efede9; --plotbg:#ffffff; --input:#ffffff; --log:#1b1c1e;
+  --pa:#c43d33; --pb:#a8820f; --pc:#2b61a8; --pn:#2e2b26; --pn2:#8a8378;
+  --grid:#e4dfd4; --plotbg:#f7f4ee; --input:#f8f6f1; --log:#26241f;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13px;line-height:1.4;-webkit-text-size-adjust:100%}
@@ -294,12 +295,23 @@ table.xy td{padding:2px 4px} table.xy td:first-child{font-family:var(--mono);fon
 @media (max-width:700px){.geo-cols{grid-template-columns:minmax(0,1fr)} dialog.dlg .hd .muted{display:none} dialog.dlg{max-height:94vh} dialog.dlg .ft .hint2{display:none}}
 
 /* ---------- dialog / toast */
-dialog#help{max-width:820px;width:calc(100vw - 24px);max-height:86vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog#help{max-width:1000px;width:calc(100vw - 24px);max-height:86vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog#help::backdrop{background:rgba(0,0,0,.5)}
 dialog#help .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--panel)}
 dialog#help .hd h3{margin:0;font-size:14px;font-weight:600}
-dialog#help .bd{padding:4px 20px 20px;overflow:auto;max-height:calc(86vh - 58px);line-height:1.65;font-size:13px;color:var(--ink2)}
-dialog#help h4{margin:18px 0 4px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.help-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);max-height:calc(86vh - 58px)}
+.toc{overflow:auto;border-right:1px solid var(--line2);padding:10px 0;font-size:12.5px;background:var(--panel2)}
+.toc a{display:block;color:var(--ink2);text-decoration:none;padding:3px 14px;border-left:2px solid transparent}
+.toc a.l1{font-weight:600;color:var(--ink);margin-top:6px}
+.toc a.l2{padding-left:26px;font-size:12px;color:var(--muted)}
+.toc a:hover{background:var(--hover)} .toc a.on{border-left-color:var(--accent);color:var(--ink)}
+dialog#help .bd{padding:4px 22px 28px;overflow:auto;line-height:1.65;font-size:13px;color:var(--ink2)}
+dialog#help h4{margin:22px 0 4px;font-size:15px;font-weight:650;color:var(--ink);padding-bottom:4px;border-bottom:1px solid var(--line2)}
+dialog#help h5{margin:14px 0 2px;font-size:13px;font-weight:650;color:var(--ink)}
+dialog#help p{margin:4px 0 8px}
+.chlog h6.v{margin:16px 0 2px;font-size:13px;font-weight:650;color:var(--ink)} .chlog .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.chlog ul{margin:2px 0 6px}
+@media (max-width:760px){.help-wrap{grid-template-columns:1fr;max-height:none;display:block;overflow:auto;max-height:calc(90vh - 58px)} .toc{border-right:0;border-bottom:1px solid var(--line2);max-height:none} dialog#help .bd{overflow:visible}}
 dialog#help ol,dialog#help ul{padding-left:20px;margin:4px 0}
 .stale{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-left:2px solid var(--warn);background:var(--warn-soft);font-size:12px;color:var(--ink2)}
 .stale button{min-height:26px;padding:3px 10px}
@@ -314,9 +326,12 @@ canvas.lat{display:block;width:100%;height:620px;border:1px solid var(--line2);b
 .loc .s{font-size:11.5px;color:var(--muted);line-height:1.55}
 .loc .ok{color:var(--ok)} .loc .bad{color:var(--warn)}
 table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
-.chips.chan{flex-direction:column;align-items:stretch;gap:5px}
-.chips.chan .cg{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.chips.chan .cgl{width:64px;font-size:11px;color:var(--faint)}
+.chips.chgrid{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,38px);gap:4px;align-items:center}
+.chips.chgrid>b{font-size:11px;font-weight:600;color:var(--muted);text-align:center}
+.chips.chgrid .cgl{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips.chgrid label{justify-content:center;padding:3px 0}
+.f.dim>span{color:var(--faint)} .f.dim .in{opacity:.55}
+#arcHd{border-top:0;margin-top:0;padding-top:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px 8px 14px;display:none;align-items:center;gap:12px;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:12.5px}
 
 /* ---------- responsive */
@@ -531,54 +546,10 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 
 <dialog id="help">
   <div class="hd"><h3>Help</h3><button class="ib" id="helpClose" style="margin-left:auto" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="bd help">
-    <h4>What it does</h4>
-    Simulates faults on circuit L1 of a double-circuit (parallel) line with a travelling-wave line model, and exports COMTRADE records at up to 2 MHz, for one case or a sweep of many cases. Everything runs on your device. Nothing is uploaded.
-    <h4>Install and use offline</h4>
-    <ul>
-      <li><b>Windows, macOS, Linux (Edge or Chrome):</b> open <a href="https://saungram.github.io/PLAnalysis/" target="_blank" rel="noopener">saungram.github.io/PLAnalysis</a> and press <b>Install</b> in the header, or the install icon at the right of the address bar. It then opens in its own window from the Start menu or dock.</li>
-      <li><b>Android (Chrome):</b> press <b>Install</b>, or menu ⋮ → <i>Add to Home screen</i> / <i>Install app</i>.</li>
-      <li><b>iPhone and iPad (Safari):</b> Share → <i>Add to Home Screen</i>.</li>
-      <li>Once “Offline ready” shows in the header, the app works with no internet connection. When a new version is published, it downloads quietly the next time you are online and offers a reload.</li>
-      <li>You can also save <code>index.html</code> and open it from disk. That copy works offline too, but it can't be installed.</li>
-    </ul>
-    <h4>Quick start</h4>
-    <ol>
-      <li>Set the system, sources, line and recording in <b>Parameters</b> (the left panel, or the first tab on a phone). On a computer the panel stays hidden behind the narrow <b>Parameters</b> strip on the left: rest the mouse on the strip for about 1.5 s, or click it, to open the panel. It closes when the mouse leaves it, when you click elsewhere, or with Esc. The pin button at the top of the panel keeps it open beside the content; the app remembers this. <b>Base case</b> holds the fault and the scenario.</li>
-      <li><b>Network</b> shows the single-line diagram and the prefault and fault phasors at the local end, the remote end, or both.</li>
-      <li>In <b>Sweep &amp; export</b>, tick the conditions to sweep. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>.</li>
-      <li>In <b>Waveforms</b>, pick a case and press <b>Simulate</b>. Show either end or both side by side. Drag to zoom. <i>TW, 1 ms</i> shows the travelling waves.</li>
-      <li><b>TW &amp; phasor analysis</b> uses the case simulated in Waveforms. It extracts the travelling waves at both ends, draws the Bewley lattice with the waves on its time axis, and gives double- and single-ended fault locations. Below it, a sliding DFT shows the phasors over time.</li>
-      <li>Choose an output folder or tick <b>Download as ZIP</b>, then press <b>Run and export</b>. Phones and Firefox always download a ZIP.</li>
-    </ol>
-    <h4>COMTRADE output</h4>
-    <ul>
-      <li>Default: IEEE C37.111-2013 (latest), ASCII, as one <b>.cff</b> file per recorded end, holding the CFG, INF, HDR (case parameters) and DAT sections. Both ends are recorded by default. The .cfg + .dat pair, binary 16/32-bit, Float32 and the 1999 revision are also available under Recording.</li>
-      <li>Channels: VA, VB, VC at the bus; IA, IB, IC of the faulted circuit, flowing into the line; and a 7th residual channel, either <b>INp</b> (parallel line) or <b>IN</b> (faulted line). All values are primary, with the VT and CT ratios in the configuration.</li>
-      <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With the .cfg + .dat layout, the app writes upper-case <code>.CFG/.DAT</code>, or downloads a ZIP if that is blocked too. The .cff layout is not affected.</li>
-      <li>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool (<code>python plas_cli.py --config settings.json</code>).</li>
-    </ul>
-    <h4>Line from tower geometry</h4>
-    <p>In the <b>Line</b> group, <b>Direct Entry</b> uses the sequence values you type. <b>Tower Geometry</b> opens a pop-up for the tower: x (horizontal) and y (height at the tower) of A1, B1, C1, A2, B2, C2, none, one or two earth wires, sub-conductors per bundle for phases and earth wires, conductor data, sag and earth resistivity, and a <b>Transposed</b> switch. The pop-up shows the calculated Z1, Z0, Z0M, B1, B0, B0M, characteristic impedance and wave speed as you type. <b>Use Tower Geometry</b> fills the sequence fields, which then stay locked; <b>Direct Entry</b> brings your own values back. The average height is the tower height minus 2/3 of the sag. For a transposed line the app uses the derived sequence data. For an untransposed line it builds a full six-mode model, so the phases are unbalanced. Leakage then follows G1/B1. The Line group always shows the positive- and zero-sequence characteristic impedance Zc and wave speed v at system frequency.</p>
-    <h4>Presets, links and reports</h4>
-    <p>The <b>Presets</b> list under the parameters has example cases and your own saved presets (kept in this browser). <b>Share link</b> copies a link that opens the app with the same settings. <b>PNG report</b> and <b>PDF</b> on the Waveforms tab save the case summary, the diagram, the waveforms and the TW lattice. The <b>Monte Carlo</b> sweep mode draws a set number of random cases: numeric lists are read as ranges.</p>
-    <h4>Instrument transformers</h4>
-    <p>The <b>Instrument transformers and recorder</b> group turns the simulated primary quantities into what a recorder would see: a CT with a saturating core, a capacitor VT, an anti-alias filter, a lower recorder rate, ADC quantisation and noise. Values stay in primary units. Everything downstream (plots, COMTRADE files, TW location, phasors) uses the measured signals. A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
-    <h4>Recorded COMTRADE files</h4>
-    <p>On the Waveforms tab, <b>Open COMTRADE…</b> reads 1991, 1999 and 2013 files in ASCII, binary, binary32 or float32, as one .cff file or a .cfg with its .dat (choose both). Values are converted to primary volts and amps. Each record is assigned to the local or remote end and drawn dashed over the simulation, with its trigger lined up on the simulated fault instant; <b>Shift</b> moves it in time. <b>View recorded only</b> shows the records on their own, aligned on their time stamps, and the TW and phasor analysis then works on them. The lattice is drawn at the double-ended estimate, and the line length and wave speed come from the panel.</p>
-    <h4>Definitions</h4>
-    <ul>
-      <li><b>Switching angle</b>: the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>
-      <li><b>Fault resistance</b>: for ground faults, from the fault star point to earth. For phase faults, the phase-to-phase loop resistance.</li>
-      <li><b>Source impedance</b>: |Zs1| = kV²/MVA at the angle set by X/R (Z1), and |Zs0| = |Zs1| × Z0/Z1 at the angle set by X/R (Z0). Settings saved before v2.1.1 use the Z1 X/R for both.</li>
-      <li><b>Scenarios</b>: parallel line in service; out of service and earthed at both ends; or out of service and isolated.</li>
-      <li><b>Line data</b>: B and G are per-km susceptance and conductance in µS/km. B0M and G0M couple the two circuits in zero sequence.</li>
-    </ul>
-    <h4>Model</h4>
-    A 6-conductor constant-parameter Bergeron line with EMTP lumped losses, decoupled exactly into common-ground, inter-circuit and aerial modes, and split at the fault. Each source is an EMF behind a coupled R-L impedance. Trapezoidal integration with a step of 1/fs, starting from an exact phasor steady state. The results match the validated Python tool. With the constant-parameter model, high-frequency ringing decays more slowly than on a real line; the frequency-dependent model (with tower geometry) fixes that. Optional breakers, nonlinear faults, series capacitors and instrument transformers are described in their own sections above.
-    <h4>Source</h4>
-    <a href="https://github.com/saungram/PLAnalysis" target="_blank" rel="noopener">github.com/saungram/PLAnalysis</a>, with the changelog and the Python command-line tool.<br>App ID: <code>io.github.saungram.plas</code> (the installed app's identity, fixed for every version so updates replace the same app).
-  </div>
+  <div class="help-wrap"><nav class="toc" id="helpToc" aria-label="Contents"></nav>
+  <div class="bd help" id="helpBody">
+<!--HELP-->
+  </div></div>
 </dialog>
 
 <script id="engine">

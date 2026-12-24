@@ -1,0 +1,139 @@
+<h4 id="h1">1 Getting started</h4>
+<h5 id="h1-1">1.1 What the app does</h5>
+<p>Parallel Line Analysis Studio simulates faults on a double-circuit (parallel) transmission line with an electromagnetic-transient (travelling-wave) line model. It exports the voltages and currents seen at the line ends as COMTRADE records at up to 2 MHz, for one case or a sweep of thousands of cases. It also shows the prefault and fault phasors and locates the fault from its travelling waves, both for simulated cases and for COMTRADE records you open. Everything runs on your device. Nothing is uploaded.</p>
+<h5 id="h1-2">1.2 Install and work offline</h5>
+<ul>
+  <li><b>Windows, macOS, Linux (Edge or Chrome):</b> open <a href="https://saungram.github.io/PLAnalysis/" target="_blank" rel="noopener">saungram.github.io/PLAnalysis</a> and press <b>Install</b> in the header, or the install icon at the right of the address bar. The app then opens in its own window from the Start menu or dock.</li>
+  <li><b>Android (Chrome):</b> press <b>Install</b>, or menu ⋮ → <i>Add to Home screen</i> / <i>Install app</i>.</li>
+  <li><b>iPhone and iPad (Safari):</b> Share → <i>Add to Home Screen</i>.</li>
+  <li>Once <b>Offline ready</b> shows in the header, the app works with no internet connection. A new version downloads quietly the next time you are online and offers a reload.</li>
+  <li>You can also save <code>index.html</code> and open it from disk. That copy works offline but can't be installed.</li>
+</ul>
+<h5 id="h1-3">1.3 Screen layout</h5>
+<ul>
+  <li><b>Header:</b> version, install button, this help (?) and the theme switch (sun in dark mode, moon in light mode). The light theme uses warm paper tones that are easier on the eyes.</li>
+  <li><b>Parameter panel</b> (left on a computer, first tab on a phone). On a computer it stays hidden behind the narrow <b>Parameters</b> strip: rest the mouse on the strip for about 1.5 s, or click it, to open the panel. It closes when the mouse leaves it, when you click elsewhere, or with Esc. The <b>pin</b> keeps it open beside the content. The strip turns red when a parameter has an error. The panel opens with only the section you used last expanded.</li>
+  <li><b>Tabs:</b> Network, Sweep &amp; export, Waveforms, and TW &amp; phasor analysis.</li>
+</ul>
+<h5 id="h1-4">1.4 Quick start</h5>
+<ol>
+  <li>Set the system, sources, line and fault in the parameter panel. <b>Base Case</b> holds the operation scenario and the faults.</li>
+  <li><b>Network</b> shows the single-line diagram and the prefault and fault phasors.</li>
+  <li><b>Waveforms</b>: press <b>Simulate</b> to see the transient.</li>
+  <li><b>TW &amp; phasor analysis</b>: travelling-wave fault location on that case, with the Bewley lattice.</li>
+  <li><b>Sweep &amp; export</b>: tick the conditions to sweep, pick a folder or ZIP, and press <b>Run and export</b>.</li>
+</ol>
+
+<h4 id="h2">2 Parameters</h4>
+<h5 id="h2-1">2.1 System</h5>
+<p>Nominal phase-to-phase voltage (kV), frequency (Hz) and phase sequence (ABC or ACB).</p>
+<h5 id="h2-2">2.2 Local and remote sources</h5>
+<p>Each source is an EMF behind a coupled R-L impedance. <b>Voltage</b> (pu) and <b>Angle</b> set the EMF; the angle difference sets the prefault power flow. <b>Short-Circuit Power</b> (MVA) gives |Zs1| = kV²/MVA. <b>X/R (Z1)</b> sets the angle of Zs1. <b>Z0/Z1</b> is the magnitude ratio |Zs0|/|Zs1| and <b>X/R (Z0)</b> sets the angle of Zs0. Settings saved before v2.1.1 have no Z0 X/R and use the Z1 X/R for both.</p>
+<h5 id="h2-3">2.3 Line</h5>
+<ul>
+  <li><b>Length</b> in km, and <b>Line Data</b>: <b>Direct Entry</b> uses the sequence values typed below; <b>Tower Geometry</b> opens the pop-up described in 2.4.</li>
+  <li><b>Line Model</b>: constant parameter (Bergeron) or frequency dependent. The frequency-dependent model needs tower geometry, so the choice is greyed out with Direct Entry.</li>
+  <li>Sequence data per km: R1/X1, R0/X0 and the zero-sequence mutual R0M/X0M (Ω/km); G and B side by side for positive, zero and inter-circuit zero sequence (µS/km). B0M and G0M couple the two circuits.</li>
+  <li>Below the fields the app shows the characteristic impedance <b>Zc1</b>, <b>Zc0</b> and the wave speeds <b>v1</b>, <b>v0</b> at system frequency, from Zc = √(z/y) and v = ω / Im√(zy).</li>
+</ul>
+<h5 id="h2-4">2.4 Tower geometry pop-up</h5>
+<ul>
+  <li><b>Transposed</b> switch: on, the app uses the derived sequence data of an ideally transposed line; off, it builds a full six-mode untransposed model, so the phases are unbalanced (the sequence values shown are then averages).</li>
+  <li><b>Phase conductor positions</b>: x (horizontal) and height y at the tower for A1, B1, C1 (circuit L1) and A2, B2, C2 (L2). The average height used is the tower height minus 2/3 of the sag.</li>
+  <li><b>Phase conductor</b>: sub-conductors per bundle, bundle spacing, diameter, AC resistance, GMR/radius ratio and sag.</li>
+  <li><b>Earth wires</b>: None, Single or Double, each with its position, and their own bundling, diameter, resistance, GMR/radius and sag. Earth wires are eliminated (Kron reduction), as they are earthed at every tower.</li>
+  <li><b>Earth resistivity</b> (Ω·m), used for the earth return (Carson, by the Deri complex-depth formula).</li>
+  <li>The calculated Z1, Z0, Z0M, B1, B0, B0M, Zc and v update as you type. <b>Use Tower Geometry</b> fills the sequence fields of the Line group, which then stay locked. <b>Cancel</b> restores what was there, and <b>Direct Entry</b> brings your own values back.</li>
+</ul>
+<h5 id="h2-5">2.5 Base case and faults</h5>
+<ul>
+  <li><b>Operation Scenario</b>: parallel circuit in service; out of service and earthed at both ends; or out of service and isolated.</li>
+  <li><b>Angle Reference</b>: the phase whose voltage defines the switching angle (see 7.4).</li>
+  <li><b>Fault 1</b>: type (AG … ABCG), fault resistance, fault location (km from the local end, with the % shown below), switching angle, faulted circuit (L1, the recorded circuit, or L2), fault model (linear Rf, arcing or high-impedance) and persistence (permanent, or transient: clears once both ends have opened plus the de-ionisation time).</li>
+  <li><b>Fault 2</b>: off by default, and its fields are hidden until you switch it on. It has the same settings as Fault 1, with a delay after Fault 1 instead of a switching angle. Use it for cross-country faults (other circuit) or evolving faults (same circuit, later).</li>
+</ul>
+<h5 id="h2-6">2.6 Breakers and auto-reclose</h5>
+<p>Trip at both ends, one end or none; three-pole, or single-pole for single-phase-to-earth faults; trip times after the fault per end. Poles open at the next current zero. One-shot auto-reclose after the dead time; if the fault is still there, the breaker re-trips three-pole after the re-trip time and locks out.</p>
+<h5 id="h2-7">2.7 Series compensation</h5>
+<p>Capacitors at both ends, one end or none, sized as a percentage of the line X1, with optional MOV protection (rated current and protective level in pu of the rated capacitor voltage). With <b>None</b> the other settings are greyed out; with the MOV off, its protective level is greyed out.</p>
+<h5 id="h2-8">2.8 Arc and high-impedance fault</h5>
+<p>This section appears only when Fault 1 or Fault 2 uses the arcing or high-impedance model, and shows only the settings of the models in use (separated by a line when both are used). <b>Arcing fault</b>: arc length, voltage gradient and time constant of a dynamic arc in series with Rf. <b>High-impedance fault</b> (Emanuel model): two diode branches with thresholds and resistances, with a random variation of R and its seed.</p>
+<h5 id="h2-9">2.9 Recording</h5>
+<ul>
+  <li>Duration, prefault share of the record, sampling rate (up to 2 MHz; 10 MHz is accepted) and internal oversampling.</li>
+  <li><b>Record At</b>: local end, remote end or both.</li>
+  <li><b>Channels To Record</b>: a grid with columns A, B, C, N for bus voltage, line voltage (line side of the breaker), line L1 current, line L2 current, fault voltage and current, capacitor voltage and MOV current. Hover a box for the channel name used in the files.</li>
+  <li>COMTRADE data format, standard revision and file layout (see 4.3), VT and CT ratios, and the station name (default PLAS).</li>
+</ul>
+<h5 id="h2-10">2.10 Current transformer</h5>
+<p>Ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
+<h5 id="h2-11">2.11 Voltage transformer</h5>
+<p>Ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
+<h5 id="h2-12">2.12 Recorder</h5>
+<p>Anti-alias filter (Butterworth 2nd or 4th order) and its cut-off (0 = automatic), recorder rate as a fraction of the simulation rate, ADC resolution with full-scale voltage and current, and noise by signal-to-noise ratio with its seed. Settings that have no effect with the current choices are greyed out. Values stay in primary units, and everything downstream (plots, files, TW location, phasors) uses the measured signals.</p>
+<h5 id="h2-13">2.13 Presets, files and links</h5>
+<p><b>Presets</b> under the parameters hold example cases and your own saved presets (kept in this browser). <b>Load</b> and <b>Save</b> read and write <code>settings.json</code>. <b>Share link</b> copies a link that opens the app with the same settings. <b>Reset defaults</b> restores the defaults.</p>
+
+<h4 id="h3">3 Network view</h4>
+<h5 id="h3-1">3.1 Single-line diagram</h5>
+<p>Sources with their Z1 and Z0, both circuits, breakers, series capacitors, the faults, the recorders and the line data, updated as you edit.</p>
+<h5 id="h3-2">3.2 Steady-state phasors</h5>
+<p>Prefault and fault phasors of voltage and current at the local end, the remote end, or both, in short polar form such as 2.34 kA ∠−45.0°.</p>
+
+<h4 id="h4">4 Sweeps and export</h4>
+<h5 id="h4-1">4.1 Sweep conditions</h5>
+<p>Tick the conditions to vary: fault type, switching angle, operation scenario, fault resistance, source strength and fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>. <b>More parameters (JSON)</b> takes any other parameter, for example <code>{"local_xr":[5,10,20]}</code>.</p>
+<h5 id="h4-2">4.2 Sweep modes</h5>
+<p><b>Every combination</b>, <b>One at a time</b> around the base case, or <b>Monte Carlo</b>: a set number of random cases with a seed, where numeric lists are read as ranges.</p>
+<h5 id="h4-3">4.3 COMTRADE files</h5>
+<ul>
+  <li>Default: IEEE C37.111-2013, ASCII, one <b>.cff</b> file per recorded end holding the CFG, INF, HDR (case parameters) and DAT sections. Also .cfg + .dat, binary 16/32-bit, Float32 and the 1999 revision.</li>
+  <li>Values are primary, with the VT and CT ratios in the configuration.</li>
+  <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With .cfg + .dat the app writes upper-case <code>.CFG/.DAT</code>, or a ZIP if that is blocked too. The .cff layout is not affected.</li>
+</ul>
+<h5 id="h4-4">4.4 Index and settings</h5>
+<p>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool. Phones and Firefox always download a ZIP.</p>
+
+<h4 id="h5">5 Waveforms</h4>
+<h5 id="h5-1">5.1 Simulating a case</h5>
+<p>Pick a case and press <b>Simulate</b>. Show either end or both side by side. Drag (or swipe on a phone) to zoom, use the zoom buttons (<i>Fault ±10 ms</i>, <i>TW, 1 ms</i>), and <b>Full</b> to reset. Numbered markers and a list show the events (faults, trips, pole openings, recloses).</p>
+<h5 id="h5-2">5.2 Recorded COMTRADE files</h5>
+<p><b>Open COMTRADE…</b> reads 1991, 1999 and 2013 files in ASCII, binary, binary32 or float32, as one .cff or a .cfg with its .dat (choose both). Values are converted to primary units. Each record is assigned to the local or remote end and drawn dashed over the simulation, with its trigger lined up on the simulated fault instant; <b>Shift</b> moves it in time. <b>View recorded only</b> shows the records on their own, and the analysis tab then works on them.</p>
+<h5 id="h5-3">5.3 Reports</h5>
+<p><b>PNG report</b> and <b>PDF</b> save the case summary, the diagram, the waveforms and the TW lattice.</p>
+
+<h4 id="h6">6 TW and phasor analysis</h4>
+<h5 id="h6-1">6.1 Travelling-wave extraction</h5>
+<p>The signal (current or voltage) is turned into Clarke modal components (aerial α or β, or ground). The power-frequency part is removed with the incremental quantity, and the wavefronts are sharpened with a differentiator-smoother or a db4 wavelet detail. Arrivals are peaks above a threshold set by the detection sensitivity, within the time window.</p>
+<h5 id="h6-2">6.2 Double-ended location</h5>
+<p>d = (L + v·(tL − tR)) / 2 from the first arrival at each end, with the aerial-mode wave speed v (editable).</p>
+<h5 id="h6-3">6.3 Single-ended location</h5>
+<p>From the first and a later arrival at one end. The later wave is either the reflection from the fault (d = v·Δt/2) or the reflection from the far bus that came back through the fault (d = L − v·Δt/2). Both readings are listed; the setting picks one (closest to double-ended, near half or far half).</p>
+<h5 id="h6-4">6.4 Bewley lattice</h5>
+<p>The lattice shows the waves leaving the fault and their reflections at the buses and the fault, with the extracted travelling waves drawn along its time axis at each end and the theoretical arrival times marked. For recorded data the lattice is drawn at the double-ended estimate.</p>
+<h5 id="h6-5">6.5 Phasors over time</h5>
+<p>A sliding full- or half-cycle DFT shows the magnitude and angle of each phase through the event.</p>
+
+<h4 id="h7">7 Models and definitions</h4>
+<h5 id="h7-1">7.1 Line model</h5>
+<p>A 6-conductor constant-parameter Bergeron line with EMTP lumped losses, decoupled into common-ground, inter-circuit and aerial modes and split at each fault; shunt conductance is lumped at the section ends. Trapezoidal integration with a step of 1/fs (or finer with oversampling), starting from an exact phasor steady state.</p>
+<h5 id="h7-2">7.2 Frequency-dependent line</h5>
+<p>Each mode's characteristic impedance and propagation function are fitted with real poles from 0.5 Hz to beyond the Nyquist frequency, from the tower-geometry line constants at every frequency, and solved by recursive convolution (J. Marti type, constant transformation). High-frequency ringing then dies out within a few milliseconds, and wavefronts are attenuated and dispersed with distance.</p>
+<h5 id="h7-3">7.3 Sources and network</h5>
+<p>Sources are EMFs behind coupled R-L impedances (see 2.2). After the first breaker pole moves, a small source damping and 10 nF of bus stray capacitance are added, so that an isolated bus sees a realistic recovery voltage.</p>
+<h5 id="h7-4">7.4 Faults and switching angle</h5>
+<ul>
+  <li><b>Switching angle</b>: the prefault voltage of the reference phase, Vpk·sin(ωt+θ), has θ equal to the set angle at the fault instant. 0° is a positive-going zero crossing and 90° the positive peak. The reference is the first faulted phase at the fault point, or phase A at the local bus.</li>
+  <li><b>Fault resistance</b>: for ground faults, from the fault star point to earth; for phase faults, the phase-to-phase loop resistance.</li>
+</ul>
+<h5 id="h7-5">7.5 Limitations</h5>
+<p>With the constant-parameter model, high-frequency ringing decays more slowly than on a real line; use the frequency-dependent model for realistic wave shapes. If R0M is larger than R0, the inter-circuit modal resistance would be negative and is set to zero.</p>
+
+<h4 id="h8">8 Python tools</h4>
+<p><code>python/plas_cli.py</code> runs the same engine as the app from the command line (<code>pip install mini-racer</code>), with sweeps, Monte Carlo and parallel jobs, and writes the same files byte for byte. For example <code>python plas_cli.py --config settings.json --jobs 4</code>. <code>python/validate.py</code> checks the engine against an independent Python implementation.</p>
+
+<h4 id="h9">9 Changelog</h4>
+<div class="chlog"><!--CHANGELOG--></div>
+
+<h4 id="h10">10 About</h4>
+<p>Source, README and changelog: <a href="https://github.com/saungram/PLAnalysis" target="_blank" rel="noopener">github.com/saungram/PLAnalysis</a>.<br>App ID: <code>io.github.saungram.plas</code> (the installed app's identity, fixed for every version so updates replace the same app).</p>

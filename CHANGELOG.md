@@ -3,6 +3,32 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.3] - 2026-12-25
+
+Third round of tester feedback (Feature Tracker, columns D and E).
+
+### Added
+- **Help** rewritten as a manual with 10 numbered chapters and sub-chapters (getting started, every
+  parameter group, network view, sweeps and export, waveforms, TW and phasor analysis, models and
+  definitions, Python tools, changelog, about) and a contents list beside the text that follows your place.
+- The full **changelog for every version** is now inside Help (chapter 9), built from this file.
+
+### Changed
+- **Light theme** uses warm paper tones with softer contrast (no pure white or pure black) to be easier on
+  the eyes. The dark theme is unchanged.
+- **Series compensation**: with Capacitors at None, the other settings are greyed out; with the MOV off,
+  its protective level is greyed out.
+- **Arc and high-impedance fault** section is hidden while Fault 1 and Fault 2 are both linear, shows only
+  the settings of the model(s) in use, and separates Arc and HIF with a line when both are used.
+- **Channels to record** is a grid with A, B, C and N columns and plain row names (Bus Voltage, Line
+  Voltage, Line L1 Current, Line L2 Current, Fault Voltage, Fault Current, Capacitor Voltage, MOV Current).
+  The channel names in the files are unchanged.
+- **Instrument transformers and recorder** is split into three groups: **Current Transformer**, **Voltage
+  Transformer** and **Recorder**. Settings that have no effect with the current choices are greyed out
+  (saturating-CT data with an ideal CT, CVT data with an ideal VT, the filter cut-off with no filter, ADC full
+  scale with the ADC off, the noise seed with no noise).
+- Default station name is now **PLAS**.
+
 ## [2.1.2] - 2026-12-25
 
 Second round of tester feedback (Feature Tracker, column E).
