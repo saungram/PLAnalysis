@@ -3,6 +3,19 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.7] - 2026-12-25
+
+### Changed
+- **Capitalisation**: every word is capitalised in headings, tabs, buttons, group and section titles, table
+  headers and row groups, drop-down choices and diagram labels (for example "Steady-State Phasors", "Both
+  Ends", "Parallel Circuit In Service"). Sentences, hints and notes are left as normal text. Units and symbols
+  keep their case (kV, ms, fs, pu).
+- **Network**: the zero-sequence coupling Z0M and B0M now sit in the line data line under the diagram, next to
+  Z1, Z0, B1 and B0. The coupling symbol between the circuits is labelled "Mutual Coupling".
+- **Steady-state phasor table**: the residual rows are always **IN** (neutral current of the protected line)
+  and **INp** (neutral current of the parallel line), in that order, with no L1/L2 notes, whatever end or line
+  is selected. Diagram titles are shorter (Prefault Bus V, Prefault Line V, Prefault Line I, ...).
+
 ## [2.1.6] - 2026-12-25
 
 ### Changed

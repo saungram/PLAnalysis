@@ -139,8 +139,27 @@ const SIDE_HD = `<div class="side-hd"><span class="t">Parameters</span>`
   + `<button class="ib" id="sideClose" title="Hide panel" aria-label="Hide panel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>`;
 
 // Capitalise each word of a label; symbols, units and words with digits or capitals stay as written
-const TC_KEEP = new Set(["fs", "x", "y", "pu"]);
-const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)/g, (m, a, w) => (TC_KEEP.has(w) ? m : a + w[0].toUpperCase() + w.slice(1)));
+// Title case for labels, headings, buttons and table headers (not sentences): each word capitalised,
+// except units and symbols (kV, ms, µs, fs, pu, db4 ...)
+const TC_KEEP = new Set(["fs", "x", "y", "pu", "ph", "km", "ms", "mm", "kv", "kva", "mva", "mvar", "hz", "khz", "mhz", "ohm", "s", "m", "nf", "va", "bit", "dt", "vs"]);
+const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)(?![A-Z0-9])/g, (m, a, w) => (TC_KEEP.has(w) ? m : a + w[0].toUpperCase() + w.slice(1)));
+const TC_SEL = "button, h1, h2, h3, th, option, summary .t, .ph .t, .ph-end .lab, .k, .subhd, tr.grp td, td.lbl, .seg button, label.on, .chips label, svg text.ttl, svg text.lbl, .legend span, .tabs button, .lab, h1 span, td.lbl label, label.f > span, label.f, summary.small";
+const isSentence = (t) => /[.!?]\s|[.!?]$|[:;]/.test(t.trim()) || t.trim().length > 60;
+function capsIn(root) {
+  if (!root || root.nodeType !== 1) return;
+  const els = root.matches && root.matches(TC_SEL) ? [root] : [];
+  els.push(...root.querySelectorAll(TC_SEL));
+  for (const el of els) {
+    if (el.closest("#helpBody, #log, .lineinfo, textarea, .sum, .mono") || el.id === "locPct") continue;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !/[a-z]/.test(n.data) || isSentence(n.data)) continue;
+      const v = tc(n.data); if (v !== n.data) n.data = v;
+    }
+  }
+}
+new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((n) => capsIn(n.nodeType === 3 ? n.parentElement : n)); }).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener("DOMContentLoaded", () => capsIn(document.body));
+setTimeout(() => capsIn(document.body), 0);
 function makeField(f) {
   const [key, label, unit, opts] = f;
   const lab = document.createElement("label");
@@ -650,18 +669,18 @@ function renderNetwork() {
   // L1 (faulted)
   s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 17, L1y, true) + cb(xb2 - 17, L1y, true) + ct(xa - 4, L1y) + ct(xz + 4, L1y);
   const l1x = xf > 500 ? xa + 40 : xz - 40;
-  s += `<text class="val" x="${l1x}" y="${L1y - 8}" text-anchor="${xf > 500 ? "start" : "end"}">L1 ${p.fault_circuit === "L2" ? "recorded" : "faulted"} circuit   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar</text>`;
+  s += `<text class="val" x="${l1x}" y="${L1y - 8}" text-anchor="${xf > 500 ? "start" : "end"}">L1 ${p.fault_circuit === "L2" ? "Recorded" : "Faulted"} Circuit   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar</text>`;
   // L2 (parallel)
   const l2cls = inSvc ? "w" : scen === "parallel_out_open" ? "w dim dash" : "w dim";
   s += `<line class="w" x1="${xb1}" y1="${L2y}" x2="${xb1 + 11}" y2="${L2y}"/><line class="w" x1="${xb2 - 11}" y1="${L2y}" x2="${xb2}" y2="${L2y}"/>`;
   s += `<line class="${l2cls}" x1="${xb1 + 23}" y1="${L2y}" x2="${xb2 - 23}" y2="${L2y}"/>` + cb(xb1 + 17, L2y, inSvc) + cb(xb2 - 17, L2y, inSvc) + ct(xa - 4, L2y) + ct(xz + 4, L2y);
   if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
-  s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 parallel circuit, ${{ parallel_in_service: "in service", parallel_out_grounded: "out of service, earthed at both ends", parallel_out_open: "out of service, isolated" }[scen]}</text>`;
+  s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 Parallel Circuit, ${{ parallel_in_service: "In Service", parallel_out_grounded: "Out of Service, Earthed at Both Ends", parallel_out_open: "Out of Service, Isolated" }[scen]}</text>`;
   // mutual coupling
   const scR = p.sc_location === "remote" || p.sc_location === "both", scL = p.sc_location === "local" || p.sc_location === "both";
   const xm = xf < 500 ? (scR ? 600 : 690) : (scL ? 380 : 290), ym = (L1y + L2y) / 2;
   s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 12} ${ym} ${xm - 12} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 7} ${L1y + 8} C ${xm + 19} ${ym} ${xm + 19} ${ym} ${xm + 7} ${L2y - 8}"/>`;
-  s += `<text class="coupt" x="${xm + 24}" y="${ym - 3}">Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km, "Ω/km")}</text><text class="coupt" x="${xm + 24}" y="${ym + 12}">B0M ${p.b0m_us_km} µS/km</text>`;
+  s += `<text class="coupt" x="${xm - 10}" y="${ym + 4}" text-anchor="end">Mutual Coupling</text>`;
   // faults (bolt down from L1, up from L2)
   const bolt = (x, y, dir, grounded) => {
     let o = `<g transform="translate(${x} ${y}) scale(1 ${dir})"><path class="bolt" d="M3 2 l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/>`;
@@ -708,7 +727,7 @@ function renderNetwork() {
     s += `<text class="lbl" x="${x}" y="31" text-anchor="middle" style="font-size:10px">${String(p.channels || "").trim() ? E.selectedChannels(p).length + " channels" : "3V + 3I + " + (useIN ? "IN" : "INp")}, ${fsT}</text>`;
   }
   // line data
-  s += `<text class="val" x="500" y="${L2y + 58}" text-anchor="middle">${Ll} km   Z1 ${cplx(p.r1_ohm_km, p.x1_ohm_km)}   Z0 ${cplx(p.r0_ohm_km, p.x0_ohm_km)} Ω/km   B1 ${p.b1_us_km}   B0 ${p.b0_us_km} µS/km</text>`;
+  s += `<text class="val" x="500" y="${L2y + 58}" text-anchor="middle">${Ll} km   Z1 ${cplx(p.r1_ohm_km, p.x1_ohm_km)}   Z0 ${cplx(p.r0_ohm_km, p.x0_ohm_km)}   Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km)} Ω/km   B1 ${p.b1_us_km}   B0 ${p.b0_us_km}   B0M ${p.b0m_us_km} µS/km</text>`;
   s += `<text class="lbl" x="500" y="${L2y + 74}" text-anchor="middle">G1 ${p.g1_us_km}   G0 ${p.g0_us_km}   G0M ${p.g0m_us_km} µS/km${p.line_input === "sequence" ? "" : p.line_input === "geometry_transposed" ? "   ·   from tower geometry, transposed" : "   ·   from tower geometry, untransposed (sequence values are averages)"}</text>`;
   $("sld").innerHTML = s;
   $("sldSub").textContent = `${p.voltage_kv} kV, ${p.frequency_hz} Hz, ${p.phase_sequence}. Updates as you edit.`;
@@ -762,8 +781,8 @@ function renderPhasors() {
   $("phWrap").innerHTML = endsShown.map((e) => {
     const pre = SS.pre[e], post = SS.post[e];
     return `<div class="ph-end">${endsShown.length > 1 ? `<div class="lab">${NAME[e]}</div>` : ""}<div class="ph-wrap">` +
-      phasorSVG(V(pre), "Prefault bus V", "kV", kv) + phasorSVG(VLd(pre), `Prefault ${LN} line V`, "kV", kv) + phasorSVG(I(pre), `Prefault ${LN} I`, "kA", ka) +
-      phasorSVG(V(post), "Fault bus V", "kV", kv) + phasorSVG(VLd(post), `Fault ${LN} line V`, "kV", kv) + phasorSVG(I(post), `Fault ${LN} I`, "kA", ka) + `</div></div>`;
+      phasorSVG(V(pre), "Prefault Bus V", "kV", kv) + phasorSVG(VLd(pre), "Prefault Line V", "kV", kv) + phasorSVG(I(pre), "Prefault Line I", "kA", ka) +
+      phasorSVG(V(post), "Fault Bus V", "kV", kv) + phasorSVG(VLd(post), "Fault Line V", "kV", kv) + phasorSVG(I(post), "Fault Line I", "kA", ka) + `</div></div>`;
   }).join("");
   const nC = 1 + 2 * endsShown.length;
   const cells = (a, b, u) => `<td class="sep">${pz(a, u)}</td><td>${pz(b, u)}</td>`;
@@ -778,11 +797,10 @@ function renderPhasors() {
   ["A", "B", "C"].forEach((ph, i) => { t += row("V" + ph, ["--pa", "--pb", "--pc"][i], (e) => VLx(e)[i], "V"); });
   t += `<tr class="grp"><td colspan="${nC}">Current into ${P2 ? "the parallel line L2" : "the protected line L1"}</td></tr>`;
   ["A", "B", "C"].forEach((ph, i) => { t += row("I" + ph, ["--pa", "--pb", "--pc"][i], (e) => Ix(e)[i], "A"); });
-  t += P2 ? row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A") + row(`IN (L1)${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A")
-          : row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A") + row(`INp (L2)${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A");
+  t += row(`IN${exp === "IN" ? " *" : ""}`, "--pn2", (e) => e.IN, "A") + row(`INp${exp === "INp" ? " *" : ""}`, "--pn", (e) => e.INp, "A");
   t += `<tr class="grp"><td colspan="${nC}">Fault current at the fault point</td></tr>`;
   ["A", "B", "C"].forEach((ph, i) => { t += `<tr>${lab("If" + ph, ["--pa", "--pb", "--pc"][i])}${cells([0, 0], SS.post.IF[i], "A")}${endsShown.length > 1 ? `<td class="sep" colspan="2"></td>` : ""}</tr>`; });
-  t += `<tr class="grp"><td colspan="${nC}">IN = faulted line residual, INp = parallel line residual. * = exported as the 7th channel.</td></tr>`;
+  t += `<tr class="grp"><td colspan="${nC}">IN = neutral (residual) current of the protected line, INp = neutral current of the parallel line. * = exported as the 7th channel.</td></tr>`;
   $("viTable").innerHTML = t;
   let m = `<tr><th>Line mode</th><th>Speed [km/s]</th><th>Zc [Ω]</th><th>R [Ω/km]</th><th>G [µS/km]</th></tr>`;
   for (const md of SS.modes) m += `<tr><td>${md.name}</td><td>${Math.round(md.v_kms).toLocaleString()}</td><td>${fx(md.Zc, 0)}</td><td>${fx(md.r, 3)}</td><td>${fx(md.g * 1e6, 3)}</td></tr>`;
