@@ -3,6 +3,15 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.5] - 2026-12-25
+
+### Fixed
+- An installed app (especially on a phone) could keep showing an older version. Phones usually resume the app
+  instead of starting it again, and the app only looked for updates on a fresh start; a version downloaded
+  earlier and waiting to be used was never offered. The app now checks for a new version whenever it comes back
+  to the foreground and every 30 minutes, always asks the server (not the browser cache) for it, and offers
+  any waiting version with **A new version is ready · Reload**.
+
 ## [2.1.4] - 2026-12-25
 
 ### Added

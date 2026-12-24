@@ -556,7 +556,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
   <li><b>Windows, macOS, Linux (Edge or Chrome):</b> open <a href="https://saungram.github.io/PLAnalysis/" target="_blank" rel="noopener">saungram.github.io/PLAnalysis</a> and press <b>Install</b> in the header, or the install icon at the right of the address bar. The app then opens in its own window from the Start menu or dock.</li>
   <li><b>Android (Chrome):</b> press <b>Install</b>, or menu ⋮ → <i>Add to Home screen</i> / <i>Install app</i>.</li>
   <li><b>iPhone and iPad (Safari):</b> Share → <i>Add to Home Screen</i>.</li>
-  <li>Once <b>Offline ready</b> shows in the header, the app works with no internet connection. A new version downloads quietly the next time you are online and offers a reload.</li>
+  <li>Once <b>Offline ready</b> shows in the header, the app works with no internet connection. A new version downloads quietly when you are online (the app checks on start, each time you return to it, and every 30 minutes) and then shows <b>A new version is ready · Reload</b>. The version number is in the header. If a phone still shows an old version, close the app fully and open it again.</li>
   <li>You can also save <code>index.html</code> and open it from disk. That copy works offline but can't be installed.</li>
 </ul>
 <h5 id="h1-3">1.3 Screen layout</h5>
@@ -683,7 +683,10 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 <p><code>python/plas_cli.py</code> runs the same engine as the app from the command line (<code>pip install mini-racer</code>), with sweeps, Monte Carlo and parallel jobs, and writes the same files byte for byte. For example <code>python plas_cli.py --config settings.json --jobs 4</code>. <code>python/validate.py</code> checks the engine against an independent Python implementation.</p>
 
 <h4 id="h9">9 Changelog</h4>
-<div class="chlog"><h6 class='v'>[2.1.4] - 2026-12-25</h6>
+<div class="chlog"><h6 class='v'>[2.1.5] - 2026-12-25</h6>
+<div class='k'>Fixed</div>
+<ul><li>An installed app (especially on a phone) could keep showing an older version. Phones usually resume the app instead of starting it again, and the app only looked for updates on a fresh start; a version downloaded earlier and waiting to be used was never offered. The app now checks for a new version whenever it comes back to the foreground and every 30 minutes, always asks the server (not the browser cache) for it, and offers any waiting version with <b>A new version is ready · Reload</b>.</li></ul>
+<h6 class='v'>[2.1.4] - 2026-12-25</h6>
 <div class='k'>Added</div>
 <ul><li><b>Steady-state phasors</b>: a <b>Protected line / Parallel line</b> selector beside Local / Remote / Both ends shows the voltages and currents of L1 or L2.</li><li><b>Line voltage</b> (line side of the breaker) diagrams and table rows, placed after the bus voltage. Each end now shows bus V, line V and line I, prefault and fault.</li></ul>
 <h6 class='v'>[2.1.3] - 2026-12-25</h6>
@@ -774,7 +777,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.4";
+const ENGINE_VERSION = "2.1.5";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -3632,16 +3635,24 @@ window.addEventListener("appinstalled", () => { deferredInstall = null; $("insta
 $("installBtn").onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) { /* ignore */ } deferredInstall = null; $("installBtn").style.display = "none"; };
 function toast(msg, btn, fn) { $("toastTxt").textContent = msg; $("toastBtn").textContent = btn; $("toastBtn").onclick = fn; $("toast").style.display = "flex"; }
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-  navigator.serviceWorker.register("sw.js").then((reg) => {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
     const ready = () => { $("offline").style.display = "inline-flex"; };
     if (reg.active) ready();
     navigator.serviceWorker.ready.then(ready);
+    const offer = (w) => { if (w && navigator.serviceWorker.controller) toast("A new version is ready.", "Reload", () => { w.postMessage("skipWaiting"); }); };
+    // a version downloaded during an earlier session may already be waiting: offer it now
+    offer(reg.waiting);
     reg.addEventListener("updatefound", () => {
       const nw = reg.installing; if (!nw) return;
-      nw.addEventListener("statechange", () => {
-        if (nw.state === "installed" && navigator.serviceWorker.controller) toast("A new version is ready.", "Reload", () => { nw.postMessage("skipWaiting"); });
-      });
+      nw.addEventListener("statechange", () => { if (nw.state === "installed") offer(nw); });
     });
+    // an installed app on a phone is often resumed rather than reopened, so look for a new
+    // version whenever it comes back to the foreground, and every 30 minutes while open
+    let lastCheck = Date.now();
+    const check = () => { if (navigator.onLine === false || Date.now() - lastCheck < 60e3) return; lastCheck = Date.now(); reg.update().catch(() => {}); };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+    window.addEventListener("online", check);
+    setInterval(() => { lastCheck = 0; check(); }, 30 * 60e3);
     let reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading && document.querySelector("#toast").style.display === "flex") { reloading = true; location.reload(); } });
   }).catch(() => { /* not fatal: the page still works online */ });

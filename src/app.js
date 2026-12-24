@@ -1169,16 +1169,24 @@ window.addEventListener("appinstalled", () => { deferredInstall = null; $("insta
 $("installBtn").onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) { /* ignore */ } deferredInstall = null; $("installBtn").style.display = "none"; };
 function toast(msg, btn, fn) { $("toastTxt").textContent = msg; $("toastBtn").textContent = btn; $("toastBtn").onclick = fn; $("toast").style.display = "flex"; }
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-  navigator.serviceWorker.register("sw.js").then((reg) => {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
     const ready = () => { $("offline").style.display = "inline-flex"; };
     if (reg.active) ready();
     navigator.serviceWorker.ready.then(ready);
+    const offer = (w) => { if (w && navigator.serviceWorker.controller) toast("A new version is ready.", "Reload", () => { w.postMessage("skipWaiting"); }); };
+    // a version downloaded during an earlier session may already be waiting: offer it now
+    offer(reg.waiting);
     reg.addEventListener("updatefound", () => {
       const nw = reg.installing; if (!nw) return;
-      nw.addEventListener("statechange", () => {
-        if (nw.state === "installed" && navigator.serviceWorker.controller) toast("A new version is ready.", "Reload", () => { nw.postMessage("skipWaiting"); });
-      });
+      nw.addEventListener("statechange", () => { if (nw.state === "installed") offer(nw); });
     });
+    // an installed app on a phone is often resumed rather than reopened, so look for a new
+    // version whenever it comes back to the foreground, and every 30 minutes while open
+    let lastCheck = Date.now();
+    const check = () => { if (navigator.onLine === false || Date.now() - lastCheck < 60e3) return; lastCheck = Date.now(); reg.update().catch(() => {}); };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+    window.addEventListener("online", check);
+    setInterval(() => { lastCheck = 0; check(); }, 30 * 60e3);
     let reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading && document.querySelector("#toast").style.display === "flex") { reloading = true; location.reload(); } });
   }).catch(() => { /* not fatal: the page still works online */ });
