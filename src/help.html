@@ -63,12 +63,12 @@
   <li>Duration, prefault share of the record, sampling rate (up to 2 MHz; 10 MHz is accepted) and internal oversampling.</li>
   <li><b>Record At</b>: local end, remote end or both.</li>
   <li><b>Channels To Record</b>: a grid with columns A, B, C, N for bus voltage, line voltage (line side of the breaker), line L1 current, line L2 current, fault voltage and current, capacitor voltage and MOV current. Hover a box for the channel name used in the files.</li>
-  <li>COMTRADE data format, standard revision and file layout (see 4.3), VT and CT ratios, and the station name (default PLAS).</li>
+  <li>COMTRADE data format, standard revision and file layout (see 4.3) and the station name (default PLAS).</li>
 </ul>
 <h5 id="h2-10">2.10 Current transformer</h5>
-<p>Ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
+<p><b>CT Primary</b> and <b>CT Secondary</b> (A) set the ratio written to the COMTRADE files; the CT Ratio is shown below them. The model is ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
 <h5 id="h2-11">2.11 Voltage transformer</h5>
-<p>Ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
+<p><b>VT Primary</b> and <b>VT Secondary</b> (V) set the ratio written to the COMTRADE files; the VT Ratio is shown below them. The model is ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
 <h5 id="h2-12">2.12 Recorder</h5>
 <p>Anti-alias filter (Butterworth 2nd or 4th order) and its cut-off (0 = automatic), recorder rate as a fraction of the simulation rate, ADC resolution with full-scale voltage and current, and noise by signal-to-noise ratio with its seed. Settings that have no effect with the current choices are greyed out. Values stay in primary units, and everything downstream (plots, files, TW location, phasors) uses the measured signals.</p>
 <h5 id="h2-13">2.13 Presets, files and links</h5>

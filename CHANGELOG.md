@@ -3,6 +3,13 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.6] - 2026-12-25
+
+### Changed
+- **CT Primary / CT Secondary** moved from Recording to the **Current Transformer** group, and **VT Primary /
+  VT Secondary** to the **Voltage Transformer** group, each with the resulting ratio shown below (for example
+  CT Ratio 2,000 : 1, VT Ratio 3,636.36 : 1) and in the group's summary line. Saved settings are unaffected.
+
 ## [2.1.5] - 2026-12-25
 
 ### Fixed

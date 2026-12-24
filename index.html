@@ -613,12 +613,12 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
   <li>Duration, prefault share of the record, sampling rate (up to 2 MHz; 10 MHz is accepted) and internal oversampling.</li>
   <li><b>Record At</b>: local end, remote end or both.</li>
   <li><b>Channels To Record</b>: a grid with columns A, B, C, N for bus voltage, line voltage (line side of the breaker), line L1 current, line L2 current, fault voltage and current, capacitor voltage and MOV current. Hover a box for the channel name used in the files.</li>
-  <li>COMTRADE data format, standard revision and file layout (see 4.3), VT and CT ratios, and the station name (default PLAS).</li>
+  <li>COMTRADE data format, standard revision and file layout (see 4.3) and the station name (default PLAS).</li>
 </ul>
 <h5 id="h2-10">2.10 Current transformer</h5>
-<p>Ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
+<p><b>CT Primary</b> and <b>CT Secondary</b> (A) set the ratio written to the COMTRADE files; the CT Ratio is shown below them. The model is ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
 <h5 id="h2-11">2.11 Voltage transformer</h5>
-<p>Ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
+<p><b>VT Primary</b> and <b>VT Secondary</b> (V) set the ratio written to the COMTRADE files; the VT Ratio is shown below them. The model is ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
 <h5 id="h2-12">2.12 Recorder</h5>
 <p>Anti-alias filter (Butterworth 2nd or 4th order) and its cut-off (0 = automatic), recorder rate as a fraction of the simulation rate, ADC resolution with full-scale voltage and current, and noise by signal-to-noise ratio with its seed. Settings that have no effect with the current choices are greyed out. Values stay in primary units, and everything downstream (plots, files, TW location, phasors) uses the measured signals.</p>
 <h5 id="h2-13">2.13 Presets, files and links</h5>
@@ -683,7 +683,10 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 <p><code>python/plas_cli.py</code> runs the same engine as the app from the command line (<code>pip install mini-racer</code>), with sweeps, Monte Carlo and parallel jobs, and writes the same files byte for byte. For example <code>python plas_cli.py --config settings.json --jobs 4</code>. <code>python/validate.py</code> checks the engine against an independent Python implementation.</p>
 
 <h4 id="h9">9 Changelog</h4>
-<div class="chlog"><h6 class='v'>[2.1.5] - 2026-12-25</h6>
+<div class="chlog"><h6 class='v'>[2.1.6] - 2026-12-25</h6>
+<div class='k'>Changed</div>
+<ul><li><b>CT Primary / CT Secondary</b> moved from Recording to the <b>Current Transformer</b> group, and <b>VT Primary / VT Secondary</b> to the <b>Voltage Transformer</b> group, each with the resulting ratio shown below (for example CT Ratio 2,000 : 1, VT Ratio 3,636.36 : 1) and in the group&#x27;s summary line. Saved settings are unaffected.</li></ul>
+<h6 class='v'>[2.1.5] - 2026-12-25</h6>
 <div class='k'>Fixed</div>
 <ul><li>An installed app (especially on a phone) could keep showing an older version. Phones usually resume the app instead of starting it again, and the app only looked for updates on a fresh start; a version downloaded earlier and waiting to be used was never offered. The app now checks for a new version whenever it comes back to the foreground and every 30 minutes, always asks the server (not the browser cache) for it, and offers any waiting version with <b>A new version is ready · Reload</b>.</li></ul>
 <h6 class='v'>[2.1.4] - 2026-12-25</h6>
@@ -777,7 +780,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.5";
+const ENGINE_VERSION = "2.1.6";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -2578,17 +2581,17 @@ const PANEL = [
     ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
     ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
     ["comtrade_layout", "File layout", "", [["cff", "Single .cff file (2013)"], ["cfg_dat", ".cfg + .dat pair"]]],
-    ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
-    ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
     ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
   ["Current transformer", false, [
+    ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"], ["#ratio", "ctRatio"],
     ["ct_model", "CT model", "", [["ideal", "Ideal"], ["saturating", "Saturating core"]]], ["ct_vs_v", "CT saturation voltage", "V"],
     ["ct_burden_ohm", "CT secondary burden", "Ω"], ["ct_s", "Saturation exponent S", ""], ["ct_remanence_pu", "Remanent flux", "pu"]],
-    (p) => (p.ct_model === "ideal" ? "ideal" : `saturating, Vs ${p.ct_vs_v} V`)],
+    (p) => `${p.ct_primary}/${p.ct_secondary} A, ${p.ct_model === "ideal" ? "ideal" : `saturating, Vs ${p.ct_vs_v} V`}`],
   ["Voltage transformer", false, [
+    ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"], ["#ratio", "vtRatio"],
     ["vt_model", "VT model", "", [["ideal", "Ideal"], ["cvt", "Capacitor VT (CVT)"]]], ["cvt_ce_nf", "CVT C1 + C2", "nF"],
     ["cvt_vint_kv", "CVT intermediate voltage", "kV"], ["cvt_burden_va", "CVT burden", "VA"]],
-    (p) => (p.vt_model === "ideal" ? "ideal" : "CVT")],
+    (p) => `${g3(p.vt_primary / 1e3)} kV/${p.vt_secondary} V, ${p.vt_model === "ideal" ? "ideal" : "CVT"}`],
   ["Recorder", false, [
     ["aa_filter", "Anti-alias filter", "", [["none", "None"], ["butter2", "Butterworth 2nd order"], ["butter4", "Butterworth 4th order"]]],
     ["aa_fc_hz", "Cut-off (0 = auto)", "Hz"], ["rec_decimate", "Recorder rate = fs ÷", ""], null,
@@ -2677,6 +2680,7 @@ function buildPanel() {
         lab.querySelector('[data-v="geometry"]').onclick = () => openGeo();
         g.appendChild(lab); continue;
       }
+      if (f[0] === "#ratio") { const h = document.createElement("div"); h.className = "lineinfo full"; h.id = f[1]; g.appendChild(h); continue; }
       if (f[0] === "#lineinfo") { const h = document.createElement("div"); h.className = "lineinfo full"; h.id = "lineInfo"; g.appendChild(h); continue; }
       g.appendChild(makeField(f));
     }
@@ -2756,6 +2760,10 @@ function applyDeps(b) {
   HIF_KEYS.forEach((k) => { $("p_" + k).closest(".f").style.display = hif ? "" : "none"; });
   $("arcHd").style.display = $("hifHd").style.display = arc && hif ? "" : "none";
   $("p_arc_length_m").closest("details").style.display = arc || hif ? "" : "none";
+  // CT and VT ratios
+  const rt = (a, b) => (a > 0 && b > 0 ? `${Number((a / b).toPrecision(6)).toLocaleString()} : 1` : "–");
+  $("ctRatio").innerHTML = `CT Ratio <b>${rt(b.ct_primary, b.ct_secondary)}</b> (${b.ct_primary} / ${b.ct_secondary} A)`;
+  $("vtRatio").innerHTML = `VT Ratio <b>${rt(b.vt_primary, b.vt_secondary)}</b> (${g3(b.vt_primary / 1e3)} kV / ${b.vt_secondary} V)`;
 }
 
 // ------------------------------------------------------------------ tower geometry pop-up

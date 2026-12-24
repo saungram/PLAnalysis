@@ -112,17 +112,17 @@ const PANEL = [
     ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
     ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
     ["comtrade_layout", "File layout", "", [["cff", "Single .cff file (2013)"], ["cfg_dat", ".cfg + .dat pair"]]],
-    ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"],
-    ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"],
     ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
   ["Current transformer", false, [
+    ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"], ["#ratio", "ctRatio"],
     ["ct_model", "CT model", "", [["ideal", "Ideal"], ["saturating", "Saturating core"]]], ["ct_vs_v", "CT saturation voltage", "V"],
     ["ct_burden_ohm", "CT secondary burden", "Ω"], ["ct_s", "Saturation exponent S", ""], ["ct_remanence_pu", "Remanent flux", "pu"]],
-    (p) => (p.ct_model === "ideal" ? "ideal" : `saturating, Vs ${p.ct_vs_v} V`)],
+    (p) => `${p.ct_primary}/${p.ct_secondary} A, ${p.ct_model === "ideal" ? "ideal" : `saturating, Vs ${p.ct_vs_v} V`}`],
   ["Voltage transformer", false, [
+    ["vt_primary", "VT primary", "V"], ["vt_secondary", "VT secondary", "V"], ["#ratio", "vtRatio"],
     ["vt_model", "VT model", "", [["ideal", "Ideal"], ["cvt", "Capacitor VT (CVT)"]]], ["cvt_ce_nf", "CVT C1 + C2", "nF"],
     ["cvt_vint_kv", "CVT intermediate voltage", "kV"], ["cvt_burden_va", "CVT burden", "VA"]],
-    (p) => (p.vt_model === "ideal" ? "ideal" : "CVT")],
+    (p) => `${g3(p.vt_primary / 1e3)} kV/${p.vt_secondary} V, ${p.vt_model === "ideal" ? "ideal" : "CVT"}`],
   ["Recorder", false, [
     ["aa_filter", "Anti-alias filter", "", [["none", "None"], ["butter2", "Butterworth 2nd order"], ["butter4", "Butterworth 4th order"]]],
     ["aa_fc_hz", "Cut-off (0 = auto)", "Hz"], ["rec_decimate", "Recorder rate = fs ÷", ""], null,
@@ -211,6 +211,7 @@ function buildPanel() {
         lab.querySelector('[data-v="geometry"]').onclick = () => openGeo();
         g.appendChild(lab); continue;
       }
+      if (f[0] === "#ratio") { const h = document.createElement("div"); h.className = "lineinfo full"; h.id = f[1]; g.appendChild(h); continue; }
       if (f[0] === "#lineinfo") { const h = document.createElement("div"); h.className = "lineinfo full"; h.id = "lineInfo"; g.appendChild(h); continue; }
       g.appendChild(makeField(f));
     }
@@ -290,6 +291,10 @@ function applyDeps(b) {
   HIF_KEYS.forEach((k) => { $("p_" + k).closest(".f").style.display = hif ? "" : "none"; });
   $("arcHd").style.display = $("hifHd").style.display = arc && hif ? "" : "none";
   $("p_arc_length_m").closest("details").style.display = arc || hif ? "" : "none";
+  // CT and VT ratios
+  const rt = (a, b) => (a > 0 && b > 0 ? `${Number((a / b).toPrecision(6)).toLocaleString()} : 1` : "–");
+  $("ctRatio").innerHTML = `CT Ratio <b>${rt(b.ct_primary, b.ct_secondary)}</b> (${b.ct_primary} / ${b.ct_secondary} A)`;
+  $("vtRatio").innerHTML = `VT Ratio <b>${rt(b.vt_primary, b.vt_secondary)}</b> (${g3(b.vt_primary / 1e3)} kV / ${b.vt_secondary} V)`;
 }
 
 // ------------------------------------------------------------------ tower geometry pop-up
