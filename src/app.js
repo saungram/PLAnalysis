@@ -62,7 +62,7 @@ const PANEL = [
     ["#sub", "Fault 1"],
     ["fault_type", "Fault type", "", E.FAULT_TYPES],
     ["fault_resistance", "Fault resistance", "Ω"],
-    ["fault_location_km", "Fault location (from local end)", "km", "loc"],
+    ["fault_location_km", "Fault location", "km", "loc"],
     ["inception_angle_deg", "Switching angle", "°"],
     ["fault_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
     ["fault_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
@@ -70,7 +70,7 @@ const PANEL = [
     ["#f2"],
     ["fault2_type", "Fault type", "", E.FAULT_TYPES],
     ["fault2_resistance", "Fault resistance", "Ω"],
-    ["fault2_location_km", "Fault location (from local end)", "km"],
+    ["fault2_location_km", "Fault location", "km"],
     ["fault2_delay_ms", "Delay after fault 1", "ms"],
     ["fault2_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
     ["fault2_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
@@ -116,7 +116,7 @@ const PANEL = [
     ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
     (p) => { const t = []; if (p.ct_model !== "ideal") t.push("CT sat"); if (p.vt_model !== "ideal") t.push("CVT"); if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
 ];
-const FULL = new Set(["fault2_location_km", "line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "fault_location_km", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
+const FULL = new Set(["line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
 const chev = `<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
 
@@ -169,11 +169,13 @@ function syncF2() {
   document.querySelectorAll(".f2f").forEach((el) => { el.style.display = on ? "" : "none"; });
 }
 
+let lastGrp = null; try { lastGrp = localStorage.getItem("plas-last-group"); } catch (e) { /* no storage */ }
 function buildPanel() {
   const root = $("params"); root.innerHTML = SIDE_HD + `<div class="msg-err side-err" id="paramErr"></div>`;
   PANEL.forEach(([title, open, fields], gi) => {
     const d = document.createElement("details");
-    d.className = "grp"; d.open = open;
+    d.className = "grp"; d.open = lastGrp === null ? open && title === "Base case" : lastGrp === title;
+    d.addEventListener("toggle", () => { if (d.open) { try { localStorage.setItem("plas-last-group", title); } catch (e) { /* no storage */ } } });
     d.innerHTML = `<summary>${chev}<span class="t">${title}</span><span class="sumv" id="sum_${gi}"></span></summary><div class="body"><div class="grid"></div></div>`;
     const g = d.querySelector(".grid");
     for (const f of fields) {
@@ -484,6 +486,10 @@ $("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMo
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
 let secPerMsample = null, netTimer = null;
 function onChange() {
+  // the line model only matters with tower geometry: grey it out (constant parameter) for direct entry
+  const lm = $("p_line_model"), direct = $("p_line_input").value === "sequence";
+  if (direct && !lm.disabled) { lm.dataset.user = lm.value; lm.value = "constant"; lm.disabled = true; }
+  else if (!direct && lm.disabled) { lm.disabled = false; if (lm.dataset.user) lm.value = lm.dataset.user; delete lm.dataset.user; }
   const a = readPanel(), b = readSweep();
   const errs = a.errs.concat(b.errs);
   let cases = [];
@@ -499,8 +505,7 @@ function onChange() {
   if (restored) return onChange();
   $("lineSrcSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "sequence") === !geo));
   $("lineInfo").innerHTML = BASEP ? waveText(BASEP).map(([k, v]) => `<span><i>${k}</i> ${v}</span>`).join("")
-    + (geo ? `<span class="src">${a.base.line_input === "geometry_transposed" ? "From tower geometry, transposed" : "From tower geometry, untransposed (sequence values are averages)"}. <a href="#" id="geoEdit">Edit</a></span>` : "") : "";
-  if ($("geoEdit")) $("geoEdit").onclick = (e) => { e.preventDefault(); openGeo(); };
+    : "";
   $("paramErr").textContent = perr.join(" · "); $("paramErr").style.display = perr.length ? "block" : "none";
   $("rail").classList.toggle("err", perr.length > 0); $("rail").title = perr.length ? "Parameters have an error: open the panel to see it" : "Parameters: hover for a moment or click to open";
   $("netErr").textContent = perr.length ? "Fix the parameters to update the diagram: " + perr.join(" · ") : ""; $("netErr").style.display = perr.length ? "block" : "none";
@@ -518,7 +523,7 @@ function onChange() {
   $("tabCnt").textContent = cases.length.toLocaleString();
   if (BASEP) {
     PANEL.forEach((g, gi) => { const el = $("sum_" + gi); if (el) el.textContent = g[3](BASEP); });
-    $("locPct").textContent = `${(100 * BASEP.fault_location_km / BASEP.line_length_km).toFixed(1)} % of the line`;
+    $("locPct").textContent = `${(100 * BASEP.fault_location_km / BASEP.line_length_km).toFixed(1)} % from local end`;
   }
   let bytes = 0, samples = 0, dtus = "-";
   if (cases.length) {

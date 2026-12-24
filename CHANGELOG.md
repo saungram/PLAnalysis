@@ -3,6 +3,19 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.1.2] - 2026-12-25
+
+Second round of tester feedback (Feature Tracker, column E).
+
+### Changed
+- The parameter panel opens with only the section you last expanded (Base case the first time).
+- Line group: "Line Data" uses the same label style as the other fields; **Line Model** is greyed out
+  (constant parameter) while **Direct Entry** is selected and comes back to your choice with tower geometry;
+  the "From tower geometry … Edit" note under the Zc / v line is gone (the Tower Geometry button reopens the
+  pop-up).
+- Base case: "Fault Location" (the hint below still says it is measured from the local end) sits beside
+  **Switching Angle**; Fault 2's location sits beside its delay.
+
 ## [2.1.1] - 2026-12-24
 
 Changes from the first round of tester feedback (Feature Tracker, column D).
