@@ -206,6 +206,7 @@ table.sw td.hint{color:var(--faint);font-size:11.5px;width:150px}
 
 /* ---------- phasors */
 .ph-end{margin-bottom:12px}
+.stnav{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2)} .stnav .ib{width:30px;height:28px;font-size:18px;line-height:1;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--ink)} .stnav .ib:disabled{opacity:.35} #stName{min-width:150px;text-align:center;white-space:pre}
 .ph-end .lab{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 .ph-wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .ph{border:1px solid var(--line2);border-radius:5px;padding:6px 6px 2px;background:var(--plotbg)}
@@ -397,9 +398,9 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 
   <section class="tab on" id="tab-net">
     <section class="panel">
-      <div class="ph-head"><h2>Power system</h2><span class="sub" id="sldSub"></span></div>
+      <div class="ph-head"><h2>Power system</h2><span class="sub" id="sldSub"></span><div class="tools"><span class="stnav"><button class="ib" id="stPrev" title="Previous stage" aria-label="Previous stage">‹</button><span id="stName"></span><button class="ib" id="stNext" title="Next stage" aria-label="Next stage">›</button></span></div></div>
       <div class="warnbox errbox" id="netErr"></div>
-      <div class="body sld-wrap" style="padding:8px 10px"><svg id="sld" viewBox="0 0 1000 262" role="img" aria-label="Single-line diagram"></svg></div>
+      <div class="body sld-wrap" style="padding:8px 10px"><svg id="sld" viewBox="0 0 1000 296" role="img" aria-label="Single-line diagram"></svg></div>
     </section>
     <section class="panel">
       <div class="ph-head"><h2>Steady-state phasors</h2><span class="sub">RMS at system frequency</span>

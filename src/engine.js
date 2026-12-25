@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.1.7";
+const ENGINE_VERSION = "2.2.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -1501,8 +1501,68 @@ function buildCases(base, sweep, mode, opts) {
   return combos.map((c) => { const d = Object.assign({}, base); keys.forEach((k, i) => { d[k] = c[i]; }); return d; });
 }
 
+// ---------------------------------------------------------------- network stages (prefault, faults, trips, dead time, reclose ...)
+// Runs a short, low-rate simulation of the base case with ideal instrument transformers, splits it at the
+// switching events and returns one-cycle DFT phasors (RMS) of bus voltage and line currents at the end of
+// each stage, the breaker pole states and the active faults.
+function networkStages(base) {
+  const p0 = resolveParams(base);
+  const ms = (x) => Number(x) || 0;
+  const trips = p0.cb_trip === "none" ? 0 : Math.max(ms(p0.cb_trip_local_ms), ms(p0.cb_trip_remote_ms));
+  const f2 = p0.fault2_type && p0.fault2_type !== "none" ? ms(p0.fault2_delay_ms) : 0;
+  const ar = p0.cb_trip !== "none" && p0.ar_mode === "reclose" ? ms(p0.ar_dead_ms) + Math.max(ms(p0.cb_retrip_ms), trips) + 60 : 0;
+  const pre = 40, dur = pre + Math.max(trips, f2) + ar + 160;
+  const p = resolveParams(Object.assign({}, base, { sampling_rate_hz: 50000, oversample: 1, duration_ms: dur, prefault_pct: 100 * pre / dur,
+    ct_model: "ideal", vt_model: "ideal", aa_filter: "none", adc_bits: 0, noise_snr_db: 0, rec_decimate: 1 }));
+  const r = simulate(p);
+  const fs = r.fs, w = 2 * Math.PI * p.frequency_hz, Nc = Math.round(fs / p.frequency_hz), T = r.N / fs;
+  const dft = (x, te) => {
+    let k1 = Math.min(r.N, Math.round(te * fs)), k0 = Math.max(0, k1 - Nc); k1 = k0 + Nc; if (k1 > r.N) { k1 = r.N; k0 = k1 - Nc; }
+    let re = 0, im = 0; for (let k = k0; k < k1; k++) { const a = w * k / fs; re += x[k] * Math.cos(a); im -= x[k] * Math.sin(a); }
+    return [re * Math.SQRT2 / Nc, im * Math.SQRT2 / Nc];
+  };
+  const kind = (t) => /pole [ABC] open/.test(t) ? "open" : / reclose$/.test(t) ? "close" : / extinguished$/.test(t) ? "ext" : /^F\d .* on L\d at/.test(t) ? "fault" : null;
+  const evs = r.events.filter((e) => kind(e.text));
+  const clusters = [];
+  for (const e of evs) { const c = clusters[clusters.length - 1]; if (c && e.t - c.t < 0.010) c.ev.push(e); else clusters.push({ t: e.t, ev: [e] }); }
+  const st = { cb: {}, faults: r.faults.map(() => false), reclosed: false };
+  const snap = () => ({ cb: JSON.parse(JSON.stringify(st.cb)), faults: st.faults.slice() });
+  const stages = [{ key: "pre", t0: 0, t1: clusters.length ? clusters[0].t : T, ...snap(), ev: [] }];
+  clusters.forEach((c, i) => {
+    for (const e of c.ev) {
+      const m = e.text.match(/^(Local|Remote) CB L(\d)/), k = kind(e.text);
+      if (m) { const id = m[1].toLowerCase() + m[2]; st.cb[id] = st.cb[id] || []; if (k === "open") { const ph = e.text.match(/pole ([ABC]) open/)[1]; if (!st.cb[id].includes(ph)) st.cb[id].push(ph); } if (k === "close") { st.cb[id] = []; st.reclosed = true; } }
+      if (k === "fault") st.faults[r.faults.findIndex((f) => e.text.startsWith(f.label + " "))] = true;
+      if (k === "ext") st.faults[r.faults.findIndex((f) => e.text.startsWith(f.label + " "))] = false;
+    }
+    stages.push({ key: "s" + i, t0: c.t, t1: i + 1 < clusters.length ? clusters[i + 1].t : T, ...snap(), ev: c.ev.map((e) => e.text), reclosedBefore: st.reclosed });
+  });
+  // titles
+  const ends = (evl) => { const L = evl.some((t) => t.startsWith("Local")), R = evl.some((t) => t.startsWith("Remote")); return L && R ? "Both Ends" : L ? "Local" : "Remote"; };
+  stages.forEach((sg, i) => {
+    const k = sg.ev.map(kind), nx = stages[i + 1];
+    if (i === 0) sg.title = "Prefault";
+    else if (k.includes("fault")) sg.title = sg.ev.filter((t) => kind(t) === "fault").map((t) => "Fault " + t.slice(1, 2)).join(" + ");
+    else if (k.includes("close")) sg.title = `${ends(sg.ev)} Reclose`;
+    else if (k.includes("open")) {
+      const re = stages.slice(0, i).some((x) => x.ev.some((t) => kind(t) === "close"));
+      const anyClosed = Object.values(sg.cb).some((o) => o.length < 3) || false;
+      const later = stages.slice(i + 1), firstNonExt = later.find((x) => x.ev.some((t) => kind(t) !== "ext"));
+      sg.title = firstNonExt && firstNonExt.ev.some((t) => kind(t) === "close") ? "Dead Time" : `${ends(sg.ev)} ${re ? "Re-Trip" : "Trip"}`;
+      if (!nx && !anyClosed && sg.faults.some((f) => f)) sg.title = `${ends(sg.ev)} ${re ? "Re-Trip" : "Trip"}, Line Open`;
+    } else if (k.includes("ext")) sg.title = i > 0 && stages[i - 1].title === "Dead Time" ? "Dead Time, Fault Extinguished" : "Fault Extinguished";
+    const span = sg.t1 - sg.t0, te = nx ? sg.t1 - 0.0005 : Math.min(T, sg.t0 + 0.15);
+    sg.approx = i > 0 && te - sg.t0 < 1 / p.frequency_hz;
+    sg.te = te;
+    const ph = (V, I1, I2) => ({ V: V.map((x) => dft(x, te)), I: I1.map((x) => dft(x, te)), I2: I2.map((x) => dft(x, te)) });
+    sg.local = ph(r.V_local, r.I1_local, r.I2_local); sg.remote = ph(r.V_remote, r.I1_remote, r.I2_remote);
+    sg.span = span;
+  });
+  return { tf: r.tf, stages, faults: r.faults };
+}
+
 const DCLineEngine = { ENGINE_VERSION, DEFAULTS, ALIASES, SCENARIOS, SCEN_SHORT, FAULT_TYPES, resolveParams,
-  simulate, steadyState, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
+  simulate, steadyState, networkStages, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
   CHANNEL_INFO, selectedChannels, channelData, lineConstants, geometrySequence, lineModel, fdPrepare, fdSection };
 if (typeof module !== "undefined" && module.exports) module.exports = DCLineEngine;
 if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;

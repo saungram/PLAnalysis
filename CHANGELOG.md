@@ -3,6 +3,22 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.2.0] - 2026-12-25
+
+### Added
+- **Network stages**: arrow buttons on the Power System panel step through the stages of the case (Prefault,
+  Fault 1, Fault 2, Local/Remote Trip, Dead Time, Fault Extinguished, Reclose, Re-Trip, Line Open). The
+  diagram shows each stage's breaker positions and active faults. With breakers or a second fault, the stages
+  come from a short background simulation (50 kHz, ideal CT/VT, one-cycle DFT before each event).
+- **Current contributions** from each end: IA, IB and IC of both circuits at both ends, in short polar form,
+  for the stage shown. A single open pole is marked "pole open".
+
+### Changed
+- Short joining words (and, of, the, at, to, in ...) are no longer capitalised in titles and labels.
+- Network: the mutual-coupling symbol is removed. Only the line impedances Z1, Z0 and Z0M (Ω/km) are shown, on
+  three lines; the other line data (length, B, G) are no longer on the diagram. P and Q are shown on the
+  prefault stage.
+
 ## [2.1.7] - 2026-12-25
 
 ### Changed

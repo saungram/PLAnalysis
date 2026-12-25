@@ -140,9 +140,10 @@ const SIDE_HD = `<div class="side-hd"><span class="t">Parameters</span>`
 
 // Capitalise each word of a label; symbols, units and words with digits or capitals stay as written
 // Title case for labels, headings, buttons and table headers (not sentences): each word capitalised,
-// except units and symbols (kV, ms, µs, fs, pu, db4 ...)
+// except short joining words (and, of, the ...), units and symbols (kV, ms, µs, fs, pu, db4 ...)
+const TC_MINOR = new Set(["a", "an", "and", "or", "of", "the", "to", "at", "in", "on", "for", "with", "from", "by", "as", "per", "into", "via", "than", "nor", "but", "off"]);
 const TC_KEEP = new Set(["fs", "x", "y", "pu", "ph", "km", "ms", "mm", "kv", "kva", "mva", "mvar", "hz", "khz", "mhz", "ohm", "s", "m", "nf", "va", "bit", "dt", "vs"]);
-const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)(?![A-Z0-9])/g, (m, a, w) => (TC_KEEP.has(w) ? m : a + w[0].toUpperCase() + w.slice(1)));
+const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)(?![A-Z0-9])/g, (m, a, w, off) => (TC_KEEP.has(w) || (off > 0 && a !== "(" && TC_MINOR.has(w)) ? m : a + w[0].toUpperCase() + w.slice(1)));
 const TC_SEL = "button, h1, h2, h3, th, option, summary .t, .ph .t, .ph-end .lab, .k, .subhd, tr.grp td, td.lbl, .seg button, label.on, .chips label, svg text.ttl, svg text.lbl, .legend span, .tabs button, .lab, h1 span, td.lbl label, label.f > span, label.f, summary.small";
 const isSentence = (t) => /[.!?]\s|[.!?]$|[:;]/.test(t.trim()) || t.trim().length > 60;
 function capsIn(root) {
@@ -632,10 +633,45 @@ function sourceZ(p, side) {
   const a0 = p[side + "_xr0"] > 0 ? Math.atan(p[side + "_xr0"]) : Math.PI / 2;
   return { z1: [z * Math.cos(a), z * Math.sin(a)], z0: [z * Math.cos(a0) * k, z * Math.sin(a0) * k] };
 }
+// network stages: prefault, faults, trips, dead time, reclose ... (simulated in a worker when breakers act)
+let STG = null, stgKey = "", stgIdx = -1, stgBusy = false, stgWorker = null;
+function stagesFor(p) {
+  const simple = p.cb_trip === "none" && p.fault2_type === "none";
+  const ssStages = [{ title: "Prefault", cb: {}, faults: [false, false], local: SS.pre.local, remote: SS.pre.remote, ev: [] },
+    { title: "Fault 1", cb: {}, faults: [true, true], local: SS.post.local, remote: SS.post.remote, ev: [] }];
+  if (simple) { stgBusy = false; return ssStages; }
+  const key = JSON.stringify(p);
+  if (key === stgKey && STG) return STG;
+  if (key !== stgKey) {
+    stgKey = key; STG = null; stgBusy = true;
+    if (stgWorker) stgWorker.terminate();
+    const w = getWorker(); stgWorker = w;
+    w.onmessage = (ev) => {
+      const m = ev.data; if (m.id !== key) return;
+      w.terminate(); if (stgWorker === w) stgWorker = null; stgBusy = false;
+      if (m.type !== "stages" || key !== stgKey) return;
+      const st = m.res.stages, rot = cang(SS.pre.local.V[0]) - cang(st[0].local.V[0]);
+      const R = (c) => { const a = rot * Math.PI / 180; return [c[0] * Math.cos(a) - c[1] * Math.sin(a), c[0] * Math.sin(a) + c[1] * Math.cos(a)]; };
+      for (const sg of st) for (const e of ["local", "remote"]) for (const q of ["V", "I", "I2"]) sg[e][q] = sg[e][q].map(R);
+      STG = st; renderNetwork();
+    };
+    w.postMessage({ type: "stages", id: key, ov: p });
+  }
+  return ssStages;
+}
+const stTxt = (c, unit) => { const m = cabs(c); if (m < (unit === "V" ? 1 : 0.5)) return `0 ${unit}`; const k = m >= 1000, x = k ? m / 1000 : m; const mag = x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : x.toFixed(0); const a = cang(c); return `${mag} ${k ? "k" : ""}${unit} ∠${a < 0 ? "−" : ""}${Math.abs(a).toFixed(1)}°`; };
+$("stPrev").onclick = () => { stgIdx = Math.max(0, stgIdx - 1); renderNetwork(); };
+$("stNext").onclick = () => { stgIdx = stgIdx + 1; renderNetwork(); };
 function renderNetwork() {
   if (!BASEP) return;
   const p = BASEP;
   try { SS = E.steadyState(p); } catch (e) { SS = null; $("sld").innerHTML = `<text x="20" y="40" class="flt">${e.message}</text>`; return; }
+  const stages = stagesFor(p);
+  if (stgIdx < 0 || stgIdx >= stages.length) stgIdx = stgIdx < 0 ? 1 : stages.length - 1;
+  const sg = stages[stgIdx];
+  $("stName").textContent = `${stgIdx + 1} / ${stages.length}  ${sg.title}${sg.t0 !== undefined && stgIdx > 0 ? `, +${fx((sg.t0 - (stages[1].t0 || 0)) * 1e3, 1)} ms` : ""}${stgBusy ? "  (Computing Stages…)" : ""}`;
+  $("stPrev").disabled = stgIdx === 0; $("stNext").disabled = stgIdx === stages.length - 1;
+  const cbOpen = (end, c) => sg.cb[end + c] || [];
   const L1y = 96, L2y = 176, xb1 = 236, xb2 = 764, xa = 274, xz = 726;
   const scen = p.scenario, inSvc = scen === "parallel_in_service";
   const d = p.fault_location_km, Ll = p.line_length_km;
@@ -667,20 +703,14 @@ function renderNetwork() {
   s += `<line class="bus" x1="${xb1}" y1="${L1y - 22}" x2="${xb1}" y2="${L2y + 22}"/><line class="bus" x1="${xb2}" y1="${L1y - 22}" x2="${xb2}" y2="${L2y + 22}"/>`;
   s += `<text class="lbl" x="${xb1}" y="${L2y + 38}" text-anchor="middle">Local bus</text><text class="lbl" x="${xb2}" y="${L2y + 38}" text-anchor="middle">Remote bus</text>`;
   // L1 (faulted)
-  s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 17, L1y, true) + cb(xb2 - 17, L1y, true) + ct(xa - 4, L1y) + ct(xz + 4, L1y);
-  const l1x = xf > 500 ? xa + 40 : xz - 40;
-  s += `<text class="val" x="${l1x}" y="${L1y - 8}" text-anchor="${xf > 500 ? "start" : "end"}">L1 ${p.fault_circuit === "L2" ? "Recorded" : "Faulted"} Circuit   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar</text>`;
+  s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 17, L1y, !cbOpen("local", 1).length) + cb(xb2 - 17, L1y, !cbOpen("remote", 1).length) + ct(xa - 4, L1y) + ct(xz + 4, L1y);
+  s += `<text class="val" x="500" y="${L1y - 8}" text-anchor="middle">L1 ${p.fault_circuit === "L2" ? "Recorded" : "Faulted"} Circuit${stgIdx === 0 ? `   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar` : ""}</text>`;
   // L2 (parallel)
   const l2cls = inSvc ? "w" : scen === "parallel_out_open" ? "w dim dash" : "w dim";
   s += `<line class="w" x1="${xb1}" y1="${L2y}" x2="${xb1 + 11}" y2="${L2y}"/><line class="w" x1="${xb2 - 11}" y1="${L2y}" x2="${xb2}" y2="${L2y}"/>`;
-  s += `<line class="${l2cls}" x1="${xb1 + 23}" y1="${L2y}" x2="${xb2 - 23}" y2="${L2y}"/>` + cb(xb1 + 17, L2y, inSvc) + cb(xb2 - 17, L2y, inSvc) + ct(xa - 4, L2y) + ct(xz + 4, L2y);
+  s += `<line class="${l2cls}" x1="${xb1 + 23}" y1="${L2y}" x2="${xb2 - 23}" y2="${L2y}"/>` + cb(xb1 + 17, L2y, inSvc && !cbOpen("local", 2).length) + cb(xb2 - 17, L2y, inSvc && !cbOpen("remote", 2).length) + ct(xa - 4, L2y) + ct(xz + 4, L2y);
   if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
   s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 Parallel Circuit, ${{ parallel_in_service: "In Service", parallel_out_grounded: "Out of Service, Earthed at Both Ends", parallel_out_open: "Out of Service, Isolated" }[scen]}</text>`;
-  // mutual coupling
-  const scR = p.sc_location === "remote" || p.sc_location === "both", scL = p.sc_location === "local" || p.sc_location === "both";
-  const xm = xf < 500 ? (scR ? 600 : 690) : (scL ? 380 : 290), ym = (L1y + L2y) / 2;
-  s += `<path class="coup" d="M${xm} ${L1y + 8} C ${xm - 12} ${ym} ${xm - 12} ${ym} ${xm} ${L2y - 8}"/><path class="coup" d="M${xm + 7} ${L1y + 8} C ${xm + 19} ${ym} ${xm + 19} ${ym} ${xm + 7} ${L2y - 8}"/>`;
-  s += `<text class="coupt" x="${xm - 10}" y="${ym + 4}" text-anchor="end">Mutual Coupling</text>`;
   // faults (bolt down from L1, up from L2)
   const bolt = (x, y, dir, grounded) => {
     let o = `<g transform="translate(${x} ${y}) scale(1 ${dir})"><path class="bolt" d="M3 2 l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/>`;
@@ -690,7 +720,7 @@ function renderNetwork() {
   const xAt = (km) => xa + 24 + (xz - xa - 48) * Math.min(1, Math.max(0, km / Ll));
   const ifmax = Math.max(...SS.post.IF.map(cabs));
   const f1y = p.fault_circuit === "L2" ? L2y : L1y, f1d = p.fault_circuit === "L2" ? -1 : 1;
-  s += bolt(xf, f1y, f1d, p.fault_type.endsWith("G") && f1d > 0);
+  s += `<g opacity="${sg.faults[0] ? 1 : 0.25}">${bolt(xf, f1y, f1d, p.fault_type.endsWith("G") && f1d > 0)}</g>`;
   const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 16 : xf + 16;
   const ty = f1d > 0 ? L1y + 20 : L2y - 26;
   const fmod = { linear: "", arc: ", arcing", hif: ", high-impedance" }[p.fault_model] || "";
@@ -698,7 +728,7 @@ function renderNetwork() {
   s += `<text class="lbl" x="${fxo}" y="${ty + 15}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %), If ${fx(ifmax / 1e3, 2)} kA</text>`;
   if (p.fault2_type !== "none") {
     const x2 = xAt(p.fault2_location_km), on2 = p.fault2_circuit === "L2";
-    s += `<g opacity=".8">${bolt(x2, on2 ? L2y : L1y, on2 ? -1 : 1, false)}</g>`;
+    s += `<g opacity="${sg.faults[1] ? 1 : 0.25}">${bolt(x2, on2 ? L2y : L1y, on2 ? -1 : 1, false)}</g>`;
     s += `<text class="flt" x="${x2 + 12}" y="${on2 ? L2y - 30 : L1y + 50}" style="font-size:11px">${p.fault2_type}${on2 ? " on L2" : ""}, +${p.fault2_delay_ms} ms</text>`;
   }
   // series capacitors
@@ -714,7 +744,7 @@ function renderNetwork() {
     if (p.cb_trip !== "remote") tl.push(`local ${p.cb_trip_local_ms} ms`);
     if (p.cb_trip !== "local") tl.push(`remote ${p.cb_trip_remote_ms} ms`);
     const ar = p.ar_mode === "reclose" ? `, ${p.cb_poles === "single" ? "single-pole" : "three-pole"} auto-reclose after ${p.ar_dead_ms} ms` : "";
-    s += `<text class="acc" x="500" y="${L2y + 42}" text-anchor="middle" style="font-size:10.5px">${p.cb_poles === "single" ? "Single-pole" : "Three-pole"} trip ${tl.join(", ")}${ar}</text>`;
+    s += `<text class="acc" x="500" y="${L2y + 58}" text-anchor="middle" style="font-size:10.5px">${p.cb_poles === "single" ? "Single-pole" : "Three-pole"} trip ${tl.join(", ")}${ar}</text>`;
   }
   // recorders
   const fsT = fsTxt(p.sampling_rate_hz / (p.rec_decimate || 1));
@@ -726,9 +756,18 @@ function renderNetwork() {
     s += `<rect class="relay" x="${x - 62}" y="4" width="124" height="32" rx="4"/><text class="acc" x="${x}" y="18" text-anchor="middle">Recorder ${end === "local" ? "L" : "R"}</text>`;
     s += `<text class="lbl" x="${x}" y="31" text-anchor="middle" style="font-size:10px">${String(p.channels || "").trim() ? E.selectedChannels(p).length + " channels" : "3V + 3I + " + (useIN ? "IN" : "INp")}, ${fsT}</text>`;
   }
-  // line data
-  s += `<text class="val" x="500" y="${L2y + 58}" text-anchor="middle">${Ll} km   Z1 ${cplx(p.r1_ohm_km, p.x1_ohm_km)}   Z0 ${cplx(p.r0_ohm_km, p.x0_ohm_km)}   Z0M ${cplx(p.r0m_ohm_km, p.x0m_ohm_km)} Ω/km   B1 ${p.b1_us_km}   B0 ${p.b0_us_km}   B0M ${p.b0m_us_km} µS/km</text>`;
-  s += `<text class="lbl" x="500" y="${L2y + 74}" text-anchor="middle">G1 ${p.g1_us_km}   G0 ${p.g0_us_km}   G0M ${p.g0m_us_km} µS/km${p.line_input === "sequence" ? "" : p.line_input === "geometry_transposed" ? "   ·   from tower geometry, transposed" : "   ·   from tower geometry, untransposed (sequence values are averages)"}</text>`;
+  // line impedances (per km): Z1, Z0, Z0M on three lines
+  const zl = [["Z1", p.r1_ohm_km, p.x1_ohm_km], ["Z0", p.r0_ohm_km, p.x0_ohm_km], ["Z0M", p.r0m_ohm_km, p.x0m_ohm_km]];
+  zl.forEach(([n, r, x], k) => { s += `<text class="val mono" x="500" y="${L2y + 78 + 15 * k}" text-anchor="middle">${n.padEnd(3, "\u2007")} ${cplx(r, x, "Ω/km")}</text>`; });
+  // current contribution from each end of each circuit, for the stage shown
+  const cur = (I, x, y0, anchor, open) => ["A", "B", "C"].map((ph, i) => `<text class="mono" x="${x}" y="${y0 + 12 * i}" text-anchor="${anchor}" style="font-size:10px;fill:var(--p${ph.toLowerCase()})">I${ph} ${stTxt(I[i], "A")}${open.includes(ph) ? " (pole open)" : ""}</text>`).join("");
+  s += cur(sg.local.I, xa + 30, L1y - 46, "start", cbOpen("local", 1)) + cur(sg.remote.I, xz - 30, L1y - 46, "end", cbOpen("remote", 1));
+  if (inSvc || cbOpen("local", 2).length || cbOpen("remote", 2).length || scen === "parallel_out_open") {
+    s += cur(sg.local.I2, xa + 30, L2y + 18, "start", cbOpen("local", 2)) + cur(sg.remote.I2, xz - 30, L2y + 18, "end", cbOpen("remote", 2));
+  }
+  // stage title
+  s += `<text class="ttl" x="500" y="22" text-anchor="middle">${sg.title}${sg.approx ? " (short stage, approximate)" : ""}</text>`;
+  if (sg.ev && sg.ev.length) s += `<text class="lbl" x="500" y="38" text-anchor="middle" style="font-size:10px">${sg.ev.slice(0, 3).join("; ")}${sg.ev.length > 3 ? " …" : ""}</text>`;
   $("sld").innerHTML = s;
   $("sldSub").textContent = `${p.voltage_kv} kV, ${p.frequency_hz} Hz, ${p.phase_sequence}. Updates as you edit.`;
   renderPhasors();
@@ -833,6 +872,8 @@ function handle(m, post) {
       const files = ex.files.map((f) => ({ base: f.base, parts: f.parts.map((p) => ({ ext: p.ext, data: p.data.buffer })) }));
       const tr = []; files.forEach((f) => f.parts.forEach((p) => tr.push(p.data)));
       post({ type: "done", id: m.id, idx: m.idx, name: ex.name, files, msamples: ex.r.N * ex.p.oversample / 1e6 }, tr);
+    } else if (m.type === "stages") {
+      post({ type: "stages", id: m.id, res: DCLineEngine.networkStages(m.ov) });
     } else if (m.type === "preview") {
       const t0 = Date.now();
       const p = DCLineEngine.resolveParams(m.ov);
