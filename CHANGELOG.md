@@ -3,6 +3,13 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.2.2] - 2026-12-25
+
+### Changed
+- **Network, Prefault stage**: P (MW), Q (Mvar) and I are stacked at each end of each circuit, instead of P + jQ.
+- **Bus voltage in pu** under each bus: one value with angle on the Prefault stage, VA, VB and VC on the later
+  stages.
+
 ## [2.2.1] - 2026-12-25
 
 ### Changed

@@ -758,16 +758,26 @@ function renderNetwork() {
   // prefault: load flow P + jQ into each circuit at each end (MW, Mvar); later stages: phase currents
   const flow = (e, I2) => { const I = I2 ? e.I2 : e.I; let P = 0, Q = 0; for (let i = 0; i < 3; i++) { P += e.V[i][0] * I[i][0] + e.V[i][1] * I[i][1]; Q += e.V[i][1] * I[i][0] - e.V[i][0] * I[i][1]; } return [P / 1e6, Q / 1e6]; };
   const pqTxt = ([P, Q]) => `${fx(P, 1)} ${Q < 0 ? "−" : "+"} j${fx(Math.abs(Q), 1)} MVA`;
-  const flowT = (e, I2, x, y, anchor) => `<text class="val mono" x="${x}" y="${y}" text-anchor="${anchor}">P + jQ = ${pqTxt(flow(e, I2))}</text>`;
+  const flowT = (e, I2, x, y0, anchor) => {
+    const [P, Q] = flow(e, I2), I = cabs((I2 ? e.I2 : e.I)[0]);
+    return [`P ${P < 0 ? "−" : ""}${fx(Math.abs(P), 1)} MW`, `Q ${Q < 0 ? "−" : ""}${fx(Math.abs(Q), 1)} Mvar`, `I ${I >= 1000 ? fx(I / 1e3, 2) + " kA" : fx(I, 0) + " A"}`]
+      .map((t, k) => `<text class="val mono" x="${x}" y="${y0 + 13 * k}" text-anchor="${anchor}">${t}</text>`).join("");
+  };
   if (stgIdx === 0) {
-    s += flowT(sg.local, false, xa + 10, L1y - 26, "start") + flowT(sg.remote, false, xz - 10, L1y - 26, "end");
-    if (inSvc) s += flowT(sg.local, true, xa + 10, L2y + 34, "start") + flowT(sg.remote, true, xz - 10, L2y + 34, "end");
-    s += `<text class="lbl" x="500" y="38" text-anchor="middle" style="font-size:10px">Load flow into each circuit from its bus (positive = from the bus into the line).</text>`;
+    s += flowT(sg.local, false, xa + 30, L1y - 46, "start") + flowT(sg.remote, false, xz - 30, L1y - 46, "end");
+    if (inSvc) s += flowT(sg.local, true, xa + 30, L2y + 18, "start") + flowT(sg.remote, true, xz - 30, L2y + 18, "end");
   } else {
     s += cur(sg.local.I, xa + 30, L1y - 46, "start", cbOpen("local", 1)) + cur(sg.remote.I, xz - 30, L1y - 46, "end", cbOpen("remote", 1));
     if (inSvc || cbOpen("local", 2).length || cbOpen("remote", 2).length || scen === "parallel_out_open") {
       s += cur(sg.local.I2, xa + 30, L2y + 18, "start", cbOpen("local", 2)) + cur(sg.remote.I2, xz - 30, L2y + 18, "end", cbOpen("remote", 2));
     }
+  }
+  // bus voltage in pu (phase-to-earth / (kV/√3)); prefault as one value, later stages per phase
+  const vb = p.voltage_kv * 1e3 / Math.sqrt(3);
+  for (const [e, x] of [["local", xb1], ["remote", xb2]]) {
+    const V = sg[e].V;
+    if (stgIdx === 0) s += `<text class="val mono" x="${x}" y="${L2y + 54}" text-anchor="middle">${fx(cabs(V[0]) / vb, 3)} pu ∠${cang(V[0]) < 0 ? "−" : ""}${fx(Math.abs(cang(V[0])), 1)}°</text>`;
+    else ["A", "B", "C"].forEach((ph, i) => { s += `<text class="mono" x="${x}" y="${L2y + 54 + 12 * i}" text-anchor="middle" style="font-size:10px;fill:var(--p${ph.toLowerCase()})">V${ph} ${fx(cabs(V[i]) / vb, 3)} pu</text>`; });
   }
   // stage title
   s += `<text class="ttl" x="500" y="22" text-anchor="middle">${sg.title}${sg.approx ? " (short stage, approximate)" : ""}</text>`;
