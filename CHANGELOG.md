@@ -3,6 +3,13 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.2.1] - 2026-12-25
+
+### Changed
+- **Network, Prefault stage**: shows the load flow as **P + jQ** (MVA) into each circuit at each end, and only
+  what matters before the fault (no fault symbols, trip settings or phase currents).
+- **Network**: the recorder boxes, signal lines and CT/VT symbols are removed from the diagram.
+
 ## [2.2.0] - 2026-12-25
 
 ### Added

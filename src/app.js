@@ -681,7 +681,7 @@ function renderNetwork() {
   const ends = String(p.ends).split(",");
   const useIN = p.in_channel === "IN";
   const cb = (x, y, closed) => `<rect class="cb ${closed ? "closed" : "open"}" x="${x - 6}" y="${y - 6}" width="12" height="12" rx="1.5"/>`;
-  const ct = (x, y) => `<circle class="ct" cx="${x - 3.5}" cy="${y}" r="6"/><circle class="ct" cx="${x + 3.5}" cy="${y}" r="6"/>`;
+  const ct = () => "";  // CT/VT and recorder symbols are not drawn (v2.2.1)
   let s = "";
   // sources: EMF behind Zs, no earth symbol; values listed underneath
   const ys = (L1y + L2y) / 2;
@@ -704,13 +704,14 @@ function renderNetwork() {
   s += `<text class="lbl" x="${xb1}" y="${L2y + 38}" text-anchor="middle">Local bus</text><text class="lbl" x="${xb2}" y="${L2y + 38}" text-anchor="middle">Remote bus</text>`;
   // L1 (faulted)
   s += `<line class="w" x1="${xb1}" y1="${L1y}" x2="${xb2}" y2="${L1y}"/>` + cb(xb1 + 17, L1y, !cbOpen("local", 1).length) + cb(xb2 - 17, L1y, !cbOpen("remote", 1).length) + ct(xa - 4, L1y) + ct(xz + 4, L1y);
-  s += `<text class="val" x="500" y="${L1y - 8}" text-anchor="middle">L1 ${p.fault_circuit === "L2" ? "Recorded" : "Faulted"} Circuit${stgIdx === 0 ? `   P ${fx(P1, 0)} MW, Q ${fx(Q1, 0)} Mvar` : ""}</text>`;
+  s += `<text class="val" x="500" y="${L1y - 8}" text-anchor="middle">L1 ${stgIdx === 0 ? "Protected" : p.fault_circuit === "L2" ? "Recorded" : "Faulted"} Circuit</text>`;
   // L2 (parallel)
   const l2cls = inSvc ? "w" : scen === "parallel_out_open" ? "w dim dash" : "w dim";
   s += `<line class="w" x1="${xb1}" y1="${L2y}" x2="${xb1 + 11}" y2="${L2y}"/><line class="w" x1="${xb2 - 11}" y1="${L2y}" x2="${xb2}" y2="${L2y}"/>`;
   s += `<line class="${l2cls}" x1="${xb1 + 23}" y1="${L2y}" x2="${xb2 - 23}" y2="${L2y}"/>` + cb(xb1 + 17, L2y, inSvc && !cbOpen("local", 2).length) + cb(xb2 - 17, L2y, inSvc && !cbOpen("remote", 2).length) + ct(xa - 4, L2y) + ct(xz + 4, L2y);
   if (scen === "parallel_out_grounded") s += `<line class="w" x1="${xa + 22}" y1="${L2y}" x2="${xa + 22}" y2="${L2y + 6}"/>${earth(xa + 22, L2y + 6)}<line class="w" x1="${xz - 22}" y1="${L2y}" x2="${xz - 22}" y2="${L2y + 6}"/>${earth(xz - 22, L2y + 6)}`;
   s += `<text class="${inSvc ? "val" : "lbl"}" x="500" y="${L2y + 16}" text-anchor="middle">L2 Parallel Circuit, ${{ parallel_in_service: "In Service", parallel_out_grounded: "Out of Service, Earthed at Both Ends", parallel_out_open: "Out of Service, Isolated" }[scen]}</text>`;
+  if (stgIdx > 0) {
   // faults (bolt down from L1, up from L2)
   const bolt = (x, y, dir, grounded) => {
     let o = `<g transform="translate(${x} ${y}) scale(1 ${dir})"><path class="bolt" d="M3 2 l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/>`;
@@ -731,6 +732,7 @@ function renderNetwork() {
     s += `<g opacity="${sg.faults[1] ? 1 : 0.25}">${bolt(x2, on2 ? L2y : L1y, on2 ? -1 : 1, false)}</g>`;
     s += `<text class="flt" x="${x2 + 12}" y="${on2 ? L2y - 30 : L1y + 50}" style="font-size:11px">${p.fault2_type}${on2 ? " on L2" : ""}, +${p.fault2_delay_ms} ms</text>`;
   }
+  }
   // series capacitors
   if (p.sc_location !== "none") {
     const xs = { local: [xa + 16], remote: [xz - 16], both: [xa + 16, xz - 16] }[p.sc_location];
@@ -738,6 +740,7 @@ function renderNetwork() {
     const scR = p.sc_location === "remote";
     s += `<text class="lbl" x="${scR ? xz - 26 : xa + 26}" y="${L2y + 16}" text-anchor="${scR ? "end" : "start"}" style="font-size:10.5px">SC ${p.sc_comp_pct} %${p.sc_mov === "on" ? " + MOV" : ""}</text>`;
   }
+  if (stgIdx > 0) {
   // breaker operation
   if (p.cb_trip !== "none") {
     const tl = [];
@@ -746,24 +749,25 @@ function renderNetwork() {
     const ar = p.ar_mode === "reclose" ? `, ${p.cb_poles === "single" ? "single-pole" : "three-pole"} auto-reclose after ${p.ar_dead_ms} ms` : "";
     s += `<text class="acc" x="500" y="${L2y + 58}" text-anchor="middle" style="font-size:10.5px">${p.cb_poles === "single" ? "Single-pole" : "Three-pole"} trip ${tl.join(", ")}${ar}</text>`;
   }
-  // recorders
-  const fsT = fsTxt(p.sampling_rate_hz / (p.rec_decimate || 1));
-  for (const [end, x] of [["local", xa - 4], ["remote", xz + 4]]) {
-    if (!ends.includes(end)) continue;
-    const dir = end === "local" ? 1 : -1;
-    s += `<path class="sig" d="M${x} ${L1y - 6} V36"/>`;
-    s += `<path class="sig" d="M${x + 9.5 * dir} ${L2y} h${14 * dir} V${L1y + 12} H${x + 23.5 * dir} V${L1y - 20} H${x + 8 * dir} V36" style="${useIN ? "opacity:.25" : ""}"/>`;
-    s += `<rect class="relay" x="${x - 62}" y="4" width="124" height="32" rx="4"/><text class="acc" x="${x}" y="18" text-anchor="middle">Recorder ${end === "local" ? "L" : "R"}</text>`;
-    s += `<text class="lbl" x="${x}" y="31" text-anchor="middle" style="font-size:10px">${String(p.channels || "").trim() ? E.selectedChannels(p).length + " channels" : "3V + 3I + " + (useIN ? "IN" : "INp")}, ${fsT}</text>`;
   }
   // line impedances (per km): Z1, Z0, Z0M on three lines
   const zl = [["Z1", p.r1_ohm_km, p.x1_ohm_km], ["Z0", p.r0_ohm_km, p.x0_ohm_km], ["Z0M", p.r0m_ohm_km, p.x0m_ohm_km]];
   zl.forEach(([n, r, x], k) => { s += `<text class="val mono" x="500" y="${L2y + 78 + 15 * k}" text-anchor="middle">${n.padEnd(3, "\u2007")} ${cplx(r, x, "Ω/km")}</text>`; });
   // current contribution from each end of each circuit, for the stage shown
   const cur = (I, x, y0, anchor, open) => ["A", "B", "C"].map((ph, i) => `<text class="mono" x="${x}" y="${y0 + 12 * i}" text-anchor="${anchor}" style="font-size:10px;fill:var(--p${ph.toLowerCase()})">I${ph} ${stTxt(I[i], "A")}${open.includes(ph) ? " (pole open)" : ""}</text>`).join("");
-  s += cur(sg.local.I, xa + 30, L1y - 46, "start", cbOpen("local", 1)) + cur(sg.remote.I, xz - 30, L1y - 46, "end", cbOpen("remote", 1));
-  if (inSvc || cbOpen("local", 2).length || cbOpen("remote", 2).length || scen === "parallel_out_open") {
-    s += cur(sg.local.I2, xa + 30, L2y + 18, "start", cbOpen("local", 2)) + cur(sg.remote.I2, xz - 30, L2y + 18, "end", cbOpen("remote", 2));
+  // prefault: load flow P + jQ into each circuit at each end (MW, Mvar); later stages: phase currents
+  const flow = (e, I2) => { const I = I2 ? e.I2 : e.I; let P = 0, Q = 0; for (let i = 0; i < 3; i++) { P += e.V[i][0] * I[i][0] + e.V[i][1] * I[i][1]; Q += e.V[i][1] * I[i][0] - e.V[i][0] * I[i][1]; } return [P / 1e6, Q / 1e6]; };
+  const pqTxt = ([P, Q]) => `${fx(P, 1)} ${Q < 0 ? "−" : "+"} j${fx(Math.abs(Q), 1)} MVA`;
+  const flowT = (e, I2, x, y, anchor) => `<text class="val mono" x="${x}" y="${y}" text-anchor="${anchor}">P + jQ = ${pqTxt(flow(e, I2))}</text>`;
+  if (stgIdx === 0) {
+    s += flowT(sg.local, false, xa + 10, L1y - 26, "start") + flowT(sg.remote, false, xz - 10, L1y - 26, "end");
+    if (inSvc) s += flowT(sg.local, true, xa + 10, L2y + 34, "start") + flowT(sg.remote, true, xz - 10, L2y + 34, "end");
+    s += `<text class="lbl" x="500" y="38" text-anchor="middle" style="font-size:10px">Load flow into each circuit from its bus (positive = from the bus into the line).</text>`;
+  } else {
+    s += cur(sg.local.I, xa + 30, L1y - 46, "start", cbOpen("local", 1)) + cur(sg.remote.I, xz - 30, L1y - 46, "end", cbOpen("remote", 1));
+    if (inSvc || cbOpen("local", 2).length || cbOpen("remote", 2).length || scen === "parallel_out_open") {
+      s += cur(sg.local.I2, xa + 30, L2y + 18, "start", cbOpen("local", 2)) + cur(sg.remote.I2, xz - 30, L2y + 18, "end", cbOpen("remote", 2));
+    }
   }
   // stage title
   s += `<text class="ttl" x="500" y="22" text-anchor="middle">${sg.title}${sg.approx ? " (short stage, approximate)" : ""}</text>`;
