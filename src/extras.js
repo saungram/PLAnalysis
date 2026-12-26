@@ -136,7 +136,7 @@ async function buildReportCanvas() {
   const blocks = [];
   for (const pt of parts) { const hh = pt.im.height * (W - 2 * pad) / pt.im.width; blocks.push({ ...pt, h: hh }); h += hh + 34; }
   const ends = endSel === "both" ? ["local", "remote"] : [endSel], colW = (W - 2 * pad - (ends.length - 1) * 16) / ends.length;
-  const rows = [...new Set(plotCv.map((c) => c.dataset.k))].sort();
+  const rows = [...new Set(plotCv.map((c) => c.dataset.k))];   // screen order (bus V, line V, currents ...)
   const rowH = rows.map((k) => { const c = plotCv.find((x) => x.dataset.k === k); return c.clientHeight * colW / c.clientWidth; });
   h += 34 + rowH.reduce((a, b) => a + b + 10, 0);
   if (latImg) h += 34 + latImg.ratio * (W - 2 * pad) + 70;

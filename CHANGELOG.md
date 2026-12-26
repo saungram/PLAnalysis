@@ -3,6 +3,13 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.3.1] - 2026-12-26
+
+### Added
+- **Line voltage waveforms**: the Waveforms tab plots the phase-to-earth voltages VA, VB and VC on the line side of the L1 breaker, under the
+  bus voltage, at each end shown (and in the PNG/PDF report). Shown for simulations; the recorded channels are
+  unchanged.
+
 ## [2.3.0] - 2026-12-26
 
 ### Added

@@ -1040,11 +1040,12 @@ function niceTicks(a, b, n) {
 const EXT_COL = ["--pa", "--pb", "--pc", "--pn", "--pn2", "--accent"];
 function extSeries(end, unit) {
   const d = PV.data[end]; if (!d.ext) return [];
-  const list = d.ext.filter((x) => (E.CHANNEL_INFO.find((c) => c[0] === x.id) || [])[2] === unit);
+  const list = d.ext.filter((x) => (E.CHANNEL_INFO.find((c) => c[0] === x.id) || [])[2] === unit && !(d.Vl && /^V[ABC]l$/.test(x.id)));   // line voltage has its own plot
   return list.map((x, i) => { const ph = "ABC".indexOf(x.id.replace(/[lp]$/, "").slice(-1)); return [x.data, ph >= 0 ? ["--pa", "--pb", "--pc"][ph] : EXT_COL[(i + 3) % EXT_COL.length], 1.1, x.id]; });
 }
 function plotSpec(end, k) {
   const d = PV.data[end], useIN = PV.p.in_channel === "IN";
+  if (k === 5) return { title: "Line voltage, phase to earth (L1, line side)", unit: "kV", series: d.Vl ? [[d.Vl[0], "--pa"], [d.Vl[1], "--pb"], [d.Vl[2], "--pc"]] : [] };
   if (k >= 3) {
     const unit = k === 3 ? "V" : "A", ser = extSeries(end, unit);
     return { title: `Other channels: ${ser.map((x) => x[3]).join(", ")}`, unit: unit === "V" ? "kV" : "kA", series: ser };
@@ -1063,18 +1064,18 @@ function legendHTML() {
 }
 const PAD = { l: 50, r: 10, t: 22, b: 20 };
 function syncExtraCanvases() {
-  for (const cv of CANVASES) { const k = Number(cv.dataset.k); if (k < 3) continue; const show = !!(PV && extSeries(cv.dataset.e, k === 3 ? "V" : "A").length); cv.style.display = show ? "" : "none"; }
+  for (const cv of CANVASES) { const k = Number(cv.dataset.k); if (k === 5) { cv.style.display = PV && !PV.rec && PV.data.local.Vl ? "" : "none"; continue; } if (k < 3) continue; const show = !!(PV && extSeries(cv.dataset.e, k === 3 ? "V" : "A").length); cv.style.display = show ? "" : "none"; }
 }
 function draw() {
   syncExtraCanvases();
   $("legend").innerHTML = legendHTML();
   const font = "11px " + cssv("--font");
   // shared y-range per plot row so both ends are directly comparable
-  const ranges = [null, null, null, null, null];
+  const ranges = [null, null, null, null, null, null];
   if (PV) {
     const fs = PV.fs, i0 = Math.max(0, Math.floor(view.t0 * fs)), i1 = Math.min(PV.N - 1, Math.ceil(view.t1 * fs));
     const endsOn = endSel === "both" ? ["local", "remote"] : [endSel];
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 6; k++) {
       let ymin = Infinity, ymax = -Infinity;
       for (const e of endsOn) for (const [a] of plotSpec(e, k).series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
       if (k < 3 && !PV.rec) for (const e of endsOn) for (const o of recOverlay(e, k)) { const [a0, a1] = recIdx(o.rec, view.t0 - o.off, view.t1 - o.off); for (let i = a0; i <= a1; i++) { const v = o.a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; } }

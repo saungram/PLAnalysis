@@ -505,8 +505,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
           <p class="muted small" id="pbNote" style="margin:6px 0 0"></p>
         </div>
         <div class="plots both" id="plots">
-          <div class="col" id="col-local"><div class="lab">Local end</div><canvas data-e="local" data-k="0"></canvas><canvas data-e="local" data-k="1"></canvas><canvas data-e="local" data-k="2"></canvas><canvas data-e="local" data-k="3"></canvas><canvas data-e="local" data-k="4"></canvas></div>
-          <div class="col" id="col-remote"><div class="lab">Remote end</div><canvas data-e="remote" data-k="0"></canvas><canvas data-e="remote" data-k="1"></canvas><canvas data-e="remote" data-k="2"></canvas><canvas data-e="remote" data-k="3"></canvas><canvas data-e="remote" data-k="4"></canvas></div>
+          <div class="col" id="col-local"><div class="lab">Local end</div><canvas data-e="local" data-k="0"></canvas><canvas data-e="local" data-k="5"></canvas><canvas data-e="local" data-k="1"></canvas><canvas data-e="local" data-k="2"></canvas><canvas data-e="local" data-k="3"></canvas><canvas data-e="local" data-k="4"></canvas></div>
+          <div class="col" id="col-remote"><div class="lab">Remote end</div><canvas data-e="remote" data-k="0"></canvas><canvas data-e="remote" data-k="5"></canvas><canvas data-e="remote" data-k="1"></canvas><canvas data-e="remote" data-k="2"></canvas><canvas data-e="remote" data-k="3"></canvas><canvas data-e="remote" data-k="4"></canvas></div>
         </div>
         <div class="row" style="justify-content:space-between;align-items:flex-start">
           <div class="legend" id="legend"></div>
@@ -671,7 +671,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 
 <h4 id="h5">5 Waveforms</h4>
 <h5 id="h5-1">5.1 Simulating a case</h5>
-<p>Pick a case and press <b>Simulate</b>. Show either end or both side by side. Drag (or swipe on a phone) to zoom, use the zoom buttons (<i>Fault ±10 ms</i>, <i>TW, 1 ms</i>), and <b>Full</b> to reset. Numbered markers and a list show the events (faults, trips, pole openings, recloses).</p>
+<p>Pick a case and press <b>Simulate</b>. Show either end or both side by side. The plots are bus voltage, line voltage (L1, line side of the breaker; it differs from the bus voltage when the breaker is open, with series capacitors, or on a pole kept open in the dead time), faulted-circuit current, residual currents, and any other recorded channels. Drag (or swipe on a phone) to zoom, use the zoom buttons (<i>Fault ±10 ms</i>, <i>TW, 1 ms</i>), and <b>Full</b> to reset. Numbered markers and a list show the events (faults, trips, pole openings, recloses).</p>
 <h5 id="h5-4">5.4 Playback bar</h5>
 <p>Above the traces, after a simulation, one cursor ties the network, the waveforms and the values to the same instant. The small diagram shows each breaker pole (filled = closed, hollow red = open), the active faults and which poles are open. The table gives the L1 current and line voltage (pu) of phases A, B and C at both ends, from a one-cycle DFT ending at the cursor. Drag the slider, click a trace, press ← or →, or press an event button (Prefault, Fault 1, Local Trip, Dead Time, Reclose ...) to move the cursor. <b>Play</b> runs the case in slow motion at the chosen speed (1/50 plays 200 ms in 10 s); the view follows the cursor when zoomed. Within one cycle after an event the phasors are still settling, as noted under the bar; the waveforms are exact at every instant.</p>
 <h5 id="h5-2">5.2 Recorded COMTRADE files</h5>
@@ -710,7 +710,10 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 <p><code>python/plas_cli.py</code> runs the same engine as the app from the command line (<code>pip install mini-racer</code>), with sweeps, Monte Carlo and parallel jobs, and writes the same files byte for byte. For example <code>python plas_cli.py --config settings.json --jobs 4</code>. <code>python/validate.py</code> checks the engine against an independent Python implementation.</p>
 
 <h4 id="h9">9 Changelog</h4>
-<div class="chlog"><h6 class='v'>[2.3.0] - 2026-12-26</h6>
+<div class="chlog"><h6 class='v'>[2.3.1] - 2026-12-26</h6>
+<div class='k'>Added</div>
+<ul><li><b>Line voltage waveforms</b>: the Waveforms tab plots the phase-to-earth voltages VA, VB and VC on the line side of the L1 breaker, under the bus voltage, at each end shown (and in the PNG/PDF report). Shown for simulations; the recorded channels are unchanged.</li></ul>
+<h6 class='v'>[2.3.0] - 2026-12-26</h6>
 <div class='k'>Added</div>
 <ul><li><b>Playback bar</b> on the Waveforms tab: one cursor for a small network diagram (breaker poles A/B/C, active faults), the traces and a table of A/B/C current and line voltage at both ends. Drag the slider, click a trace, use ← / →, jump with event buttons (Prefault, Fault 1, Local Trip, Dead Time, Reclose ...), or press <b>Play</b> with a speed choice (1/1000 to 1/10). A note shows while phasors are settling after an event.</li><li><b>Unbalance readout</b> on the Network Prefault stage: I2/I1 and I0/I1 at each line end and V2/V1 at each bus.</li><li><b>Phase arrangement</b> in the Tower Geometry pop-up: L2 phase order relative to L1 (like phasing ABC/ABC, reverse phasing ABC/CBA and the other four orders).</li><li><b>Tower library</b> in the Tower Geometry pop-up: typical double-circuit towers for 132 kV (single Panther), 220 kV (single Zebra), 400 kV (twin or quad Moose) and 500 kV (quad Bersimis). Dimensions are typical values for each voltage class, not a specific utility&#x27;s design; conductor data are from ACSR data sheets.</li></ul>
 <div class='k'>Changed</div>
@@ -829,7 +832,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.3.0";
+const ENGINE_VERSION = "2.3.1";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -3627,11 +3630,12 @@ function niceTicks(a, b, n) {
 const EXT_COL = ["--pa", "--pb", "--pc", "--pn", "--pn2", "--accent"];
 function extSeries(end, unit) {
   const d = PV.data[end]; if (!d.ext) return [];
-  const list = d.ext.filter((x) => (E.CHANNEL_INFO.find((c) => c[0] === x.id) || [])[2] === unit);
+  const list = d.ext.filter((x) => (E.CHANNEL_INFO.find((c) => c[0] === x.id) || [])[2] === unit && !(d.Vl && /^V[ABC]l$/.test(x.id)));   // line voltage has its own plot
   return list.map((x, i) => { const ph = "ABC".indexOf(x.id.replace(/[lp]$/, "").slice(-1)); return [x.data, ph >= 0 ? ["--pa", "--pb", "--pc"][ph] : EXT_COL[(i + 3) % EXT_COL.length], 1.1, x.id]; });
 }
 function plotSpec(end, k) {
   const d = PV.data[end], useIN = PV.p.in_channel === "IN";
+  if (k === 5) return { title: "Line voltage, phase to earth (L1, line side)", unit: "kV", series: d.Vl ? [[d.Vl[0], "--pa"], [d.Vl[1], "--pb"], [d.Vl[2], "--pc"]] : [] };
   if (k >= 3) {
     const unit = k === 3 ? "V" : "A", ser = extSeries(end, unit);
     return { title: `Other channels: ${ser.map((x) => x[3]).join(", ")}`, unit: unit === "V" ? "kV" : "kA", series: ser };
@@ -3650,18 +3654,18 @@ function legendHTML() {
 }
 const PAD = { l: 50, r: 10, t: 22, b: 20 };
 function syncExtraCanvases() {
-  for (const cv of CANVASES) { const k = Number(cv.dataset.k); if (k < 3) continue; const show = !!(PV && extSeries(cv.dataset.e, k === 3 ? "V" : "A").length); cv.style.display = show ? "" : "none"; }
+  for (const cv of CANVASES) { const k = Number(cv.dataset.k); if (k === 5) { cv.style.display = PV && !PV.rec && PV.data.local.Vl ? "" : "none"; continue; } if (k < 3) continue; const show = !!(PV && extSeries(cv.dataset.e, k === 3 ? "V" : "A").length); cv.style.display = show ? "" : "none"; }
 }
 function draw() {
   syncExtraCanvases();
   $("legend").innerHTML = legendHTML();
   const font = "11px " + cssv("--font");
   // shared y-range per plot row so both ends are directly comparable
-  const ranges = [null, null, null, null, null];
+  const ranges = [null, null, null, null, null, null];
   if (PV) {
     const fs = PV.fs, i0 = Math.max(0, Math.floor(view.t0 * fs)), i1 = Math.min(PV.N - 1, Math.ceil(view.t1 * fs));
     const endsOn = endSel === "both" ? ["local", "remote"] : [endSel];
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 6; k++) {
       let ymin = Infinity, ymax = -Infinity;
       for (const e of endsOn) for (const [a] of plotSpec(e, k).series) for (let i = i0; i <= i1; i++) { const v = a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
       if (k < 3 && !PV.rec) for (const e of endsOn) for (const o of recOverlay(e, k)) { const [a0, a1] = recIdx(o.rec, view.t0 - o.off, view.t1 - o.off); for (let i = a0; i <= a1; i++) { const v = o.a[i]; if (v < ymin) ymin = v; if (v > ymax) ymax = v; } }
@@ -4704,7 +4708,7 @@ async function buildReportCanvas() {
   const blocks = [];
   for (const pt of parts) { const hh = pt.im.height * (W - 2 * pad) / pt.im.width; blocks.push({ ...pt, h: hh }); h += hh + 34; }
   const ends = endSel === "both" ? ["local", "remote"] : [endSel], colW = (W - 2 * pad - (ends.length - 1) * 16) / ends.length;
-  const rows = [...new Set(plotCv.map((c) => c.dataset.k))].sort();
+  const rows = [...new Set(plotCv.map((c) => c.dataset.k))];   // screen order (bus V, line V, currents ...)
   const rowH = rows.map((k) => { const c = plotCv.find((x) => x.dataset.k === k); return c.clientHeight * colW / c.clientWidth; });
   h += 34 + rowH.reduce((a, b) => a + b + 10, 0);
   if (latImg) h += 34 + latImg.ratio * (W - 2 * pad) + 70;
