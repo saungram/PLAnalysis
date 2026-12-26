@@ -3,6 +3,15 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.2.3] - 2026-12-26
+
+### Changed
+- **Tower geometry** defaults: the Transposed switch starts off (untransposed line) and two earth wires
+  (Double, at x = ±6 m, 47 m high) are fitted. Direct Entry is still the default line data, and saved settings
+  keep their own geometry.
+- **Recording** is now the last group of the parameter panel, after Current Transformer, Voltage Transformer
+  and Recorder. Help chapter 2 follows the same order.
+
 ## [2.2.2] - 2026-12-25
 
 ### Changed

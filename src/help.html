@@ -38,10 +38,10 @@
 </ul>
 <h5 id="h2-4">2.4 Tower geometry pop-up</h5>
 <ul>
-  <li><b>Transposed</b> switch: on, the app uses the derived sequence data of an ideally transposed line; off, it builds a full six-mode untransposed model, so the phases are unbalanced (the sequence values shown are then averages).</li>
+  <li><b>Transposed</b> switch (off by default, so a new geometry is untransposed): on, the app uses the derived sequence data of an ideally transposed line; off, it builds a full six-mode untransposed model, so the phases are unbalanced (the sequence values shown are then averages).</li>
   <li><b>Phase conductor positions</b>: x (horizontal) and height y at the tower for A1, B1, C1 (circuit L1) and A2, B2, C2 (L2). The average height used is the tower height minus 2/3 of the sag.</li>
   <li><b>Phase conductor</b>: sub-conductors per bundle, bundle spacing, diameter, AC resistance, GMR/radius ratio and sag.</li>
-  <li><b>Earth wires</b>: None, Single or Double, each with its position, and their own bundling, diameter, resistance, GMR/radius and sag. Earth wires are eliminated (Kron reduction), as they are earthed at every tower.</li>
+  <li><b>Earth wires</b>: None, Single or Double (default Double, at x = ±6 m, 47 m high), each with its position, and their own bundling, diameter, resistance, GMR/radius and sag. Earth wires are eliminated (Kron reduction), as they are earthed at every tower.</li>
   <li><b>Earth resistivity</b> (Ω·m), used for the earth return (Carson, by the Deri complex-depth formula).</li>
   <li>The calculated Z1, Z0, Z0M, B1, B0, B0M, Zc and v update as you type. <b>Use Tower Geometry</b> fills the sequence fields of the Line group, which then stay locked. <b>Cancel</b> restores what was there, and <b>Direct Entry</b> brings your own values back.</li>
 </ul>
@@ -58,19 +58,19 @@
 <p>Capacitors at both ends, one end or none, sized as a percentage of the line X1, with optional MOV protection (rated current and protective level in pu of the rated capacitor voltage). With <b>None</b> the other settings are greyed out; with the MOV off, its protective level is greyed out.</p>
 <h5 id="h2-8">2.8 Arc and high-impedance fault</h5>
 <p>This section appears only when Fault 1 or Fault 2 uses the arcing or high-impedance model, and shows only the settings of the models in use (separated by a line when both are used). <b>Arcing fault</b>: arc length, voltage gradient and time constant of a dynamic arc in series with Rf. <b>High-impedance fault</b> (Emanuel model): two diode branches with thresholds and resistances, with a random variation of R and its seed.</p>
-<h5 id="h2-9">2.9 Recording</h5>
+<h5 id="h2-9">2.9 Current transformer</h5>
+<p><b>CT Primary</b> and <b>CT Secondary</b> (A) set the ratio written to the COMTRADE files; the CT Ratio is shown below them. The model is ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
+<h5 id="h2-10">2.10 Voltage transformer</h5>
+<p><b>VT Primary</b> and <b>VT Secondary</b> (V) set the ratio written to the COMTRADE files; the VT Ratio is shown below them. The model is ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
+<h5 id="h2-11">2.11 Recorder</h5>
+<p>Anti-alias filter (Butterworth 2nd or 4th order) and its cut-off (0 = automatic), recorder rate as a fraction of the simulation rate, ADC resolution with full-scale voltage and current, and noise by signal-to-noise ratio with its seed. Settings that have no effect with the current choices are greyed out. Values stay in primary units, and everything downstream (plots, files, TW location, phasors) uses the measured signals.</p>
+<h5 id="h2-12">2.12 Recording</h5>
 <ul>
   <li>Duration, prefault share of the record, sampling rate (up to 2 MHz; 10 MHz is accepted) and internal oversampling.</li>
   <li><b>Record At</b>: local end, remote end or both.</li>
   <li><b>Channels To Record</b>: a grid with columns A, B, C, N for bus voltage, line voltage (line side of the breaker), line L1 current, line L2 current, fault voltage and current, capacitor voltage and MOV current. Hover a box for the channel name used in the files.</li>
   <li>COMTRADE data format, standard revision and file layout (see 4.3) and the station name (default PLAS).</li>
 </ul>
-<h5 id="h2-10">2.10 Current transformer</h5>
-<p><b>CT Primary</b> and <b>CT Secondary</b> (A) set the ratio written to the COMTRADE files; the CT Ratio is shown below them. The model is ideal, or a saturating core (saturation voltage, secondary burden, saturation exponent S and remanent flux). The settings of the saturating model are greyed out while the CT is ideal.</p>
-<h5 id="h2-11">2.11 Voltage transformer</h5>
-<p><b>VT Primary</b> and <b>VT Secondary</b> (V) set the ratio written to the COMTRADE files; the VT Ratio is shown below them. The model is ideal, or a capacitor VT (C1 + C2, intermediate voltage, burden). A CVT removes most travelling-wave content from the voltages, so use currents for TW location with a CVT.</p>
-<h5 id="h2-12">2.12 Recorder</h5>
-<p>Anti-alias filter (Butterworth 2nd or 4th order) and its cut-off (0 = automatic), recorder rate as a fraction of the simulation rate, ADC resolution with full-scale voltage and current, and noise by signal-to-noise ratio with its seed. Settings that have no effect with the current choices are greyed out. Values stay in primary units, and everything downstream (plots, files, TW location, phasors) uses the measured signals.</p>
 <h5 id="h2-13">2.13 Presets, files and links</h5>
 <p><b>Presets</b> under the parameters hold example cases and your own saved presets (kept in this browser). <b>Load</b> and <b>Save</b> read and write <code>settings.json</code>. <b>Share link</b> copies a link that opens the app with the same settings. <b>Reset defaults</b> restores the defaults.</p>
 

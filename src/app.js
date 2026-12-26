@@ -104,15 +104,6 @@ const PANEL = [
     ["hif_rp_ohm", "HIF positive R", "Ω"], ["hif_rn_ohm", "HIF negative R", "Ω"],
     ["hif_var_pct", "HIF R variation", "%"], ["hif_seed", "Random seed", ""]],
     (p) => { const m = faultModels(p), t = []; if (m.has("arc")) t.push(`arc ${p.arc_length_m} m`); if (m.has("hif")) t.push(`HIF ${p.hif_rp_ohm} Ω`); return t.join(", "); }],
-  ["Recording", true, [
-    ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "%"],
-    ["sampling_rate_hz", "Sampling rate", "Hz", "fs"], ["oversample", "Internal oversampling", "×"],
-    ["ends", "Record at", "", "ends"],
-    ["channels", "Channels to record", "", "channels"],
-    ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
-    ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
-    ["comtrade_layout", "File layout", "", [["cff", "Single .cff file (2013)"], ["cfg_dat", ".cfg + .dat pair"]]],
-    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
   ["Current transformer", false, [
     ["ct_primary", "CT primary", "A"], ["ct_secondary", "CT secondary", "A"], ["#ratio", "ctRatio"],
     ["ct_model", "CT model", "", [["ideal", "Ideal"], ["saturating", "Saturating core"]]], ["ct_vs_v", "CT saturation voltage", "V"],
@@ -129,6 +120,15 @@ const PANEL = [
     ["adc_bits", "ADC resolution (0 = off)", "bit"], ["noise_snr_db", "Noise SNR (0 = off)", "dB"],
     ["adc_v_fs_pu", "ADC full scale, V", "pu"], ["adc_i_fs_pu", "ADC full scale, I", "× CT"], ["noise_seed", "Noise seed", ""]],
     (p) => { const t = []; if (p.aa_filter !== "none") t.push("AA"); if (p.rec_decimate > 1) t.push("÷" + p.rec_decimate); if (p.adc_bits > 0) t.push(p.adc_bits + " bit"); if (p.noise_snr_db > 0) t.push(p.noise_snr_db + " dB"); return t.length ? t.join(", ") : "ideal"; }],
+  ["Recording", true, [
+    ["duration_ms", "Duration", "ms"], ["prefault_pct", "Prefault", "%"],
+    ["sampling_rate_hz", "Sampling rate", "Hz", "fs"], ["oversample", "Internal oversampling", "×"],
+    ["ends", "Record at", "", "ends"],
+    ["channels", "Channels to record", "", "channels"],
+    ["comtrade_format", "COMTRADE data format", "", [["ascii", "ASCII"], ["binary", "Binary 16-bit"], ["binary32", "Binary 32-bit (2013 only)"], ["float32", "Float 32 (2013 only)"]]],
+    ["comtrade_rev", "Standard revision", "", [["2013", "2013 (latest)"], ["1999", "1999"]]],
+    ["comtrade_layout", "File layout", "", [["cff", "Single .cff file (2013)"], ["cfg_dat", ".cfg + .dat pair"]]],
+    ["station_name", "Station name", ""]], (p) => `${fsTxt(p.sampling_rate_hz)}, ${E.selectedChannels(p).length} ch, ${p.comtrade_layout === "cff" ? ".cff" : ".cfg/.dat"}`],
 ];
 const FULL = new Set(["line_model", "channels", "fault_circuit", "fault_model", "fault_persistence", "fault2_circuit", "fault2_model", "fault2_persistence", "cb_trip", "cb_poles", "sc_location", "scenario", "angle_reference", "ends", "in_channel", "comtrade_format", "comtrade_layout", "station_name"]);
 const FS_OPTIONS = [10000, 20000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000];
@@ -395,7 +395,7 @@ const GEO_KEYS = () => [...$("geoDlg").querySelectorAll("[data-key]")].map((el) 
 function openGeo() {
   const dlg = $("geoDlg");
   geoSnap = { li: $("p_line_input").value, v: Object.fromEntries(GEO_KEYS().map((k) => [k, $("p_" + k).value])) };
-  $("geoTransp").checked = $("p_line_input").value !== "geometry_untransposed";
+  $("geoTransp").checked = $("p_line_input").value === "geometry_transposed";  // untransposed unless chosen
   geoFromHidden(); geoCalc(); dlg.showModal();
 }
 function closeGeo(apply) {

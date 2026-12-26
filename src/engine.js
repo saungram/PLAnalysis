@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.2.2";
+const ENGINE_VERSION = "2.2.3";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -42,7 +42,7 @@ const DEFAULTS = {
   adc_bits: 0, adc_v_fs_pu: 2.0, adc_i_fs_pu: 40.0, noise_snr_db: 0.0, noise_seed: 1,
   // v2: line constants from tower geometry (sequence data is used unless line_input says otherwise)
   line_input: "sequence", line_model: "constant",
-  geo_phase_xy: "-7.5 38; -9.5 29; -7.5 20; 7.5 38; 9.5 29; 7.5 20", geo_ew_xy: "0 47",
+  geo_phase_xy: "-7.5 38; -9.5 29; -7.5 20; 7.5 38; 9.5 29; 7.5 20", geo_ew_xy: "-6 47; 6 47",
   geo_sag_m: 12.0, geo_bundle: 4, geo_bundle_spacing_m: 0.45,
   geo_cond_diam_mm: 31.8, geo_cond_r_ohm_km: 0.068, geo_cond_gmr_ratio: 0.81,
   geo_ew_bundle: 1, geo_ew_bundle_spacing_m: 0.3, geo_ew_diam_mm: 16.0, geo_ew_r_ohm_km: 0.36, geo_ew_gmr_ratio: 0.5, geo_ew_sag_m: 8.0, earth_rho_ohm_m: 100.0,
