@@ -5,7 +5,7 @@
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.2.3";
+const ENGINE_VERSION = "2.3.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -1521,19 +1521,34 @@ function networkStages(base) {
     let re = 0, im = 0; for (let k = k0; k < k1; k++) { const a = w * k / fs; re += x[k] * Math.cos(a); im -= x[k] * Math.sin(a); }
     return [re * Math.SQRT2 / Nc, im * Math.SQRT2 / Nc];
   };
+  const stages = stageList(r.events, r.faults, T);
+  stages.forEach((sg, i) => {
+    const nx = stages[i + 1];
+    const span = sg.t1 - sg.t0, te = nx ? sg.t1 - 0.0005 : Math.min(T, sg.t0 + 0.15);
+    sg.approx = i > 0 && te - sg.t0 < 1 / p.frequency_hz;
+    sg.te = te;
+    const ph = (V, I1, I2) => ({ V: V.map((x) => dft(x, te)), I: I1.map((x) => dft(x, te)), I2: I2.map((x) => dft(x, te)) });
+    sg.local = ph(r.V_local, r.I1_local, r.I2_local); sg.remote = ph(r.V_remote, r.I1_remote, r.I2_remote);
+    sg.span = span;
+  });
+  return { tf: r.tf, stages, faults: r.faults };
+}
+// Split a simulation's event list into stages (prefault, faults, trips, dead time, reclose ...), with the
+// breaker poles open and the faults active during each stage. Used by the network view and the playback bar.
+function stageList(events, faults, T) {
   const kind = (t) => /pole [ABC] open/.test(t) ? "open" : / reclose$/.test(t) ? "close" : / extinguished$/.test(t) ? "ext" : /^F\d .* on L\d at/.test(t) ? "fault" : null;
-  const evs = r.events.filter((e) => kind(e.text));
+  const evs = events.filter((e) => kind(e.text));
   const clusters = [];
   for (const e of evs) { const c = clusters[clusters.length - 1]; if (c && e.t - c.t < 0.010) c.ev.push(e); else clusters.push({ t: e.t, ev: [e] }); }
-  const st = { cb: {}, faults: r.faults.map(() => false), reclosed: false };
+  const st = { cb: {}, faults: faults.map(() => false), reclosed: false };
   const snap = () => ({ cb: JSON.parse(JSON.stringify(st.cb)), faults: st.faults.slice() });
   const stages = [{ key: "pre", t0: 0, t1: clusters.length ? clusters[0].t : T, ...snap(), ev: [] }];
   clusters.forEach((c, i) => {
     for (const e of c.ev) {
       const m = e.text.match(/^(Local|Remote) CB L(\d)/), k = kind(e.text);
       if (m) { const id = m[1].toLowerCase() + m[2]; st.cb[id] = st.cb[id] || []; if (k === "open") { const ph = e.text.match(/pole ([ABC]) open/)[1]; if (!st.cb[id].includes(ph)) st.cb[id].push(ph); } if (k === "close") { st.cb[id] = []; st.reclosed = true; } }
-      if (k === "fault") st.faults[r.faults.findIndex((f) => e.text.startsWith(f.label + " "))] = true;
-      if (k === "ext") st.faults[r.faults.findIndex((f) => e.text.startsWith(f.label + " "))] = false;
+      if (k === "fault") st.faults[faults.findIndex((f) => e.text.startsWith(f.label + " "))] = true;
+      if (k === "ext") st.faults[faults.findIndex((f) => e.text.startsWith(f.label + " "))] = false;
     }
     stages.push({ key: "s" + i, t0: c.t, t1: i + 1 < clusters.length ? clusters[i + 1].t : T, ...snap(), ev: c.ev.map((e) => e.text), reclosedBefore: st.reclosed });
   });
@@ -1551,18 +1566,12 @@ function networkStages(base) {
       sg.title = firstNonExt && firstNonExt.ev.some((t) => kind(t) === "close") ? "Dead Time" : `${ends(sg.ev)} ${re ? "Re-Trip" : "Trip"}`;
       if (!nx && !anyClosed && sg.faults.some((f) => f)) sg.title = `${ends(sg.ev)} ${re ? "Re-Trip" : "Trip"}, Line Open`;
     } else if (k.includes("ext")) sg.title = i > 0 && stages[i - 1].title === "Dead Time" ? "Dead Time, Fault Extinguished" : "Fault Extinguished";
-    const span = sg.t1 - sg.t0, te = nx ? sg.t1 - 0.0005 : Math.min(T, sg.t0 + 0.15);
-    sg.approx = i > 0 && te - sg.t0 < 1 / p.frequency_hz;
-    sg.te = te;
-    const ph = (V, I1, I2) => ({ V: V.map((x) => dft(x, te)), I: I1.map((x) => dft(x, te)), I2: I2.map((x) => dft(x, te)) });
-    sg.local = ph(r.V_local, r.I1_local, r.I2_local); sg.remote = ph(r.V_remote, r.I1_remote, r.I2_remote);
-    sg.span = span;
   });
-  return { tf: r.tf, stages, faults: r.faults };
+  return stages;
 }
 
 const DCLineEngine = { ENGINE_VERSION, DEFAULTS, ALIASES, SCENARIOS, SCEN_SHORT, FAULT_TYPES, resolveParams,
-  simulate, steadyState, networkStages, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
+  simulate, steadyState, networkStages, stageList, writeComtrade, packCff, caseName, exportCase, buildCases, normaliseFault, modeParams,
   CHANNEL_INFO, selectedChannels, channelData, lineConstants, geometrySequence, lineModel, fdPrepare, fdSection };
 if (typeof module !== "undefined" && module.exports) module.exports = DCLineEngine;
 if (typeof self !== "undefined") self.DCLineEngine = DCLineEngine;

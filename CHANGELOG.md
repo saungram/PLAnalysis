@@ -3,6 +3,24 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.3.0] - 2026-12-26
+
+### Added
+- **Playback bar** on the Waveforms tab: one cursor for a small network diagram (breaker poles A/B/C, active
+  faults), the traces and a table of A/B/C current and line voltage at both ends. Drag the slider, click a
+  trace, use ← / →, jump with event buttons (Prefault, Fault 1, Local Trip, Dead Time, Reclose ...), or press
+  **Play** with a speed choice (1/1000 to 1/10). A note shows while phasors are settling after an event.
+- **Unbalance readout** on the Network Prefault stage: I2/I1 and I0/I1 at each line end and V2/V1 at each bus.
+- **Phase arrangement** in the Tower Geometry pop-up: L2 phase order relative to L1 (like phasing ABC/ABC,
+  reverse phasing ABC/CBA and the other four orders).
+- **Tower library** in the Tower Geometry pop-up: typical double-circuit towers for 132 kV (single Panther),
+  220 kV (single Zebra), 400 kV (twin or quad Moose) and 500 kV (quad Bersimis). Dimensions are typical
+  values for each voltage class, not a specific utility's design; conductor data are from ACSR data sheets.
+
+### Changed
+- The engine's stage splitting (`stageList`) is shared by the Network stages and the playback bar. The preview
+  now also carries the line-side voltages and the parallel-line phase currents.
+
 ## [2.2.3] - 2026-12-26
 
 ### Changed

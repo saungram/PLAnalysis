@@ -258,6 +258,17 @@ table.vi .pz .ang{display:inline-block;min-width:5.2em;text-align:right;color:va
 select.case{font:inherit;font-size:12.5px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:5px;padding:5px 8px;min-height:30px;max-width:100%;width:340px}
 
 /* ---------- sub-sections, switch, line info */
+.pb{border:1px solid var(--line2);border-radius:6px;padding:10px 12px;margin:0 0 12px;background:var(--panel2)}
+.pb-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:4px} .pb-head .mono{color:var(--muted);font-size:12px}
+.pb-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center}
+#pbSld{width:100%;height:auto;max-height:190px;max-width:520px} #pbSld .bus{stroke:var(--ink);stroke-width:4} #pbSld .w{stroke:var(--ink2);stroke-width:1.5;fill:none} #pbSld .w.dim{opacity:.35;stroke-dasharray:4 3}
+#pbSld text{font-size:10px;fill:var(--muted)} #pbSld .pole{stroke-width:1.4} #pbSld .pole.closed{fill:var(--ok,#3f9a5a);stroke:var(--ok,#3f9a5a)} #pbSld .pole.open{fill:var(--plotbg);stroke:var(--fault)}
+#pbSld .bolt{fill:var(--fault)} #pbSld .flt{fill:var(--fault);font-weight:600}
+table.pbtab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums} .pbtab th,.pbtab td{padding:3px 6px;text-align:right;border-top:1px solid var(--line2);font-weight:400} .pbtab td:first-child{text-align:left;color:var(--ink2)} .pbtab th{color:var(--muted)} .pbtab tr.grp td{color:var(--muted);font-size:11px;text-align:left;border-top:0;padding-top:7px}
+#pbSlider{width:100%;margin:8px 0 4px;accent-color:var(--accent)}
+.pb-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .pb-evs{display:flex;gap:4px;flex-wrap:wrap;margin-left:6px} .pb-evs button{font-size:12px;padding:4px 8px} .pb-evs button.on{border-color:var(--accent);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+@media (max-width:760px){.pb-main{grid-template-columns:1fr}}
+.geo-lib{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px 14px;margin:4px 0 12px} .geo-lib .full{grid-column:1/-1} @media (max-width:700px){.geo-lib{grid-template-columns:1fr}}
 .subhd{display:flex;align-items:center;gap:10px;margin:8px 0 -2px;padding-top:10px;border-top:1px dashed var(--line);font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .sw{display:inline-flex;align-items:center;gap:7px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);font-size:12px;margin-left:auto}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}
@@ -484,6 +495,15 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
         <div class="errbox" id="recErr" style="display:none"></div>
         <div id="recList"></div>
         <div class="stale" id="staleNote">The parameters or the selected case changed since this was simulated. <button id="btnRestale" class="primary">Simulate again</button></div>
+        <div class="pb" id="pb" style="display:none">
+          <div class="pb-head"><b id="pbStage"></b><span id="pbClock" class="mono"></span></div>
+          <div class="pb-main"><svg id="pbSld" viewBox="0 0 360 134" role="img" aria-label="Network at the cursor time"></svg><table class="pbtab" id="pbTab"></table></div>
+          <input type="range" id="pbSlider" min="0" max="10000" step="1" value="0" aria-label="Cursor time">
+          <div class="pb-ctl"><button type="button" id="pbPlay" class="primary">Play</button>
+            <select id="pbSpeed" aria-label="Playback speed"><option value="0.001">1/1000 Speed</option><option value="0.005">1/200 Speed</option><option value="0.02" selected>1/50 Speed</option><option value="0.05">1/20 Speed</option><option value="0.1">1/10 Speed</option></select>
+            <span class="pb-evs" id="pbEvs"></span></div>
+          <p class="muted small" id="pbNote" style="margin:6px 0 0"></p>
+        </div>
         <div class="plots both" id="plots">
           <div class="col" id="col-local"><div class="lab">Local end</div><canvas data-e="local" data-k="0"></canvas><canvas data-e="local" data-k="1"></canvas><canvas data-e="local" data-k="2"></canvas><canvas data-e="local" data-k="3"></canvas><canvas data-e="local" data-k="4"></canvas></div>
           <div class="col" id="col-remote"><div class="lab">Remote end</div><canvas data-e="remote" data-k="0"></canvas><canvas data-e="remote" data-k="1"></canvas><canvas data-e="remote" data-k="2"></canvas><canvas data-e="remote" data-k="3"></canvas><canvas data-e="remote" data-k="4"></canvas></div>

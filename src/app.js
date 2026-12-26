@@ -325,6 +325,44 @@ const GEO_COND = [["geo_bundle", "Sub-conductors per bundle", ""], ["geo_bundle_
 const GEO_EW = [["geo_ew_bundle", "Sub-conductors per bundle", ""], ["geo_ew_bundle_spacing_m", "Bundle spacing", "m"],
   ["geo_ew_diam_mm", "Earth wire diameter", "mm"], ["geo_ew_r_ohm_km", "Earth wire resistance", "Ω/km"],
   ["geo_ew_gmr_ratio", "Earth wire GMR / radius", ""], ["geo_ew_sag_m", "Earth wire sag", "m"]];
+// Tower library: typical double-circuit towers (vertical, two circuits side by side). These dimensions are
+// typical values for each voltage class, not one utility's drawing; conductor data are from common ACSR data
+// sheets (AC resistance at about 75 °C). Check them against the real tower before relying on the results.
+const ACSR = { Panther: [21.0, 0.165], Zebra: [28.62, 0.082], Moose: [31.77, 0.068], Bersimis: [35.1, 0.054] };
+const TOWERS = [
+  ["t132", "132 kV, Single Panther, 1 Earth Wire", [[-3.6, 24.0], [-4.2, 20.1], [-3.6, 16.2]], [[0, 28.6]], ["Panther", 1, 0, 6], [10.98, 3.0, 4]],
+  ["t220", "220 kV, Single Zebra, 1 Earth Wire", [[-4.9, 31.0], [-5.4, 25.6], [-4.9, 20.2]], [[0, 36.5]], ["Zebra", 1, 0, 9], [10.98, 3.0, 6]],
+  ["t400t", "400 kV, Twin Moose, 2 Earth Wires", [[-7.5, 38], [-9.5, 29], [-7.5, 20]], [[-6, 47], [6, 47]], ["Moose", 2, 0.45, 12], [16, 0.36, 8]],
+  ["t400q", "400 kV, Quad Moose, 2 Earth Wires (App Default)", [[-7.5, 38], [-9.5, 29], [-7.5, 20]], [[-6, 47], [6, 47]], ["Moose", 4, 0.45, 12], [16, 0.36, 8]],
+  ["t500", "500 kV, Quad Bersimis, 2 Earth Wires", [[-8.5, 44], [-11.0, 33], [-8.5, 22]], [[-8, 54], [8, 54]], ["Bersimis", 4, 0.457, 14], [16, 0.36, 10]],
+];
+function applyTower(id) {
+  const t = TOWERS.find((x) => x[0] === id); if (!t) return;
+  const [, , ph, ew, [cond, nb, sp, sag], [ewd, ewr, ewsag]] = t;
+  ph.forEach(([x, y], i) => { $("gph_x" + i).value = x; $("gph_y" + i).value = y; $("gph_x" + (i + 3)).value = -x; $("gph_y" + (i + 3)).value = y; });
+  ew.forEach(([x, y], i) => { $("gew_x" + i).value = x; $("gew_y" + i).value = y; });
+  const set = (k, v) => { const el = $("p_" + k); if (el) el.value = v; };
+  set("geo_bundle", nb); set("geo_bundle_spacing_m", sp || 0.45); set("geo_cond_diam_mm", ACSR[cond][0]); set("geo_cond_r_ohm_km", ACSR[cond][1]); set("geo_cond_gmr_ratio", 0.81); set("geo_sag_m", sag);
+  set("geo_ew_bundle", 1); set("geo_ew_diam_mm", ewd); set("geo_ew_r_ohm_km", ewr); set("geo_ew_gmr_ratio", 0.5); set("geo_ew_sag_m", ewsag);
+  setEwCount(ew.length); geoToHidden(); syncPhasing(); geoCalc();
+}
+// phase arrangement: order of the L2 phases from top to bottom, relative to L1 (positions stay, phases move)
+const PHASINGS = [["ABC", "Like Phasing"], ["CBA", "Reverse Phasing"], ["BCA", ""], ["CAB", ""], ["ACB", ""], ["BAC", ""]];
+const orderOf = (k0) => [0, 1, 2].map((k) => ({ n: "ABC"[k], x: Number($("gph_x" + (k0 + k)).value), y: Number($("gph_y" + (k0 + k)).value) })).sort((a, b) => b.y - a.y || Math.abs(a.x) - Math.abs(b.x));
+function syncPhasing() {
+  const l1 = orderOf(0).map((o) => o.n).join(""), l2 = orderOf(3).map((o) => o.n).join("");
+  // express L2 relative to L1 read as A B C from the top
+  const rel = l2.split("").map((n) => "ABC"[l1.indexOf(n)]).join("");
+  const sel = $("geoPhasing"); if (!sel) return;
+  sel.innerHTML = PHASINGS.map(([o, t]) => `<option value="${o}">${l1} / ${o.split("").map((n) => l1["ABC".indexOf(n)]).join("")}${t ? " (" + tc(t) + ")" : ""}</option>`).join("");
+  sel.value = rel;
+}
+function applyPhasing(rel) {
+  const l1 = orderOf(0).map((o) => o.n).join(""), pos = orderOf(3).map((o) => [o.x, o.y]);
+  // rel[k] is the phase (in L1's top-to-bottom naming) placed at the k-th L2 position from the top
+  rel.split("").forEach((r, k) => { const ph = l1["ABC".indexOf(r)], i = 3 + "ABC".indexOf(ph); $("gph_x" + i).value = pos[k][0]; $("gph_y" + i).value = pos[k][1]; });
+  geoToHidden(); geoCalc();
+}
 let geoSnap = null;
 function buildGeoDialog() {
   let dlg = $("geoDlg"); if (dlg) dlg.remove();
@@ -334,6 +372,11 @@ function buildGeoDialog() {
   <div class="bd">
     <div class="geo-top"><label class="sw big"><input type="checkbox" id="geoTransp"><i></i><b>${tc("Transposed")}</b></label>
       <span class="hint2" id="geoTranspHint"></span></div>
+    <div class="geo-lib">
+      <label class="f"><span>${tc("Tower type")}</span><div class="in"><select id="geoTower"><option value="">${tc("Custom")}</option>${TOWERS.map((t) => `<option value="${t[0]}">${t[1]}</option>`).join("")}</select></div></label>
+      <label class="f"><span>${tc("Phase arrangement")} (L1 / L2, ${tc("top to bottom")})</span><div class="in"><select id="geoPhasing"></select></div></label>
+      <span class="hint2 full">Tower types use typical dimensions for each voltage class and ACSR conductor data, not a specific utility's drawing. Check them against your tower. Phase arrangement moves the L2 phases between the L2 positions.</span>
+    </div>
     <div class="geo-cols">
       <section><h4>${tc("Phase conductor positions")}</h4>
         <table class="xy"><thead><tr><th></th><th>x</th><th>${tc("Height")} y</th></tr></thead><tbody>
@@ -368,6 +411,10 @@ function buildGeoDialog() {
     setEwCount(n); geoToHidden(); geoCalc();
   });
   $("geoTransp").addEventListener("change", geoCalc);
+  $("geoTower").addEventListener("change", (e) => { applyTower(e.target.value); });
+  $("geoPhasing").addEventListener("change", (e) => { applyPhasing(e.target.value); });
+  dlg.querySelectorAll(".xy input, #geoCond input, #geoEw input").forEach((el) => el.addEventListener("input", () => { $("geoTower").value = ""; }));
+  dlg.querySelectorAll(".xy input").forEach((el) => el.addEventListener("change", syncPhasing));
   $("geoCancel").onclick = $("geoX").onclick = () => closeGeo(false);
   $("geoApply").onclick = () => closeGeo(true);
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); closeGeo(false); });
@@ -396,7 +443,7 @@ function openGeo() {
   const dlg = $("geoDlg");
   geoSnap = { li: $("p_line_input").value, v: Object.fromEntries(GEO_KEYS().map((k) => [k, $("p_" + k).value])) };
   $("geoTransp").checked = $("p_line_input").value === "geometry_transposed";  // untransposed unless chosen
-  geoFromHidden(); geoCalc(); dlg.showModal();
+  geoFromHidden(); syncPhasing(); $("geoTower").value = ""; geoCalc(); dlg.showModal();
 }
 function closeGeo(apply) {
   if (apply) {
@@ -758,10 +805,16 @@ function renderNetwork() {
   // prefault: load flow P + jQ into each circuit at each end (MW, Mvar); later stages: phase currents
   const flow = (e, I2) => { const I = I2 ? e.I2 : e.I; let P = 0, Q = 0; for (let i = 0; i < 3; i++) { P += e.V[i][0] * I[i][0] + e.V[i][1] * I[i][1]; Q += e.V[i][1] * I[i][0] - e.V[i][0] * I[i][1]; } return [P / 1e6, Q / 1e6]; };
   const pqTxt = ([P, Q]) => `${fx(P, 1)} ${Q < 0 ? "−" : "+"} j${fx(Math.abs(Q), 1)} MVA`;
+  // sequence components (A-phase reference, honouring ACB rotation) for the unbalance readout
+  const seq = (X) => { const [a, b, c] = p.phase_sequence === "ACB" ? [X[0], X[2], X[1]] : X; const rot = (z, d) => { const r = d * Math.PI / 180; return [z[0] * Math.cos(r) - z[1] * Math.sin(r), z[0] * Math.sin(r) + z[1] * Math.cos(r)]; };
+    const add = (...z) => z.reduce((u, v) => [u[0] + v[0], u[1] + v[1]], [0, 0]);
+    return [add(a, b, c), add(a, rot(b, 120), rot(c, 240)), add(a, rot(b, 240), rot(c, 120))].map((z) => [z[0] / 3, z[1] / 3]); };
+  const ub = (X) => { const [z0, z1, z2] = seq(X).map(cabs); return z1 > 1e-9 ? [100 * z2 / z1, 100 * z0 / z1] : [0, 0]; };
   const flowT = (e, I2, x, y0, anchor) => {
-    const [P, Q] = flow(e, I2), I = cabs((I2 ? e.I2 : e.I)[0]);
+    const [P, Q] = flow(e, I2), I = cabs((I2 ? e.I2 : e.I)[0]), [u2, u0] = ub(I2 ? e.I2 : e.I);
     return [`P ${P < 0 ? "−" : ""}${fx(Math.abs(P), 1)} MW`, `Q ${Q < 0 ? "−" : ""}${fx(Math.abs(Q), 1)} Mvar`, `I ${I >= 1000 ? fx(I / 1e3, 2) + " kA" : fx(I, 0) + " A"}`]
-      .map((t, k) => `<text class="val mono" x="${x}" y="${y0 + 13 * k}" text-anchor="${anchor}">${t}</text>`).join("");
+      .map((t, k) => `<text class="val mono" x="${x}" y="${y0 + 13 * k}" text-anchor="${anchor}">${t}</text>`).join("") +
+      `<text class="lbl mono" x="${x}" y="${y0 + (I2 ? 39 : -13)}" text-anchor="${anchor}" style="font-size:10px">I2/I1 ${fx(u2, 2)} %  I0/I1 ${fx(u0, 2)} %</text>`;
   };
   if (stgIdx === 0) {
     s += flowT(sg.local, false, xa + 30, L1y - 46, "start") + flowT(sg.remote, false, xz - 30, L1y - 46, "end");
@@ -776,7 +829,8 @@ function renderNetwork() {
   const vb = p.voltage_kv * 1e3 / Math.sqrt(3);
   for (const [e, x] of [["local", xb1], ["remote", xb2]]) {
     const V = sg[e].V;
-    if (stgIdx === 0) s += `<text class="val mono" x="${x}" y="${L2y + 54}" text-anchor="middle">${fx(cabs(V[0]) / vb, 3)} pu ∠${cang(V[0]) < 0 ? "−" : ""}${fx(Math.abs(cang(V[0])), 1)}°</text>`;
+    if (stgIdx === 0) s += `<text class="val mono" x="${x}" y="${L2y + 54}" text-anchor="middle">${fx(cabs(V[0]) / vb, 3)} pu ∠${cang(V[0]) < 0 ? "−" : ""}${fx(Math.abs(cang(V[0])), 1)}°</text>` +
+      `<text class="lbl mono" x="${x}" y="${L2y + 67}" text-anchor="middle" style="font-size:10px">V2/V1 ${fx(ub(V)[0], 2)} %</text>`;
     else ["A", "B", "C"].forEach((ph, i) => { s += `<text class="mono" x="${x}" y="${L2y + 54 + 12 * i}" text-anchor="middle" style="font-size:10px;fill:var(--p${ph.toLowerCase()})">V${ph} ${fx(cabs(V[i]) / vb, 3)} pu</text>`; });
   }
   // stage title
@@ -876,7 +930,8 @@ function packEnd(r, end) {
   for (let k = 0; k < r.N; k++) { inp[k] = I2[0][k] + I2[1][k] + I2[2][k]; in1[k] = I1[0][k] + I1[1][k] + I1[2][k]; }
   const STD = new Set(["VA", "VB", "VC", "IA", "IB", "IC", "IN", "INp"]);
   const ext = DCLineEngine.selectedChannels(r.p).filter((id) => !STD.has(id)).map((id) => ({ id, data: Float64Array.from(DCLineEngine.channelData(r, end, id)) }));
-  return { V, I: I1, INp: inp, IN1: in1, ext };
+  const Vl = end === "local" ? r.Vline_local : r.Vline_remote;
+  return { V, I: I1, INp: inp, IN1: in1, ext, Vl, I2 };
 }
 function handle(m, post) {
   try {
@@ -894,8 +949,8 @@ function handle(m, post) {
       const r = DCLineEngine.simulate(p, (f) => post({ type: "progress", id: m.id, f }));
       const data = { local: packEnd(r, "local"), remote: packEnd(r, "remote") };
       const bufs = [];
-      for (const e of ["local", "remote"]) { const d = data[e]; d.V.concat(d.I, [d.INp, d.IN1], d.ext.map((x) => x.data)).forEach((a) => { if (!bufs.includes(a.buffer)) bufs.push(a.buffer); }); }
-      post({ type: "preview", id: m.id, fs: r.fs, N: r.N, tf: r.tf, data, events: r.events, secs: (Date.now() - t0) / 1000, msamples: r.N * p.oversample / 1e6, p }, bufs);
+      for (const e of ["local", "remote"]) { const d = data[e]; d.V.concat(d.I, d.Vl, d.I2, [d.INp, d.IN1], d.ext.map((x) => x.data)).forEach((a) => { if (!bufs.includes(a.buffer)) bufs.push(a.buffer); }); }
+      post({ type: "preview", id: m.id, fs: r.fs, N: r.N, tf: r.tf, data, events: r.events, faults: r.faults, secs: (Date.now() - t0) / 1000, msamples: r.N * p.oversample / 1e6, p }, bufs);
     }
   } catch (e) { post({ type: "error", id: m.id, idx: m.idx, message: String(e && e.message || e) }); }
 }
@@ -951,7 +1006,7 @@ $("btnPreview").onclick = () => {
       $("evList").innerHTML = PV.evg.length < 2 ? "" : `<div class="evh">Events</div>` + PV.evg.map((g0, j) => `<div><b>${j + 1}</b><span class="mono">${fx(g0.t * 1e3, 2)} ms</span><span>${g0.texts.join(" · ")}</span></div>`).join("");
       $("prevInfo").textContent = `${E.caseName(i + 1, m.p)}, ${m.N.toLocaleString()} samples at ${fsTxt(m.fs)}, ${m.secs.toFixed(2)} s`;
       if (!view || view.N !== m.N) view = { N: m.N, t0: 0, t1: m.N / m.fs };
-      $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; onChange(); draw(); if (typeof runAnalysis === "function") runAnalysis();
+      $("btnPreview").disabled = false; pvWorker.terminate(); pvWorker = null; pbInit(); onChange(); draw(); if (typeof runAnalysis === "function") runAnalysis();
     } else if (m.type === "error") { $("prevInfo").textContent = "Error: " + m.message; $("btnPreview").disabled = false; }
   };
   pvWorker.postMessage({ type: "preview", id: 0, ov });
@@ -1090,9 +1145,84 @@ function draw() {
       g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     g.restore(); g.strokeStyle = cssv("--line"); g.strokeRect(PAD.l + 0.5, PAD.t + 0.5, pw - 1, ph - 1);
+    if (PB.on && PB.t >= view.t0 && PB.t <= view.t1) {   // playback cursor
+      const x = Math.round(X(PB.t)) + 0.5; g.strokeStyle = cssv("--accent"); g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, PAD.t + ph); g.stroke(); g.lineWidth = 1;
+    }
   }
 }
 window.addEventListener("resize", () => draw());
+
+// ------------------------------------------------------------------ playback bar: one cursor for the diagram, the traces and the values
+const PB = { on: false, t: 0, run: false, stages: [], last: 0, raf: 0 };
+function pbInit() {
+  PB.on = !!(PV && !PV.rec && PV.faults); $("pb").style.display = PB.on ? "" : "none"; pbStop();
+  if (!PB.on) return;
+  const T = PV.N / PV.fs;
+  PB.stages = E.stageList(PV.events || [], PV.faults, T);
+  $("pbEvs").innerHTML = PB.stages.map((sg, i) => `<button type="button" data-i="${i}">${sg.title}</button>`).join("");
+  $("pbEvs").querySelectorAll("button").forEach((b) => b.onclick = () => { pbStop(); const sg = PB.stages[+b.dataset.i], cyc = 1 / PV.p.frequency_hz; pbSet(+b.dataset.i === 0 ? Math.max(0, sg.t1 - 0.25 * cyc) : Math.min(sg.t1 - 0.0002, sg.t0 + cyc)); });
+  pbSet(Math.min(T, PV.tf + 1 / PV.p.frequency_hz));
+}
+const pbDft = (x, k1, Nc) => { const k0 = Math.max(0, k1 - Nc); let re = 0, im = 0; const w = 2 * Math.PI / Nc; for (let k = k0; k < k1; k++) { re += x[k] * Math.cos(w * k); im -= x[k] * Math.sin(w * k); } const n = Math.max(1, k1 - k0); return Math.hypot(re, im) * Math.SQRT2 / n; };
+function pbSet(t, keepDraw) {
+  if (!PB.on) return;
+  const T = PV.N / PV.fs, f = PV.p.frequency_hz, cyc = 1 / f; t = Math.max(0, Math.min(T, t)); PB.t = t;
+  $("pbSlider").value = String(Math.round(t / T * 10000));
+  let si = 0; PB.stages.forEach((sg, i) => { if (t >= sg.t0) si = i; });
+  const sg = PB.stages[si];
+  $("pbEvs").querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === si));
+  $("pbStage").textContent = sg.title;
+  $("pbClock").textContent = `${fx(t * 1e3, 2)} ms  (${t >= PV.tf ? "+" : "−"}${fx(Math.abs(t - PV.tf) * 1e3, 2)} ms from fault)`;
+  // compact diagram
+  const p = PV.p, xL = 34, xR = 326, y1 = 44, y2 = 92, Ll = p.line_length_km;
+  const inSvc = p.scenario === "parallel_in_service";
+  let g = `<path class="bus" d="M${xL} 22V112M${xR} 22V112"/><path class="w" d="M${xL} ${y1}H${xR}"/><path class="w${inSvc ? "" : " dim"}" d="M${xL} ${y2}H${xR}"/>`;
+  g += `<text class="lbl" x="${xL}" y="14" text-anchor="middle">Local</text><text class="lbl" x="${xR}" y="14" text-anchor="middle">Remote</text>`;
+  g += `<text class="lbl" x="180" y="${y1 - 6}" text-anchor="middle">L1</text><text class="lbl" x="180" y="${y2 - 6}" text-anchor="middle">L2</text>`;
+  for (const [c, y] of [[1, y1], [2, y2]]) for (const [e, x0] of [["local", xL + 8], ["remote", xR - 38]]) {
+    const open = sg.cb[e + c] || [], out = c === 2 && !inSvc;
+    ["A", "B", "C"].forEach((ph, k) => {
+      const op = out || open.includes(ph);
+      g += `<rect class="pole ${op ? "open" : "closed"}" x="${x0 + 10 * k}" y="${y - 4}" width="8" height="8" rx="1"/>`;
+      if (c === 1) g += `<text class="lbl" x="${x0 + 10 * k + 4}" y="${y - 8}" text-anchor="middle" style="font-size:8.5px">${ph}</text>`;
+    });
+  }
+  (PV.faults || []).forEach((fl, k) => {
+    if (!sg.faults[k]) return;
+    const x = xL + 50 + (xR - xL - 100) * Math.min(1, Math.max(0, fl.loc / Ll)), y = fl.circuit === 2 ? y2 : y1, d = fl.circuit === 2 ? -1 : 1;
+    g += `<path class="bolt" transform="translate(${x} ${y}) scale(.7 ${0.7 * d})" d="M3 2 l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/><text class="flt" x="${x + 9}" y="${y + d * 20}" style="font-size:10px">${fl.type}</text>`;
+  });
+  const openTxt = Object.entries(sg.cb).filter(([, o]) => o.length).map(([id, o]) => `${id.startsWith("local") ? "Local" : "Remote"} L${id.slice(-1)} pole ${o.slice().sort().join("")} open`);
+  g += `<text class="lbl" x="180" y="128" text-anchor="middle" style="font-size:10px">${openTxt.length ? openTxt.join(", ") : "All poles closed"}</text>`;
+  $("pbSld").innerHTML = g;
+  // values at the cursor: one-cycle DFT ending at the cursor (RMS)
+  const Nc = Math.max(4, Math.round(PV.fs / f)), k1 = Math.min(PV.N, Math.max(1, Math.round(t * PV.fs))), vb = p.voltage_kv * 1e3 / Math.sqrt(3);
+  const ia = (v) => (v >= 1000 ? fx(v / 1e3, 2) + " kA" : fx(v, 0) + " A");
+  let h = `<tr><th></th><th>A</th><th>B</th><th>C</th></tr>`;
+  for (const e of ["local", "remote"]) {
+    const d = PV.data[e], open = sg.cb[e + "1"] || [];
+    h += `<tr class="grp"><td colspan="4">${e === "local" ? "Local End, L1" : "Remote End, L1"}</td></tr>`;
+    h += `<tr><td>Current</td>${[0, 1, 2].map((i) => `<td>${open.includes("ABC"[i]) ? "Pole Open" : ia(pbDft(d.I[i], k1, Nc))}</td>`).join("")}</tr>`;
+    h += `<tr><td>Line Voltage</td>${[0, 1, 2].map((i) => `<td>${fx(pbDft((d.Vl || d.V)[i], k1, Nc) / vb, 3)} pu</td>`).join("")}</tr>`;
+  }
+  $("pbTab").innerHTML = h;
+  const lastEv = Math.max(0, ...(PV.events || []).map((e) => e.t).filter((x) => x <= t));
+  $("pbNote").textContent = t < cyc ? "Phasors need one cycle of data: settling." : t - lastEv < cyc && (PV.events || []).some((e) => e.t <= t) ? "Phasors settling: less than one cycle since the last event. The waveforms are exact." : "Phasors (RMS) from a one-cycle DFT ending at the cursor.";
+  // keep the cursor in view while playing
+  if (PB.run && (t > view.t1 || t < view.t0)) { const w = view.t1 - view.t0; view = { N: PV.N, t0: Math.max(0, Math.min(T - w, t - 0.1 * w)), t1: 0 }; view.t1 = view.t0 + w; }
+  if (!keepDraw) { cancelAnimationFrame(PB.raf); PB.raf = requestAnimationFrame(() => draw()); }
+}
+function pbStop() { PB.run = false; $("pbPlay").textContent = "Play"; }
+function pbStep(now) {
+  if (!PB.run) return;
+  const dt = Math.min(0.1, (now - PB.last) / 1000); PB.last = now;
+  const T = PV.N / PV.fs, nt = PB.t + dt * Number($("pbSpeed").value);
+  pbSet(nt); if (nt >= T) { pbStop(); return; }
+  requestAnimationFrame(pbStep);
+}
+$("pbPlay").onclick = () => { if (!PB.on) return; if (PB.run) return pbStop(); if (PB.t >= PV.N / PV.fs - 1e-9) pbSet(0); PB.run = true; $("pbPlay").textContent = "Pause"; PB.last = performance.now(); requestAnimationFrame(pbStep); };
+$("pbSlider").oninput = () => { if (!PB.on) return; pbStop(); pbSet(Number($("pbSlider").value) / 10000 * PV.N / PV.fs); };
+document.addEventListener("keydown", (e) => { if (!PB.on || !$("pb").offsetParent || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return; const st = 1 / PV.fs * Math.max(1, Math.round(PV.fs / 20000)); if (e.key === "ArrowRight") { pbStop(); pbSet(PB.t + st); } else if (e.key === "ArrowLeft") { pbStop(); pbSet(PB.t - st); } });
 (function () {
   let drag = null;
   const tAt = (cv, x) => { const r = cv.getBoundingClientRect(); const pw = r.width - PAD.l - PAD.r; return view.t0 + Math.min(1, Math.max(0, (x - r.left - PAD.l) / pw)) * (view.t1 - view.t0); };
@@ -1115,6 +1245,7 @@ window.addEventListener("resize", () => draw());
   window.addEventListener("pointerup", (ev) => {
     if (!drag) return; const t1 = tAt(drag.cv, ev.clientX), t0 = drag.t, dx = Math.abs(ev.clientX - drag.x); drag = null;
     if (dx > 4) { view = { N: PV.N, t0: Math.min(t0, t1), t1: Math.max(t0, t1) }; if (view.t1 - view.t0 < 3 / PV.fs) view.t1 = view.t0 + 3 / PV.fs; }
+    else if (PB.on) { pbStop(); pbSet(t1); return; }
     draw();
   });
 })();
