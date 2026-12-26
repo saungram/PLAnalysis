@@ -144,7 +144,7 @@ const SIDE_HD = `<div class="side-hd"><span class="t">Parameters</span>`
 const TC_MINOR = new Set(["a", "an", "and", "or", "of", "the", "to", "at", "in", "on", "for", "with", "from", "by", "as", "per", "into", "via", "than", "nor", "but", "off"]);
 const TC_KEEP = new Set(["fs", "x", "y", "pu", "ph", "km", "ms", "mm", "kv", "kva", "mva", "mvar", "hz", "khz", "mhz", "ohm", "s", "m", "nf", "va", "bit", "dt", "vs"]);
 const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)(?![A-Z0-9])/g, (m, a, w, off) => (TC_KEEP.has(w) || (off > 0 && a !== "(" && TC_MINOR.has(w)) ? m : a + w[0].toUpperCase() + w.slice(1)));
-const TC_SEL = "button, h1, h2, h3, th, option, summary .t, .ph .t, .ph-end .lab, .k, .subhd, tr.grp td, td.lbl, .seg button, label.on, .chips label, svg text.ttl, svg text.lbl, .legend span, .tabs button, .lab, h1 span, td.lbl label, label.f > span, label.f, summary.small";
+const TC_SEL = "button, h1, h2, h3, th, option, summary .t, .ph .t, .ph-end .lab, .k, .subhd, tr.grp td, td.lbl, .seg button, label.on, .chips label, svg text.ttl, svg text.lbl, .legend span, .tabs button, .lab, h1 span, td.lbl label, .swc-hd b, label.f > span, label.f, summary.small";
 const isSentence = (t) => /[.!?]\s|[.!?]$|[:;]/.test(t.trim()) || t.trim().length > 60;
 function capsIn(root) {
   if (!root || root.nodeType !== 1) return;
@@ -498,35 +498,47 @@ const SWEEPS = [
 ];
 const SWEEP_ALIASES = { rf: "fault_resistance", angle: "inception_angle_deg", switching_angle: "inception_angle_deg", location: "fault_location_km" };
 function buildSweepTable() {
+  // one card per sweepable condition: switch + name + count in the header, values below
   const t = $("sweepTable"); t.innerHTML = "";
   for (const s of SWEEPS) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl"><label for="sw_on_${s.key}" style="cursor:pointer">${s.label}</label></td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
-    t.appendChild(tr);
-    const cell = tr.querySelector(`#sw_cell_${s.key}`);
+    const card = document.createElement("div"); card.className = "swc"; card.dataset.key = s.key;
+    card.innerHTML = `<label class="swc-hd"><span class="sw"><input type="checkbox" id="sw_on_${s.key}"><i></i></span><b>${s.label}</b><span class="swc-sum" id="sws_${s.key}"></span></label><div class="swc-bd" id="sw_cell_${s.key}"></div>`;
+    t.appendChild(card);
+    const cell = card.querySelector(`#sw_cell_${s.key}`);
     if (s.kind === "chips") {
       const c = document.createElement("div"); c.className = "chips"; c.id = "sw_" + s.key;
       for (const o of s.opts) {
         const l = document.createElement("label");
         l.innerHTML = `<input type="checkbox" value="${o}"> ${s.labels ? s.labels[o] : o}`;
-        l.querySelector("input").addEventListener("change", () => { syncChips(c); onChange(); });
+        l.querySelector("input").addEventListener("change", () => { syncChips(c); $("sw_on_" + s.key).checked = true; onChange(); });
         c.appendChild(l);
       }
+      cell.appendChild(c);
       if (s.key === "fault_type") {
-        const b = document.createElement("span"); b.className = "links";
-        b.innerHTML = `<a href="#" data-a="all">all</a><a href="#" data-a="lg">1-ph</a><a href="#" data-a="none">none</a>`;
+        const b = document.createElement("div"); b.className = "links"; b.style.marginTop = "6px";
+        b.innerHTML = `<a href="#" data-a="all">All</a> · <a href="#" data-a="lg">1-Ph Only</a> · <a href="#" data-a="none">None</a>`;
         b.querySelectorAll("a").forEach((a) => a.onclick = (ev) => {
           ev.preventDefault();
           c.querySelectorAll("input").forEach((i) => { i.checked = a.dataset.a === "all" ? true : a.dataset.a === "lg" ? ["AG", "BG", "CG"].includes(i.value) : false; });
           syncChips(c); onChange();
         });
-        c.appendChild(b);
+        cell.appendChild(b);
       }
-      cell.appendChild(c);
     } else {
-      const i = document.createElement("input"); i.type = "text"; i.className = "plain"; i.spellcheck = false; i.id = "sw_" + s.key; i.addEventListener("input", onChange); cell.appendChild(i);
+      const i = document.createElement("input"); i.type = "text"; i.className = "plain"; i.spellcheck = false; i.id = "sw_" + s.key;
+      i.addEventListener("input", () => { $("sw_on_" + s.key).checked = true; onChange(); }); cell.appendChild(i);
     }
+    if (s.hint) { const h = document.createElement("div"); h.className = "hint"; h.textContent = s.hint; cell.appendChild(h); }
     $("sw_on_" + s.key).addEventListener("change", onChange);
+  }
+}
+function sweepSummaries() {
+  for (const s of SWEEPS) {
+    const on = $("sw_on_" + s.key).checked, card = $("sw_on_" + s.key).closest(".swc"); card.classList.toggle("on", on);
+    let n = 0;
+    if (s.kind === "chips") n = $("sw_" + s.key).querySelectorAll("input:checked").length;
+    else { try { n = parseList($("sw_" + s.key).value).length; } catch (e) { n = NaN; } }
+    $("sws_" + s.key).textContent = on ? (isNaN(n) ? "check list" : `${n} value${n === 1 ? "" : "s"}`) : "base case";
   }
 }
 function setSweepValues(sweep) {
@@ -595,6 +607,7 @@ $("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMo
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
 let secPerMsample = null, netTimer = null;
 function onChange() {
+  if (typeof sweepSummaries === "function" && $("sws_fault_type")) sweepSummaries();
   // the line model only matters with tower geometry: grey it out (constant parameter) for direct entry
   const lm = $("p_line_model"), direct = $("p_line_input").value === "sequence";
   if (direct && !lm.disabled) { lm.dataset.user = lm.value; lm.value = "constant"; lm.disabled = true; }
@@ -1254,9 +1267,33 @@ document.addEventListener("keydown", (e) => { if (!PB.on || !$("pb").offsetParen
 // ------------------------------------------------------------------ export
 let dirHandle = null, running = false, cancelFlag = false, pool = [], cancelResolve = null;
 const canPickDir = typeof window.showDirectoryPicker === "function";
-if (!canPickDir) { $("btnFolder").disabled = true; $("folderName").textContent = "Saving to a folder needs Edge or Chrome on a computer. A ZIP will be downloaded."; $("useZip").checked = true; $("useZip").disabled = true; }
+function setDest(d) {
+  if (d === "dir" && !canPickDir) d = "zip";
+  $("useZip").checked = d === "zip";
+  $("destSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.d === d));
+  $("btnFolder").style.display = d === "dir" ? "" : "none";
+  $("folderName").textContent = d === "dir" ? (dirHandle ? dirHandle.name : "No folder chosen yet") : (canPickDir ? "One ZIP with every case, index.csv and settings.json." : "One ZIP with every case. On a phone or tablet, use Share / Save to Files when it is ready.");
+}
+$("destSeg").querySelectorAll("button").forEach((b) => b.onclick = () => setDest(b.dataset.d));
+if (!canPickDir) { const fb = $("destSeg").querySelector('[data-d="dir"]'); fb.disabled = true; fb.title = "Saving into a folder needs Edge or Chrome on a computer"; }
+setDest("zip");
+$("btnFmt").onclick = () => { document.querySelectorAll("#params details").forEach((d) => { d.open = d.dataset.title === "Recording"; }); if (matchMedia("(max-width:900px)").matches) $("tabs").querySelector('[data-t="params"]').click(); else { document.body.classList.add("side-open"); } const g = [...document.querySelectorAll("#params details")].find((d) => d.dataset.title === "Recording"); if (g) g.scrollIntoView({ block: "start" }); };
+// finished ZIP: a visible card with Share (phone/tablet, also the installed iOS app, where a plain download does nothing) and Download
+function showResult(blob, name) {
+  $("expResult").style.display = ""; $("expName").textContent = name; $("expInfo").textContent = `${fmtBytes(blob.size)} · ready`;
+  const files = [new File([blob], name, { type: "application/zip" }), new File([blob], name, { type: "application/octet-stream" })];
+  const sharable = navigator.share && navigator.canShare ? files.find((f) => { try { return navigator.canShare({ files: [f] }); } catch (e) { return false; } }) : null;
+  $("expShare").style.display = sharable ? "" : "none";
+  $("expShare").onclick = async () => { try { await navigator.share({ files: [sharable], title: name }); } catch (e) { if (e.name !== "AbortError") { log("Share failed: " + e.message + ". Trying a download.", "e"); downloadBlob(blob, name); } } };
+  $("expDl").onclick = () => downloadBlob(blob, name);
+  $("expDl").style.display = IS_IOS_STANDALONE && sharable ? "none" : "";  // the installed iOS app ignores downloads
+  $("expResult").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  // desktop browsers: download straight away as before; touch devices wait for a tap (iOS needs it)
+  if (!matchMedia("(pointer:coarse)").matches || !sharable) { if (!IS_IOS_STANDALONE) downloadBlob(blob, name); }
+}
+const IS_IOS_STANDALONE = (navigator.standalone === true) || (/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && "ontouchend" in document && matchMedia("(display-mode: standalone)").matches);
 $("btnFolder").onclick = async () => {
-  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); $("folderName").textContent = dirHandle.name; $("useZip").checked = false; }
+  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); setDest("dir"); }
   catch (e) { if (e.name !== "AbortError") log("Folder access failed: " + e.message + " (use ZIP download)", "e"); }
 };
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1318,7 +1355,7 @@ $("btnRun").onclick = async () => {
       log("This browser does not allow web pages to save .cfg files into a folder (Chrome/Edge on Windows). The CFG+DAT files will be downloaded as a ZIP instead. To write straight into the folder, choose “Single .cff file” under Recording, File layout.", "e");
     }
   }
-  running = true; cancelFlag = false; $("btnRun").disabled = true; $("btnCancel").disabled = false;
+  running = true; cancelFlag = false; $("btnRun").disabled = true; $("btnCancel").disabled = false; $("expResult").style.display = "none";
   const nW = Math.min(nWorkers(), cases.length);
   log(`Starting ${cases.length} case(s) on ${nW} worker(s) → ${sink.zip ? "ZIP download" : "folder " + dirHandle.name}`);
   const t0 = performance.now();
@@ -1365,7 +1402,7 @@ $("btnRun").onclick = async () => {
   try {
     await writeOut(sink, "index.csv", csv);
     await writeOut(sink, "settings.json", JSON.stringify(Object.assign({ app: "Parallel Line Analysis Studio", engine_version: E.ENGINE_VERSION }, settings), null, 2));
-    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(), zn = `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`; if (!offerShare(blob, zn)) downloadBlob(blob, zn); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
+    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(), zn = `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`; showResult(blob, zn); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
   } catch (e) { log("Write failed: " + e.message, "e"); }
   log(`${cancelFlag ? "Cancelled" : "Finished"}: ${done - failed} ok, ${failed} failed, ${secs.toFixed(1)} s.`, failed || cancelFlag ? "e" : "ok");
   running = false; $("btnCancel").disabled = true; onChange();

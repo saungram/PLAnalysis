@@ -13,7 +13,7 @@
 <ul>
   <li><b>Header:</b> version, install button, this help (?) and the theme switch (sun in dark mode, moon in light mode). The light theme uses warm paper tones that are easier on the eyes.</li>
   <li><b>Parameter panel</b> (left on a computer, first tab on a phone). On a computer it stays hidden behind the narrow <b>Parameters</b> strip: rest the mouse on the strip for about 1.5 s, or click it, to open the panel. It closes when the mouse leaves it, when you click elsewhere, or with Esc. The <b>pin</b> keeps it open beside the content. The strip turns red when a parameter has an error. The panel opens with only the section you used last expanded.</li>
-  <li><b>Tabs:</b> Network, Sweep &amp; export, Waveforms, and TW &amp; phasor analysis.</li>
+  <li><b>Tabs:</b> Network, Sweep &amp; export, Waveforms, and TW &amp; phasor analysis. On a computer they sit under the header. On a phone or narrow window they form a bar at the bottom of the screen, within reach of your thumb, with Parameters as the first button.</li>
 </ul>
 <h5 id="h1-4">1.4 Quick start</h5>
 <ol>
@@ -21,7 +21,7 @@
   <li><b>Network</b> shows the single-line diagram and the prefault and fault phasors.</li>
   <li><b>Waveforms</b>: press <b>Simulate</b> to see the transient.</li>
   <li><b>TW &amp; phasor analysis</b>: travelling-wave fault location on that case, with the Bewley lattice.</li>
-  <li><b>Sweep &amp; export</b>: tick the conditions to sweep, pick a folder or ZIP, and press <b>Run and export</b>.</li>
+  <li><b>Sweep &amp; export</b>: switch on the conditions to sweep, choose <b>ZIP file</b> or <b>Folder</b>, and press <b>Run and export</b>.</li>
 </ol>
 
 <h4 id="h2">2 Parameters</h4>
@@ -86,7 +86,7 @@
 
 <h4 id="h4">4 Sweeps and export</h4>
 <h5 id="h4-1">4.1 Sweep conditions</h5>
-<p>Tick the conditions to vary: fault type, switching angle, operation scenario, fault resistance, source strength and fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>. <b>More parameters (JSON)</b> takes any other parameter, for example <code>{"local_xr":[5,10,20]}</code>.</p>
+<p>Each condition has its own card. Switch a card on to sweep it; a card that is off uses the base case, and the card header shows how many values it adds. Conditions: fault type, switching angle, operation scenario, fault resistance, source strength and fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>. <b>More parameters (JSON)</b> takes any other parameter, for example <code>{"local_xr":[5,10,20]}</code>.</p>
 <h5 id="h4-2">4.2 Sweep modes</h5>
 <p><b>Every combination</b>, <b>One at a time</b> around the base case, or <b>Monte Carlo</b>: a set number of random cases with a seed, where numeric lists are read as ranges.</p>
 <h5 id="h4-3">4.3 COMTRADE files</h5>
@@ -95,8 +95,15 @@
   <li>Values are primary, with the VT and CT ratios in the configuration.</li>
   <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With .cfg + .dat the app writes upper-case <code>.CFG/.DAT</code>, or a ZIP if that is blocked too. The .cff layout is not affected.</li>
 </ul>
-<h5 id="h4-4">4.4 Index and settings</h5>
-<p>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool. Phones and Firefox always download a ZIP.</p>
+<h5 id="h4-4">4.4 Saving the files</h5>
+<ul>
+  <li><b>ZIP file</b> (default): one ZIP with every case. When it is ready a card shows its name and size, with <b>Download</b>, and on a phone or tablet <b>Share / Save to Files</b>.</li>
+  <li><b>iPhone and iPad:</b> after the export, tap <b>Share / Save to Files</b>, then <i>Save to Files</i> (or send it to another app). This is the only way out of the app when it is installed on the Home Screen, because iOS ignores downloads there.</li>
+  <li><b>Folder</b> (Edge or Chrome on a computer): pick a folder and the files are written straight into it.</li>
+  <li><b>Change format</b> opens the Recording section of the parameters.</li>
+</ul>
+<h5 id="h4-5">4.5 Index and settings</h5>
+<p>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool.</p>
 
 <h4 id="h5">5 Waveforms</h4>
 <h5 id="h5-1">5.1 Simulating a case</h5>

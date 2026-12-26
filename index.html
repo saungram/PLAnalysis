@@ -158,12 +158,6 @@ button:disabled:hover{background:var(--panel)} button.primary:disabled:hover{bac
 .warnbox{margin-top:12px;padding:9px 11px;border-left:2px solid var(--warn);background:var(--warn-soft);color:var(--ink2);font-size:12px;display:none}
 
 /* ---------- sweep */
-table.sw{width:100%;border-collapse:collapse}
-table.sw td{padding:9px 6px;border-bottom:1px solid var(--line2);vertical-align:middle}
-table.sw tr:last-child td{border-bottom:0}
-table.sw td:first-child{width:24px;padding-left:0}
-table.sw td.lbl{width:180px;color:var(--ink2)}
-table.sw td.hint{color:var(--faint);font-size:11.5px;width:150px}
 .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .chips label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:4px;padding:3px 8px;background:var(--panel);cursor:pointer;font-size:12px;color:var(--muted)}
 .chips label.on{border-color:var(--accent-line);color:var(--ink);background:var(--accent-soft)}
@@ -268,6 +262,28 @@ table.pbtab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-nu
 #pbSlider{width:100%;margin:8px 0 4px;accent-color:var(--accent)}
 .pb-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .pb-evs{display:flex;gap:4px;flex-wrap:wrap;margin-left:6px} .pb-evs button{font-size:12px;padding:4px 8px} .pb-evs button.on{border-color:var(--accent);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
 @media (max-width:760px){.pb-main{grid-template-columns:1fr}}
+.swgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.swc{border:1px solid var(--line2);border-radius:6px;padding:10px 12px 12px;background:var(--panel2);transition:border-color .12s}
+.swc.on{border-color:var(--accent)} .swc .swc-hd{display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:8px}
+.swc .swc-hd b{font-size:13px;font-weight:600;color:var(--ink)} .swc .swc-sum{margin-left:auto;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.swc .sw{margin-left:0} .swc .swc-bd{transition:opacity .12s} .swc:not(.on) .swc-bd{opacity:.55}
+.swc .swc-bd input.plain{width:100%} .swc .hint{font-size:11px;color:var(--faint);margin-top:6px}
+.swc .chips{display:flex;flex-wrap:wrap;gap:5px}
+.exp-dest{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.exp-run{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap} .exp-prog{flex:1;min-width:220px;display:flex;flex-direction:column;gap:5px}
+button.big{padding:10px 20px;font-size:14px}
+.exp-result{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--ok);border-radius:6px;background:var(--panel2)} .exp-result>div{flex:1;min-width:200px}
+.logbox{margin-top:12px} .logbox summary{cursor:pointer;padding:4px 0} .logbox #log{margin-top:6px}
+.tabs .ti{display:none} .tabs .tsh{display:none}
+@media (max-width:900px){
+  .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;padding:0 4px env(safe-area-inset-bottom);z-index:40;border-bottom:0;border-top:1px solid var(--line);background:var(--panel);justify-content:space-around;overflow:visible}
+  .tabs button{flex:1 1 0;flex-direction:column;gap:3px;padding:7px 2px 6px;font-size:10.5px;border-bottom:0;border-top:2px solid transparent;margin:0;white-space:normal;text-align:center;line-height:1.15;min-height:56px;justify-content:center}
+  .tabs button.on{border-top-color:var(--accent)} .tabs .ti{display:block} .tabs button:has(.tsh) .tl{display:none} .tabs .tsh{display:inline} .tabs .cnt{display:none}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .exp-run{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));background:var(--panel);margin:14px -14px 0;padding:10px 14px;border-top:1px solid var(--line2);z-index:5}
+  .exp-run .exp-prog{order:-1;flex-basis:100%} .exp-run button.big{flex:1}
+  #toast{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+}
 .geo-lib{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px 14px;margin:4px 0 12px} .geo-lib .full{grid-column:1/-1} @media (max-width:700px){.geo-lib{grid-template-columns:1fr}}
 .subhd{display:flex;align-items:center;gap:10px;margin:8px 0 -2px;padding-top:10px;border-top:1px dashed var(--line);font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .sw{display:inline-flex;align-items:center;gap:7px;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);font-size:12px;margin-left:auto}
@@ -347,7 +363,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px 8px 14px;display:none;align-items:center;gap:12px;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:12.5px}
 
 /* ---------- responsive */
-@media (max-width:1300px){.two{grid-template-columns:1fr}.plots.both{grid-template-columns:1fr}}
+@media (max-width:1300px){.two{grid-template-columns:minmax(0,1fr)}.plots.both{grid-template-columns:1fr}}
 @media (max-width:1400px){.ph-wrap{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:620px){.ph-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){
@@ -359,14 +375,12 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
   body.show-params .tab,body.show-params .model-notes{display:none!important}
   .tabs .mob{display:flex}
   .content{padding:0 12px 24px}
-  .tabs{margin:0 -12px 14px;padding:0 12px}
+
   header h1 span,.ver,.offline span{display:none}
   .sld-wrap{overflow-x:auto} #sld{min-width:760px;max-height:none}
   header h1{font-size:13.5px}
   .stats{grid-template-columns:1fr 1fr}.stat:nth-child(2){border-right:0}.stat:nth-child(-n+2){border-bottom:1px solid var(--line2)}
-  table.sw td.hint{display:none} table.sw td.lbl{width:auto}
-  table.sw tr{display:grid;grid-template-columns:24px 1fr} table.sw td{border:0;padding:6px 4px} table.sw td:nth-child(3){grid-column:1/-1;padding-left:28px} table.sw tr{border-bottom:1px solid var(--line2)}
-  .grp>summary{padding:13px 14px} .grp>.body{padding:2px 14px 14px}
+      .grp>summary{padding:13px 14px} .grp>.body{padding:2px 14px 14px}
   .in input,.in select{font-size:16px} /* stops iOS zooming into fields */
   select.case{width:100%}
   .seg button{min-height:38px;padding:6px 12px}
@@ -400,11 +414,11 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 
 <main class="content">
   <nav class="tabs" id="tabs">
-    <button data-t="params" class="mob">Parameters</button>
-    <button data-t="net" class="on">Network</button>
-    <button data-t="sweep">Sweep &amp; export <span class="cnt" id="tabCnt">1</span></button>
-    <button data-t="wave">Waveforms</button>
-    <button data-t="an">TW &amp; phasor analysis</button>
+    <button data-t="params" class="mob"><svg class="ti" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="tl">Parameters</span></button>
+    <button data-t="net" class="on"><svg class="ti" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M19 4v16M5 9h14M5 15h14"/></svg><span class="tl">Network</span></button>
+    <button data-t="sweep"><svg class="ti" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span class="tl">Sweep &amp; export</span> <span class="cnt" id="tabCnt">1</span></button>
+    <button data-t="wave"><svg class="ti" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></svg><span class="tl">Waveforms</span></button>
+    <button data-t="an"><svg class="ti" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M8 16l4-8 3 5 4-9"/></svg><span class="tl">TW &amp; phasor analysis</span><span class="tsh">TW &amp; Phasor</span></button>
   </nav>
 
   <section class="tab on" id="tab-net">
@@ -436,8 +450,8 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
     <section class="panel">
       <div class="ph-head"><h2>Sweep conditions</h2><span class="sub">Tick a condition to sweep it. The rest stay at the base case.</span></div>
       <div class="body">
-        <table class="sw" id="sweepTable"></table>
-        <div class="row" style="margin-top:12px">
+        <div class="swgrid" id="sweepTable"></div>
+        <div class="row" style="margin-top:14px">
           <span class="muted small">Combine</span>
           <span class="seg" id="modeSeg"><button data-m="product" class="on">Every combination</button><button data-m="oat">One at a time</button><button data-m="montecarlo">Monte Carlo</button></span>
           <span class="row mc" id="mcOpts" style="display:none;gap:8px"><label class="small muted">Cases <span class="in" style="width:90px;display:inline-flex"><input type="number" id="mcN" value="100" min="1"></span></label><label class="small muted">Seed <span class="in" style="width:70px;display:inline-flex"><input type="number" id="mcSeed" value="1"></span></label></span>
@@ -452,19 +466,24 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
       </div>
     </section>
     <section class="panel">
-      <div class="ph-head"><h2>Export COMTRADE</h2><span class="sub" id="fmtSub"></span></div>
+      <div class="ph-head"><h2>Export COMTRADE</h2><span class="sub" id="fmtSub"></span><div class="tools"><button type="button" id="btnFmt" title="Open the Recording group (format, layout, channels)">Change Format</button></div></div>
       <div class="body">
-        <div class="row">
-          <button id="btnFolder"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M3 6.5h6l2 2h10v10.5H3z"/></svg>Choose folder</button>
+        <div class="exp-dest">
+          <span class="muted small">Save to</span>
+          <span class="seg" id="destSeg"><button type="button" data-d="zip" class="on">ZIP file</button><button type="button" data-d="dir">Folder</button></span>
+          <button id="btnFolder" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M3 6.5h6l2 2h10v10.5H3z"/></svg>Choose folder</button>
           <span id="folderName" class="muted small"></span>
-          <label class="row small muted" style="gap:6px"><input type="checkbox" id="useZip"> Download as ZIP</label>
-          <span style="margin-left:auto" class="row"><button id="btnCancel" disabled>Cancel</button><button class="primary" id="btnRun">Run and export</button></span>
+          <input type="checkbox" id="useZip" checked hidden>
         </div>
-        <div class="row" style="margin-top:14px">
-          <div class="progress"><div id="bar"></div></div>
-          <span id="progTxt" class="muted small" style="min-width:220px"></span>
+        <div class="exp-run">
+          <div class="exp-prog"><div class="progress"><div id="bar"></div></div><span id="progTxt" class="muted small"></span></div>
+          <button id="btnCancel" disabled>Cancel</button><button class="primary big" id="btnRun">Run and export</button>
         </div>
-        <div id="log"></div>
+        <div class="exp-result" id="expResult" style="display:none">
+          <div><b id="expName"></b><div class="muted small" id="expInfo"></div></div>
+          <button class="primary" id="expShare" type="button">Share / Save to Files</button><button id="expDl" type="button">Download</button>
+        </div>
+        <details class="logbox" id="logBox"><summary class="small muted">Export log</summary><div id="log"></div></details>
         <p class="note" id="exportNote"></p>
       </div>
     </section>
@@ -584,7 +603,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 <ul>
   <li><b>Header:</b> version, install button, this help (?) and the theme switch (sun in dark mode, moon in light mode). The light theme uses warm paper tones that are easier on the eyes.</li>
   <li><b>Parameter panel</b> (left on a computer, first tab on a phone). On a computer it stays hidden behind the narrow <b>Parameters</b> strip: rest the mouse on the strip for about 1.5 s, or click it, to open the panel. It closes when the mouse leaves it, when you click elsewhere, or with Esc. The <b>pin</b> keeps it open beside the content. The strip turns red when a parameter has an error. The panel opens with only the section you used last expanded.</li>
-  <li><b>Tabs:</b> Network, Sweep &amp; export, Waveforms, and TW &amp; phasor analysis.</li>
+  <li><b>Tabs:</b> Network, Sweep &amp; export, Waveforms, and TW &amp; phasor analysis. On a computer they sit under the header. On a phone or narrow window they form a bar at the bottom of the screen, within reach of your thumb, with Parameters as the first button.</li>
 </ul>
 <h5 id="h1-4">1.4 Quick start</h5>
 <ol>
@@ -592,7 +611,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
   <li><b>Network</b> shows the single-line diagram and the prefault and fault phasors.</li>
   <li><b>Waveforms</b>: press <b>Simulate</b> to see the transient.</li>
   <li><b>TW &amp; phasor analysis</b>: travelling-wave fault location on that case, with the Bewley lattice.</li>
-  <li><b>Sweep &amp; export</b>: tick the conditions to sweep, pick a folder or ZIP, and press <b>Run and export</b>.</li>
+  <li><b>Sweep &amp; export</b>: switch on the conditions to sweep, choose <b>ZIP file</b> or <b>Folder</b>, and press <b>Run and export</b>.</li>
 </ol>
 
 <h4 id="h2">2 Parameters</h4>
@@ -657,7 +676,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 
 <h4 id="h4">4 Sweeps and export</h4>
 <h5 id="h4-1">4.1 Sweep conditions</h5>
-<p>Tick the conditions to vary: fault type, switching angle, operation scenario, fault resistance, source strength and fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>. <b>More parameters (JSON)</b> takes any other parameter, for example <code>{"local_xr":[5,10,20]}</code>.</p>
+<p>Each condition has its own card. Switch a card on to sweep it; a card that is off uses the base case, and the card header shows how many values it adds. Conditions: fault type, switching angle, operation scenario, fault resistance, source strength and fault location. Lists accept <code>0, 30, 60</code> or <code>start:step:end</code>, for example <code>0:30:150</code>. <b>More parameters (JSON)</b> takes any other parameter, for example <code>{"local_xr":[5,10,20]}</code>.</p>
 <h5 id="h4-2">4.2 Sweep modes</h5>
 <p><b>Every combination</b>, <b>One at a time</b> around the base case, or <b>Monte Carlo</b>: a set number of random cases with a seed, where numeric lists are read as ranges.</p>
 <h5 id="h4-3">4.3 COMTRADE files</h5>
@@ -666,8 +685,15 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
   <li>Values are primary, with the VT and CT ratios in the configuration.</li>
   <li><b>Windows note:</b> Chrome and Edge don't let web pages create <code>.cfg</code> files in a folder. With .cfg + .dat the app writes upper-case <code>.CFG/.DAT</code>, or a ZIP if that is blocked too. The .cff layout is not affected.</li>
 </ul>
-<h5 id="h4-4">4.4 Index and settings</h5>
-<p>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool. Phones and Firefox always download a ZIP.</p>
+<h5 id="h4-4">4.4 Saving the files</h5>
+<ul>
+  <li><b>ZIP file</b> (default): one ZIP with every case. When it is ready a card shows its name and size, with <b>Download</b>, and on a phone or tablet <b>Share / Save to Files</b>.</li>
+  <li><b>iPhone and iPad:</b> after the export, tap <b>Share / Save to Files</b>, then <i>Save to Files</i> (or send it to another app). This is the only way out of the app when it is installed on the Home Screen, because iOS ignores downloads there.</li>
+  <li><b>Folder</b> (Edge or Chrome on a computer): pick a folder and the files are written straight into it.</li>
+  <li><b>Change format</b> opens the Recording section of the parameters.</li>
+</ul>
+<h5 id="h4-5">4.5 Index and settings</h5>
+<p>Every export also has <code>index.csv</code>, listing all cases, and <code>settings.json</code>, which you can reload with <b>Load</b> or pass to the Python tool.</p>
 
 <h4 id="h5">5 Waveforms</h4>
 <h5 id="h5-1">5.1 Simulating a case</h5>
@@ -710,7 +736,14 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 <p><code>python/plas_cli.py</code> runs the same engine as the app from the command line (<code>pip install mini-racer</code>), with sweeps, Monte Carlo and parallel jobs, and writes the same files byte for byte. For example <code>python plas_cli.py --config settings.json --jobs 4</code>. <code>python/validate.py</code> checks the engine against an independent Python implementation.</p>
 
 <h4 id="h9">9 Changelog</h4>
-<div class="chlog"><h6 class='v'>[2.3.1] - 2026-12-26</h6>
+<div class="chlog"><h6 class='v'>[2.4.0] - 2026-12-26</h6>
+<div class='k'>Added</div>
+<ul><li><b>Bottom navigation on phones</b>: on screens up to 900 px wide the tabs (Parameters, Network, Sweep &amp; Export, Waveforms, TW &amp; Phasor) form an icon bar at the bottom of the screen, clear of the iPhone home indicator.</li><li><b>Export result card</b>: when a ZIP is ready the Export panel shows its name and size with <b>Download</b> and, on phones and tablets, <b>Share / Save to Files</b>.</li></ul>
+<div class='k'>Changed</div>
+<ul><li><b>Sweep &amp; Export redesign</b>: each sweep condition is a card with an on/off switch and a count of the values it adds (&quot;base case&quot; when off). Export has a <b>Save to</b> choice (ZIP file or Folder), a large <b>Run and Export</b> button with the progress bar beside it, <b>Change Format</b> (opens the Recording section), and the log folded under <b>Export Log</b>.</li><li>The PNG report also offers Share / Save on phones.</li></ul>
+<div class='k'>Fixed</div>
+<ul><li><b>Export from the installed iPhone app did nothing</b>: iOS ignores file downloads in Home Screen apps. The ZIP is now handed to the iOS share sheet from the Share / Save to Files button.</li><li>The steady-state phasor table no longer widens the page on narrow screens.</li></ul>
+<h6 class='v'>[2.3.1] - 2026-12-26</h6>
 <div class='k'>Added</div>
 <ul><li><b>Line voltage waveforms</b>: the Waveforms tab plots the phase-to-earth voltages VA, VB and VC on the line side of the L1 breaker, under the bus voltage, at each end shown (and in the PNG/PDF report). Shown for simulations; the recorded channels are unchanged.</li></ul>
 <h6 class='v'>[2.3.0] - 2026-12-26</h6>
@@ -832,7 +865,7 @@ table.an-tbl td{text-align:left} table.an-tbl th{text-align:left}
 // ============================================================================
 "use strict";
 
-const ENGINE_VERSION = "2.3.1";
+const ENGINE_VERSION = "2.4.0";
 
 const DEFAULTS = {
   voltage_kv: 400.0, frequency_hz: 50.0, phase_sequence: "ABC",
@@ -2734,7 +2767,7 @@ const SIDE_HD = `<div class="side-hd"><span class="t">Parameters</span>`
 const TC_MINOR = new Set(["a", "an", "and", "or", "of", "the", "to", "at", "in", "on", "for", "with", "from", "by", "as", "per", "into", "via", "than", "nor", "but", "off"]);
 const TC_KEEP = new Set(["fs", "x", "y", "pu", "ph", "km", "ms", "mm", "kv", "kva", "mva", "mvar", "hz", "khz", "mhz", "ohm", "s", "m", "nf", "va", "bit", "dt", "vs"]);
 const tc = (t) => String(t).replace(/(^|[\s(\/-])([a-z][a-z'’]*)(?![A-Z0-9])/g, (m, a, w, off) => (TC_KEEP.has(w) || (off > 0 && a !== "(" && TC_MINOR.has(w)) ? m : a + w[0].toUpperCase() + w.slice(1)));
-const TC_SEL = "button, h1, h2, h3, th, option, summary .t, .ph .t, .ph-end .lab, .k, .subhd, tr.grp td, td.lbl, .seg button, label.on, .chips label, svg text.ttl, svg text.lbl, .legend span, .tabs button, .lab, h1 span, td.lbl label, label.f > span, label.f, summary.small";
+const TC_SEL = "button, h1, h2, h3, th, option, summary .t, .ph .t, .ph-end .lab, .k, .subhd, tr.grp td, td.lbl, .seg button, label.on, .chips label, svg text.ttl, svg text.lbl, .legend span, .tabs button, .lab, h1 span, td.lbl label, .swc-hd b, label.f > span, label.f, summary.small";
 const isSentence = (t) => /[.!?]\s|[.!?]$|[:;]/.test(t.trim()) || t.trim().length > 60;
 function capsIn(root) {
   if (!root || root.nodeType !== 1) return;
@@ -3088,35 +3121,47 @@ const SWEEPS = [
 ];
 const SWEEP_ALIASES = { rf: "fault_resistance", angle: "inception_angle_deg", switching_angle: "inception_angle_deg", location: "fault_location_km" };
 function buildSweepTable() {
+  // one card per sweepable condition: switch + name + count in the header, values below
   const t = $("sweepTable"); t.innerHTML = "";
   for (const s of SWEEPS) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td><input type="checkbox" id="sw_on_${s.key}"></td><td class="lbl"><label for="sw_on_${s.key}" style="cursor:pointer">${s.label}</label></td><td id="sw_cell_${s.key}"></td><td class="hint">${s.hint || ""}</td>`;
-    t.appendChild(tr);
-    const cell = tr.querySelector(`#sw_cell_${s.key}`);
+    const card = document.createElement("div"); card.className = "swc"; card.dataset.key = s.key;
+    card.innerHTML = `<label class="swc-hd"><span class="sw"><input type="checkbox" id="sw_on_${s.key}"><i></i></span><b>${s.label}</b><span class="swc-sum" id="sws_${s.key}"></span></label><div class="swc-bd" id="sw_cell_${s.key}"></div>`;
+    t.appendChild(card);
+    const cell = card.querySelector(`#sw_cell_${s.key}`);
     if (s.kind === "chips") {
       const c = document.createElement("div"); c.className = "chips"; c.id = "sw_" + s.key;
       for (const o of s.opts) {
         const l = document.createElement("label");
         l.innerHTML = `<input type="checkbox" value="${o}"> ${s.labels ? s.labels[o] : o}`;
-        l.querySelector("input").addEventListener("change", () => { syncChips(c); onChange(); });
+        l.querySelector("input").addEventListener("change", () => { syncChips(c); $("sw_on_" + s.key).checked = true; onChange(); });
         c.appendChild(l);
       }
+      cell.appendChild(c);
       if (s.key === "fault_type") {
-        const b = document.createElement("span"); b.className = "links";
-        b.innerHTML = `<a href="#" data-a="all">all</a><a href="#" data-a="lg">1-ph</a><a href="#" data-a="none">none</a>`;
+        const b = document.createElement("div"); b.className = "links"; b.style.marginTop = "6px";
+        b.innerHTML = `<a href="#" data-a="all">All</a> · <a href="#" data-a="lg">1-Ph Only</a> · <a href="#" data-a="none">None</a>`;
         b.querySelectorAll("a").forEach((a) => a.onclick = (ev) => {
           ev.preventDefault();
           c.querySelectorAll("input").forEach((i) => { i.checked = a.dataset.a === "all" ? true : a.dataset.a === "lg" ? ["AG", "BG", "CG"].includes(i.value) : false; });
           syncChips(c); onChange();
         });
-        c.appendChild(b);
+        cell.appendChild(b);
       }
-      cell.appendChild(c);
     } else {
-      const i = document.createElement("input"); i.type = "text"; i.className = "plain"; i.spellcheck = false; i.id = "sw_" + s.key; i.addEventListener("input", onChange); cell.appendChild(i);
+      const i = document.createElement("input"); i.type = "text"; i.className = "plain"; i.spellcheck = false; i.id = "sw_" + s.key;
+      i.addEventListener("input", () => { $("sw_on_" + s.key).checked = true; onChange(); }); cell.appendChild(i);
     }
+    if (s.hint) { const h = document.createElement("div"); h.className = "hint"; h.textContent = s.hint; cell.appendChild(h); }
     $("sw_on_" + s.key).addEventListener("change", onChange);
+  }
+}
+function sweepSummaries() {
+  for (const s of SWEEPS) {
+    const on = $("sw_on_" + s.key).checked, card = $("sw_on_" + s.key).closest(".swc"); card.classList.toggle("on", on);
+    let n = 0;
+    if (s.kind === "chips") n = $("sw_" + s.key).querySelectorAll("input:checked").length;
+    else { try { n = parseList($("sw_" + s.key).value).length; } catch (e) { n = NaN; } }
+    $("sws_" + s.key).textContent = on ? (isNaN(n) ? "check list" : `${n} value${n === 1 ? "" : "s"}`) : "base case";
   }
 }
 function setSweepValues(sweep) {
@@ -3185,6 +3230,7 @@ $("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMo
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
 let secPerMsample = null, netTimer = null;
 function onChange() {
+  if (typeof sweepSummaries === "function" && $("sws_fault_type")) sweepSummaries();
   // the line model only matters with tower geometry: grey it out (constant parameter) for direct entry
   const lm = $("p_line_model"), direct = $("p_line_input").value === "sequence";
   if (direct && !lm.disabled) { lm.dataset.user = lm.value; lm.value = "constant"; lm.disabled = true; }
@@ -3844,9 +3890,33 @@ document.addEventListener("keydown", (e) => { if (!PB.on || !$("pb").offsetParen
 // ------------------------------------------------------------------ export
 let dirHandle = null, running = false, cancelFlag = false, pool = [], cancelResolve = null;
 const canPickDir = typeof window.showDirectoryPicker === "function";
-if (!canPickDir) { $("btnFolder").disabled = true; $("folderName").textContent = "Saving to a folder needs Edge or Chrome on a computer. A ZIP will be downloaded."; $("useZip").checked = true; $("useZip").disabled = true; }
+function setDest(d) {
+  if (d === "dir" && !canPickDir) d = "zip";
+  $("useZip").checked = d === "zip";
+  $("destSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.d === d));
+  $("btnFolder").style.display = d === "dir" ? "" : "none";
+  $("folderName").textContent = d === "dir" ? (dirHandle ? dirHandle.name : "No folder chosen yet") : (canPickDir ? "One ZIP with every case, index.csv and settings.json." : "One ZIP with every case. On a phone or tablet, use Share / Save to Files when it is ready.");
+}
+$("destSeg").querySelectorAll("button").forEach((b) => b.onclick = () => setDest(b.dataset.d));
+if (!canPickDir) { const fb = $("destSeg").querySelector('[data-d="dir"]'); fb.disabled = true; fb.title = "Saving into a folder needs Edge or Chrome on a computer"; }
+setDest("zip");
+$("btnFmt").onclick = () => { document.querySelectorAll("#params details").forEach((d) => { d.open = d.dataset.title === "Recording"; }); if (matchMedia("(max-width:900px)").matches) $("tabs").querySelector('[data-t="params"]').click(); else { document.body.classList.add("side-open"); } const g = [...document.querySelectorAll("#params details")].find((d) => d.dataset.title === "Recording"); if (g) g.scrollIntoView({ block: "start" }); };
+// finished ZIP: a visible card with Share (phone/tablet, also the installed iOS app, where a plain download does nothing) and Download
+function showResult(blob, name) {
+  $("expResult").style.display = ""; $("expName").textContent = name; $("expInfo").textContent = `${fmtBytes(blob.size)} · ready`;
+  const files = [new File([blob], name, { type: "application/zip" }), new File([blob], name, { type: "application/octet-stream" })];
+  const sharable = navigator.share && navigator.canShare ? files.find((f) => { try { return navigator.canShare({ files: [f] }); } catch (e) { return false; } }) : null;
+  $("expShare").style.display = sharable ? "" : "none";
+  $("expShare").onclick = async () => { try { await navigator.share({ files: [sharable], title: name }); } catch (e) { if (e.name !== "AbortError") { log("Share failed: " + e.message + ". Trying a download.", "e"); downloadBlob(blob, name); } } };
+  $("expDl").onclick = () => downloadBlob(blob, name);
+  $("expDl").style.display = IS_IOS_STANDALONE && sharable ? "none" : "";  // the installed iOS app ignores downloads
+  $("expResult").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  // desktop browsers: download straight away as before; touch devices wait for a tap (iOS needs it)
+  if (!matchMedia("(pointer:coarse)").matches || !sharable) { if (!IS_IOS_STANDALONE) downloadBlob(blob, name); }
+}
+const IS_IOS_STANDALONE = (navigator.standalone === true) || (/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && "ontouchend" in document && matchMedia("(display-mode: standalone)").matches);
 $("btnFolder").onclick = async () => {
-  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); $("folderName").textContent = dirHandle.name; $("useZip").checked = false; }
+  try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite", id: "dcline-out" }); setDest("dir"); }
   catch (e) { if (e.name !== "AbortError") log("Folder access failed: " + e.message + " (use ZIP download)", "e"); }
 };
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -3908,7 +3978,7 @@ $("btnRun").onclick = async () => {
       log("This browser does not allow web pages to save .cfg files into a folder (Chrome/Edge on Windows). The CFG+DAT files will be downloaded as a ZIP instead. To write straight into the folder, choose “Single .cff file” under Recording, File layout.", "e");
     }
   }
-  running = true; cancelFlag = false; $("btnRun").disabled = true; $("btnCancel").disabled = false;
+  running = true; cancelFlag = false; $("btnRun").disabled = true; $("btnCancel").disabled = false; $("expResult").style.display = "none";
   const nW = Math.min(nWorkers(), cases.length);
   log(`Starting ${cases.length} case(s) on ${nW} worker(s) → ${sink.zip ? "ZIP download" : "folder " + dirHandle.name}`);
   const t0 = performance.now();
@@ -3955,7 +4025,7 @@ $("btnRun").onclick = async () => {
   try {
     await writeOut(sink, "index.csv", csv);
     await writeOut(sink, "settings.json", JSON.stringify(Object.assign({ app: "Parallel Line Analysis Studio", engine_version: E.ENGINE_VERSION }, settings), null, 2));
-    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(), zn = `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`; if (!offerShare(blob, zn)) downloadBlob(blob, zn); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
+    if (sink.zip && done - failed > 0) { const blob = sink.zip.finish(), zn = `plas_comtrade_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`; showResult(blob, zn); log(`ZIP ready (${fmtBytes(blob.size)}).`, "ok"); }
   } catch (e) { log("Write failed: " + e.message, "e"); }
   log(`${cancelFlag ? "Cancelled" : "Finished"}: ${done - failed} ok, ${failed} failed, ${secs.toFixed(1)} s.`, failed || cancelFlag ? "e" : "ok");
   running = false; $("btnCancel").disabled = true; onChange();
@@ -4651,15 +4721,12 @@ function renderPresets() {
 
 // phone share sheet for exported files: the ZIP is offered to other apps (Files, mail, cloud drives)
 function offerShare(blob, name) {
+  // touch devices (and the installed iOS app, where a plain download does nothing): share sheet from a tap
   if (!navigator.canShare || !matchMedia("(pointer:coarse)").matches) return false;
-  const file = new File([blob], name, { type: blob.type || "application/zip" });
-  if (!navigator.canShare({ files: [file] })) return false;
-  const d = document.createElement("div"); d.className = "ok";
-  d.innerHTML = `[${new Date().toLocaleTimeString()}] ${name} is ready. `;
-  const b1 = document.createElement("button"); b1.className = "primary"; b1.textContent = "Share…";
-  b1.onclick = async () => { try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== "AbortError") downloadBlob(blob, name); } };
-  const b2 = document.createElement("button"); b2.textContent = "Download"; b2.onclick = () => downloadBlob(blob, name);
-  d.append(b1, " ", b2); $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+  const file = [new File([blob], name, { type: blob.type || "application/octet-stream" }), new File([blob], name, { type: "application/octet-stream" })]
+    .find((f) => { try { return navigator.canShare({ files: [f] }); } catch (e) { return false; } });
+  if (!file) return false;
+  toast(`${name} is ready.`, "Share / Save", async () => { $("toast").style.display = "none"; try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== "AbortError") downloadBlob(blob, name); } });
   return true;
 }
 

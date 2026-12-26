@@ -3,6 +3,26 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.4.0] - 2026-12-26
+
+### Added
+- **Bottom navigation on phones**: on screens up to 900 px wide the tabs (Parameters, Network, Sweep & Export,
+  Waveforms, TW & Phasor) form an icon bar at the bottom of the screen, clear of the iPhone home indicator.
+- **Export result card**: when a ZIP is ready the Export panel shows its name and size with **Download** and,
+  on phones and tablets, **Share / Save to Files**.
+
+### Changed
+- **Sweep & Export redesign**: each sweep condition is a card with an on/off switch and a count of the values
+  it adds ("base case" when off). Export has a **Save to** choice (ZIP file or Folder), a large
+  **Run and Export** button with the progress bar beside it, **Change Format** (opens the Recording section),
+  and the log folded under **Export Log**.
+- The PNG report also offers Share / Save on phones.
+
+### Fixed
+- **Export from the installed iPhone app did nothing**: iOS ignores file downloads in Home Screen apps. The
+  ZIP is now handed to the iOS share sheet from the Share / Save to Files button.
+- The steady-state phasor table no longer widens the page on narrow screens.
+
 ## [2.3.1] - 2026-12-26
 
 ### Added

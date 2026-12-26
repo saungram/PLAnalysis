@@ -79,15 +79,12 @@ function renderPresets() {
 
 // phone share sheet for exported files: the ZIP is offered to other apps (Files, mail, cloud drives)
 function offerShare(blob, name) {
+  // touch devices (and the installed iOS app, where a plain download does nothing): share sheet from a tap
   if (!navigator.canShare || !matchMedia("(pointer:coarse)").matches) return false;
-  const file = new File([blob], name, { type: blob.type || "application/zip" });
-  if (!navigator.canShare({ files: [file] })) return false;
-  const d = document.createElement("div"); d.className = "ok";
-  d.innerHTML = `[${new Date().toLocaleTimeString()}] ${name} is ready. `;
-  const b1 = document.createElement("button"); b1.className = "primary"; b1.textContent = "Share…";
-  b1.onclick = async () => { try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== "AbortError") downloadBlob(blob, name); } };
-  const b2 = document.createElement("button"); b2.textContent = "Download"; b2.onclick = () => downloadBlob(blob, name);
-  d.append(b1, " ", b2); $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+  const file = [new File([blob], name, { type: blob.type || "application/octet-stream" }), new File([blob], name, { type: "application/octet-stream" })]
+    .find((f) => { try { return navigator.canShare({ files: [f] }); } catch (e) { return false; } });
+  if (!file) return false;
+  toast(`${name} is ready.`, "Share / Save", async () => { $("toast").style.display = "none"; try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== "AbortError") downloadBlob(blob, name); } });
   return true;
 }
 
