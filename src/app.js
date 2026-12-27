@@ -68,22 +68,22 @@ const PANEL = [
     ["scenario", "Operation scenario", "", Object.entries(E.SCENARIOS)],
     ["angle_reference", "Angle reference", "", [["faulted_phase", "Faulted phase at fault point"], ["bus_A", "Phase A at local bus"]]],
     ["#sub", "Fault 1"],
+    ["fault_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"], ["L1L2", "Inter-circuit L1L2"]]],
     ["fault_type", "Fault type", "", E.FAULT_TYPES],
     ["fault_resistance", "Fault resistance", "Ω"],
     ["fault_location_km", "Fault location", "km", "loc"],
     ["inception_angle_deg", "Switching angle", "°"],
-    ["fault_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
     ["fault_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
     ["fault_persistence", "Fault persistence", "", [["permanent", "Permanent"], ["transient", "Transient (clears once isolated)"]]],
     ["#f2"],
+    ["fault2_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"], ["L1L2", "Inter-circuit L1L2"]]],
     ["fault2_type", "Fault type", "", E.FAULT_TYPES],
     ["fault2_resistance", "Fault resistance", "Ω"],
     ["fault2_location_km", "Fault location", "km"],
     ["fault2_delay_ms", "Delay after fault 1", "ms"],
-    ["fault2_circuit", "Faulted circuit", "", [["L1", "L1 (recorded circuit)"], ["L2", "L2 (parallel circuit)"]]],
     ["fault2_model", "Fault model", "", [["linear", "Linear (Rf)"], ["arc", "Arcing fault (dynamic arc + Rf)"], ["hif", "High-impedance fault (Emanuel)"]]],
     ["fault2_persistence", "Fault persistence", "", [["permanent", "Permanent"], ["transient", "Transient (clears once isolated)"]]]],
-    (p) => `${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${p.fault_model !== "linear" ? ", " + p.fault_model : ""}${p.fault2_type !== "none" ? " + F2 " + p.fault2_type : ""}`],
+    (p) => `${p.fault_type}${onTxt(p.fault_circuit)}, ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${p.fault_model !== "linear" ? ", " + p.fault_model : ""}${p.fault2_type !== "none" ? " + F2 " + p.fault2_type + onTxt(p.fault2_circuit) : ""}`],
   ["Breakers and auto-reclose", false, [
     ["cb_trip", "Trip", "", [["none", "No tripping"], ["both", "Both ends"], ["local", "Local end only"], ["remote", "Remote end only"]]],
     ["cb_poles", "Poles", "", [["three", "Three-pole"], ["single", "Single-pole for 1-ph faults"]]],
@@ -257,7 +257,20 @@ function buildPanel() {
   };
 }
 function syncChips(el) { el.querySelectorAll("label").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked)); }
+// the fault type list follows the faulted circuit: L1 and L2 share the usual 11 types, inter-circuit L1L2 has 9
+const faultTypesFor = (circuit) => (circuit === "L1L2" ? E.INTER_TYPES : E.FAULT_TYPES);
+const onTxt = (c) => (c === "L2" ? " on L2" : c === "L1L2" ? " L1–L2" : "");
+function setTypeOpts(pre, circuit) {
+  const el = $(`p_${pre}_type`); if (!el) return;
+  const want = faultTypesFor(circuit), have = [...el.options].map((o) => o.value);
+  if (have.join() === want.join()) return;
+  const cur = el.value;
+  el.innerHTML = want.map((t) => `<option value="${t}">${t}</option>`).join("");
+  el.value = want.includes(cur) ? cur : want[0];
+}
+function syncFaultTypes() { setTypeOpts("fault", $("p_fault_circuit").value); setTypeOpts("fault2", $("p_fault2_circuit").value); }
 function setPanelValues(p) {
+  setTypeOpts("fault", p.fault_circuit); setTypeOpts("fault2", p.fault2_circuit);
   for (const key of Object.keys(E.DEFAULTS)) {
     const el = $("p_" + key); if (!el) continue;
     if (key === "ends") { const ends = String(p.ends).split(",").map((s) => s.trim()); el.querySelectorAll("input").forEach((c) => { c.checked = ends.includes(c.value); }); syncChips(el); }
@@ -532,6 +545,18 @@ function buildSweepTable() {
     $("sw_on_" + s.key).addEventListener("change", onChange);
   }
 }
+function syncSweepTypes() {
+  const c = $("sw_fault_type"); if (!c || !$("p_fault_circuit")) return;
+  const want = faultTypesFor($("p_fault_circuit").value), have = [...c.querySelectorAll("input")].map((i) => i.value);
+  if (have.join() === want.join()) return;
+  c.innerHTML = "";
+  for (const o of want) {
+    const l = document.createElement("label"); l.innerHTML = `<input type="checkbox" value="${o}" checked> ${o}`;
+    l.querySelector("input").addEventListener("change", () => { syncChips(c); $("sw_on_fault_type").checked = true; onChange(); }); c.appendChild(l);
+  }
+  syncChips(c);
+  const lg = c.parentElement.querySelector('[data-a="lg"]'); if (lg) { lg.style.display = want === E.INTER_TYPES ? "none" : ""; if (lg.previousSibling && lg.previousSibling.nodeType === 3) lg.previousSibling.textContent = want === E.INTER_TYPES ? " " : " · "; }
+}
 function sweepSummaries() {
   for (const s of SWEEPS) {
     const on = $("sw_on_" + s.key).checked, card = $("sw_on_" + s.key).closest(".swc"); card.classList.toggle("on", on);
@@ -607,6 +632,7 @@ $("modeSeg").querySelectorAll("button").forEach((b) => b.onclick = () => { setMo
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB"; }
 let secPerMsample = null, netTimer = null;
 function onChange() {
+  if ($("p_fault_circuit")) { syncFaultTypes(); syncSweepTypes(); }
   if (typeof sweepSummaries === "function" && $("sws_fault_type")) sweepSummaries();
   // the line model only matters with tower geometry: grey it out (constant parameter) for direct entry
   const lm = $("p_line_model"), direct = $("p_line_input").value === "sequence";
@@ -778,19 +804,21 @@ function renderNetwork() {
     if (grounded) o += `<line class="w" x1="-2" y1="35" x2="-2" y2="38" style="stroke:var(--fault)"/>${earth(-2, 38, "stroke:var(--fault)")}`;
     return o + `</g>`;
   };
+  // inter-circuit fault: a zigzag between the two circuits
+  const xlink = (x) => { const h = L2y - L1y, n = 6, st = h / n; let d = `M${x} ${L1y}`; for (let i = 1; i < n; i++) d += ` L${x + (i % 2 ? 6 : -6)} ${L1y + i * st}`; return `<path class="bolt" style="fill:none;stroke:var(--fault);stroke-width:2" d="${d} L${x} ${L2y}"/><circle cx="${x}" cy="${L1y}" r="2.5" style="fill:var(--fault)"/><circle cx="${x}" cy="${L2y}" r="2.5" style="fill:var(--fault)"/>`; };
   const xAt = (km) => xa + 24 + (xz - xa - 48) * Math.min(1, Math.max(0, km / Ll));
   const ifmax = Math.max(...SS.post.IF.map(cabs));
   const f1y = p.fault_circuit === "L2" ? L2y : L1y, f1d = p.fault_circuit === "L2" ? -1 : 1;
-  s += `<g opacity="${sg.faults[0] ? 1 : 0.25}">${bolt(xf, f1y, f1d, p.fault_type.endsWith("G") && f1d > 0)}</g>`;
+  s += `<g opacity="${sg.faults[0] ? 1 : 0.25}">${p.fault_circuit === "L1L2" ? xlink(xf) : bolt(xf, f1y, f1d, p.fault_type.endsWith("G") && f1d > 0)}</g>`;
   const fa = xf > 500 ? "end" : "start", fxo = xf > 500 ? xf - 16 : xf + 16;
   const ty = f1d > 0 ? L1y + 20 : L2y - 26;
   const fmod = { linear: "", arc: ", arcing", hif: ", high-impedance" }[p.fault_model] || "";
-  s += `<text class="flt" x="${fxo}" y="${ty}" text-anchor="${fa}">${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""}, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${fmod}${p.fault_persistence === "transient" ? ", transient" : ""}</text>`;
+  s += `<text class="flt" x="${fxo}" y="${ty}" text-anchor="${fa}">${p.fault_type}${onTxt(p.fault_circuit)}, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°${fmod}${p.fault_persistence === "transient" ? ", transient" : ""}</text>`;
   s += `<text class="lbl" x="${fxo}" y="${ty + 15}" text-anchor="${fa}">${g3(d)} km (${fx(100 * d / Ll, 0)} %), If ${fx(ifmax / 1e3, 2)} kA</text>`;
   if (p.fault2_type !== "none") {
-    const x2 = xAt(p.fault2_location_km), on2 = p.fault2_circuit === "L2";
-    s += `<g opacity="${sg.faults[1] ? 1 : 0.25}">${bolt(x2, on2 ? L2y : L1y, on2 ? -1 : 1, false)}</g>`;
-    s += `<text class="flt" x="${x2 + 12}" y="${on2 ? L2y - 30 : L1y + 50}" style="font-size:11px">${p.fault2_type}${on2 ? " on L2" : ""}, +${p.fault2_delay_ms} ms</text>`;
+    const x2 = xAt(p.fault2_location_km), on2 = p.fault2_circuit === "L2", x12 = p.fault2_circuit === "L1L2";
+    s += `<g opacity="${sg.faults[1] ? 1 : 0.25}">${x12 ? xlink(x2) : bolt(x2, on2 ? L2y : L1y, on2 ? -1 : 1, false)}</g>`;
+    s += `<text class="flt" x="${x2 + 12}" y="${on2 ? L2y - 30 : L1y + 50}" style="font-size:11px">${p.fault2_type}${onTxt(p.fault2_circuit)}, +${p.fault2_delay_ms} ms</text>`;
   }
   }
   // series capacitors
@@ -1204,6 +1232,7 @@ function pbSet(t, keepDraw) {
   (PV.faults || []).forEach((fl, k) => {
     if (!sg.faults[k]) return;
     const x = xL + 50 + (xR - xL - 100) * Math.min(1, Math.max(0, fl.loc / Ll)), y = fl.circuit === 2 ? y2 : y1, d = fl.circuit === 2 ? -1 : 1;
+    if (fl.circuit === 12) { g += `<path style="fill:none;stroke:var(--fault);stroke-width:1.6" d="M${x} ${y1} L${x + 4} ${y1 + (y2 - y1) * .25} L${x - 4} ${y1 + (y2 - y1) * .5} L${x + 4} ${y1 + (y2 - y1) * .75} L${x} ${y2}"/><text class="flt" x="${x + 9}" y="${(y1 + y2) / 2 + 3}" style="font-size:10px">${fl.type}</text>`; return; }
     g += `<path class="bolt" transform="translate(${x} ${y}) scale(.7 ${0.7 * d})" d="M3 2 l-10 18 h7.5 l-6 16 l14 -21 h-7.5 l6.5 -13 z"/><text class="flt" x="${x + 9}" y="${y + d * 20}" style="font-size:10px">${fl.type}</text>`;
   });
   const openTxt = Object.entries(sg.cb).filter(([, o]) => o.length).map(([id, o]) => `${id.startsWith("local") ? "Local" : "Remote"} L${id.slice(-1)} pole ${o.slice().sort().join("")} open`);

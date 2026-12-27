@@ -3,6 +3,20 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.5.0] - 2026-12-27
+
+### Added
+- **Inter-circuit faults**: Faulted Circuit has a third choice, **Inter-circuit L1L2**, for Fault 1 and Fault 2.
+  The fault joins one L1 phase to one L2 phase through Rf, without earth, with nine types: AA, AB, AC, BA, BB, BC,
+  CA, CB and CC (first letter = L1 phase, second = L2 phase). Breakers on both circuits trip; with single-pole
+  tripping each circuit opens only its faulted phase. The Network diagram draws the fault between the circuits.
+  Case names get `-L1L2` (for example `C00001_AB-L1L2_60deg_...`).
+
+### Changed
+- **The fault type list follows the faulted circuit**: L1 and L2 share the usual 11 types, Inter-circuit L1L2 has its
+  own 9. This applies to Fault 1, Fault 2 and the fault type sweep.
+- **Faulted Circuit moved** to just before Fault Type in Fault 1 and Fault 2.
+
 ## [2.4.1] - 2026-12-27
 
 ### Fixed

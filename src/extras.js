@@ -106,7 +106,7 @@ function reportLines() {
   L.push(PV.rec ? `Recorded data: ${PV.rec}` : E.caseName(Number($("caseSel").value || 0) + 1, p));
   if (!PV.rec) {
     L.push(`${p.voltage_kv} kV, ${p.frequency_hz} Hz, line ${p.line_length_km} km; sources ${p.local_mva} / ${p.remote_mva} MVA, X/R ${p.local_xr} / ${p.remote_xr}`);
-    L.push(`Fault ${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : ""} at ${p.fault_location_km} km, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°, ${p.fault_model}, ${p.fault_persistence}; scenario ${p.scenario.replace(/_/g, " ")}`);
+    L.push(`Fault ${p.fault_type}${p.fault_circuit === "L2" ? " on L2" : p.fault_circuit === "L1L2" ? " inter-circuit L1-L2" : ""} at ${p.fault_location_km} km, Rf ${p.fault_resistance} Ω, ${p.inception_angle_deg}°, ${p.fault_model}, ${p.fault_persistence}; scenario ${p.scenario.replace(/_/g, " ")}`);
     if (p.fault2_type !== "none") L.push(`Second fault ${p.fault2_type} on ${p.fault2_circuit} at ${p.fault2_location_km} km, +${p.fault2_delay_ms} ms`);
     if (p.cb_trip !== "none") L.push(`Breakers: ${p.cb_poles}-pole trip at ${p.cb_trip} end(s)${p.ar_mode === "reclose" ? `, auto-reclose ${p.ar_dead_ms} ms` : ""}`);
     if (p.sc_location !== "none") L.push(`Series compensation ${p.sc_comp_pct} % at ${p.sc_location}${p.sc_mov === "on" ? " with MOV" : ""}`);
