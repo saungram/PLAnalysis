@@ -3,6 +3,12 @@
 All notable changes to Parallel Line Analysis Studio are listed here. Versions follow the engine version
 shown in the app header and in `dcline_comtrade.py --version`.
 
+## [2.4.1] - 2026-12-27
+
+### Fixed
+- **Browser bar color in the light theme**: the browser or phone title bar now uses the header color (`#e3ded3`)
+  instead of a cooler gray that was not part of the light palette. The dark theme is unchanged.
+
 ## [2.4.0] - 2026-12-26
 
 ### Added
